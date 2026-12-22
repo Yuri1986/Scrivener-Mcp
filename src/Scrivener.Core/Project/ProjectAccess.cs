@@ -113,14 +113,21 @@ public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetect
             warnings.Add("Część plików projektu jest tylko w chmurze. Odczyt może trwać dłużej albo się nie udać bez sieci.");
         }
 
-        var version = Path.Combine(projectDirectory, "Files", "version.txt");
-        if (!File.Exists(version) || File.ReadAllText(version).Trim() != "23")
+        if (!HasKnownFormat(projectDirectory))
         {
             warnings.Add("Nieznana wersja formatu (Files/version.txt inne niż 23). Format sprawdzono tylko dla Scrivenera 3.1.6.");
         }
 
         return warnings;
     }
+
+    internal static bool HasKnownFormat(string projectDirectory)
+    {
+        var version = Path.Combine(projectDirectory, "Files", "version.txt");
+        return File.Exists(version) && File.ReadAllText(version).Trim() == "23";
+    }
+
+    internal static bool SamePath(string a, string b) => string.Equals(a, b, PathComparison);
 
     private static bool IsSynchronized(string path) =>
         path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
@@ -129,7 +136,7 @@ public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetect
             .Select(Environment.GetEnvironmentVariable)
             .Any(root => !string.IsNullOrEmpty(root) && IsInside(path, Path.GetFullPath(root)));
 
-    private static bool IsInside(string path, string root)
+    internal static bool IsInside(string path, string root)
     {
         root = Path.TrimEndingDirectorySeparator(root);
         return path.Equals(root, PathComparison)
