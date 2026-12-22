@@ -10,7 +10,7 @@ To reguła egzekwowana w kodzie (`WritePolicy`), nie tylko w opisach narzędzi.
 
 Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 
-> Status: **etap 2, tylko odczyt.** Serwer nie ma jeszcze żadnego narzędzia zapisu; `AllowWrites` nic nie włącza.
+> Status: **etap 3.** Mechanizm bezpiecznego zapisu jest gotowy, ale żadne narzędzie jeszcze z niego nie korzysta poza `undo_last_change`.
 > Format projektu Scrivenera na Windows opisuje [docs/FORMAT.md](docs/FORMAT.md).
 
 ## Narzędzia
@@ -24,9 +24,24 @@ Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 | `word_counts` | liczba słów jak pod edytorem Scrivenera |
 | `get_metadata`, `list_metadata_definitions`, `query_by_metadata` | etykiety, statusy, keywordy, pola własne |
 | `export_outline` | konspekt jako tabela Markdown lub CSV |
+| `undo_last_change` | cofa ostatnią zmianę zapisaną przez serwer |
 
 Dokument można wskazać przez UUID, tytuł albo ścieżkę w binderze. Długie wyniki są dzielone na strony (`MaxResultChars`).
 Serwer czyta pliki na dysku, więc widzi stan po ostatnim autozapisie Scrivenera. Projekt może być przy tym otwarty.
+
+## Jak działa zapis
+
+Zapis wymaga `AllowWrites=true` i projektu zamkniętego w Scrivenerze. Dopóki istnieje `Files\user.lock`, serwer odmawia,
+także po awarii Scrivenera: wtedy otwórz projekt i zamknij go normalnie.
+
+Każda zmiana najpierw powstaje w pamięci i przechodzi przez `WritePolicy`. Potem serwer kopiuje `.scrivx` i zmieniane pliki,
+zapisuje je atomowo, sprawdza wynik i dopisuje wpis do dziennika. Gdy coś się nie uda, przywraca stan sprzed zmiany.
+Zapis przerwany zamknięciem serwera jest wycofywany przed następną zmianą.
+
+Kopie i `changelog.jsonl` leżą w `BackupDirectory\<projekt>-<identyfikator>\`, domyślnie w `%LOCALAPPDATA%\ScrivenerMcp\backups`.
+Zawierają treść z projektu. Serwer sam ich nie usuwa.
+
+`undo_last_change` odmawia, gdy zmienione pliki są nowsze niż zapis serwera, żeby nie skasować późniejszej pracy autora.
 
 Logi: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
 

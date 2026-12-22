@@ -1,0 +1,439 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Scrivener.Core.Configuration;
+using Scrivener.Core.IO;
+using Scrivener.Core.Project;
+using Scrivener.Core.Rtf;
+
+namespace Scrivener.Core.Writing;
+
+/// <summary>Opis zmiany do dziennika.</summary>
+public sealed record ChangeRequest(
+    string Tool, WriteOperation Operation, string DocumentId, string Document, string Field, string? Before, string? After);
+
+/// <summary>
+/// Jedyna droga zapisu do projektu. Kolejność: warunki → plan w pamięci → <see cref="WritePolicy"/> → kopia → zapis →
+/// walidacja → dziennik. Błąd po rozpoczęciu zapisu przywraca stan sprzed zmiany.
+/// </summary>
+public sealed class ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files)
+{
+    private const string PendingFile = "pending.json";
+    private const string CompletedFile = "change.json";
+
+    public static string DefaultBackupDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScrivenerMcp", "backups");
+
+    /// <summary>Wykonuje zmianę. Zwraca <c>null</c>, gdy plan niczego nie zmienia.</summary>
+    public ChangeEntry? Apply(ScrivenerProject project, ChangeRequest request, Action<ChangePlan> plan)
+    {
+        policy.DemandWritable(project.DirectoryPath);
+        var store = OpenStore(project);
+        using var exclusive = store.Lock();
+        RecoverInterrupted(project, store);
+
+        var changePlan = new ChangePlan(project.DirectoryPath);
+        plan(changePlan);
+        var changes = changePlan.GetChanges();
+        if (changes.Count == 0)
+        {
+            return null;
+        }
+
+        var scrivxName = Path.GetFileName(project.ScrivxPath);
+        var after = ScrivxParser.Parse(changePlan.Read(scrivxName) ?? throw new ScrivenerException("Nie wolno usunąć pliku .scrivx."));
+        var before = ScrivxParser.Parse(changePlan.Original(scrivxName)!);
+        policy.Demand(request.Operation, scrivxName, changes, before, after, store.IsServerPage);
+
+        var known = before.Items.Select(i => i.Id).ToHashSet();
+        List<string> directories = [.. after.Items.Where(i => !known.Contains(i.Id)).Select(i => $"Files/Data/{i.Id}")
+            .Where(d => !Directory.Exists(FullPath(project, d)))];
+        return Commit(project, store, changes, NewEntry(project, request, changes) with { CreatedDirectories = directories });
+    }
+
+    /// <summary>Przywraca stan sprzed ostatniej niecofniętej zmiany, o ile nikt od tego czasu nie zmienił tych plików.</summary>
+    public ChangeEntry UndoLast(ScrivenerProject project)
+    {
+        policy.DemandWritable(project.DirectoryPath);
+        var store = OpenStore(project);
+        using var exclusive = store.Lock();
+        RecoverInterrupted(project, store);
+
+        var history = History(project);
+        var undone = history.Select(e => e.Undoes).OfType<string>().ToHashSet();
+        var last = history.LastOrDefault(e => e.Undoes is null && !undone.Contains(e.Id))
+            ?? throw new ScrivenerException("Nie ma zmiany do cofnięcia w tym projekcie.");
+
+        var changes = new List<FileChange>();
+        foreach (var file in last.Files)
+        {
+            var current = ReadOrNull(FullPath(project, file.Path));
+            if (Hash(current) != file.After)
+            {
+                throw new ScrivenerException(
+                    $"Nie cofnięto: plik {file.Path} zmienił się po tej zmianie, a cofnięcie skasowałoby nowszą wersję. " +
+                    $"Kopia sprzed zmiany: {store.BackupPath(last.Backup)}");
+            }
+
+            changes.Add(new FileChange(file.Path, current, store.ReadBackup(last, file)));
+        }
+
+        foreach (var directory in last.CreatedDirectories.Select(d => FullPath(project, d)).Where(Directory.Exists))
+        {
+            var expected = last.Files.Select(f => FullPath(project, f.Path)).ToHashSet();
+            if (Directory.EnumerateFileSystemEntries(directory).FirstOrDefault(f => !expected.Contains(f)) is { } extra)
+            {
+                throw new ScrivenerException($"Nie cofnięto: do nowego dokumentu dodano później plik {Path.GetFileName(extra)}.");
+            }
+        }
+
+        // Cofnięcie to ta sama zmiana czytana od końca, więc obowiązuje ją ta sama polityka.
+        var scrivxName = Path.GetFileName(project.ScrivxPath);
+        var now = SharedFile.ReadAllBytes(project.ScrivxPath);
+        var then = changes.Find(c => c.Path == scrivxName)?.After ?? now;
+        policy.Demand(
+            last.Operation, scrivxName, [.. changes.Select(c => new FileChange(c.Path, c.After, c.Before))],
+            ScrivxParser.Parse(then), ScrivxParser.Parse(now), store.IsServerPage);
+
+        var request = new ChangeRequest("undo_last_change", last.Operation, last.DocumentId, last.Document, last.Field, last.After, last.Before);
+        return Commit(project, store, changes, NewEntry(project, request, changes) with
+        {
+            Undoes = last.Id,
+            RemovedDirectories = last.CreatedDirectories,
+        });
+    }
+
+    /// <summary>Zmiany w tym projekcie, od najstarszej.</summary>
+    public IReadOnlyList<ChangeEntry> History(ScrivenerProject project) =>
+        [.. OpenStore(project).Journal.Read().Where(e => ProjectAccess.SamePath(e.Project, project.DirectoryPath))];
+
+    private ChangeEntry Commit(ScrivenerProject project, ChangeStore store, IReadOnlyList<FileChange> changes, ChangeEntry entry)
+    {
+        var missingBefore = MissingDirectories(project);
+        store.SaveBackup(entry, changes, Path.GetFileName(project.ScrivxPath), SharedFile.ReadAllBytes(project.ScrivxPath));
+        try
+        {
+            // Ostatnie sprawdzenie tuż przed zapisem: plan powstał chwilę wcześniej.
+            policy.DemandWritable(project.DirectoryPath);
+            foreach (var change in changes)
+            {
+                if (Hash(ReadOrNull(FullPath(project, change.Path))) != Hash(change.Before))
+                {
+                    throw new ScrivenerException($"Plik {change.Path} zmienił się w trakcie operacji. Niczego nie zapisano.");
+                }
+            }
+        }
+        catch
+        {
+            store.Discard(entry);
+            throw;
+        }
+
+        try
+        {
+            foreach (var directory in entry.CreatedDirectories)
+            {
+                Directory.CreateDirectory(FullPath(project, directory));
+            }
+
+            foreach (var change in changes)
+            {
+                Set(FullPath(project, change.Path), change.After);
+            }
+
+            foreach (var directory in entry.RemovedDirectories.Select(d => FullPath(project, d)).Where(Directory.Exists))
+            {
+                Directory.Delete(directory);
+            }
+
+            Validate(project, changes, missingBefore);
+            store.Journal.Append(entry);
+        }
+        catch (Exception e)
+        {
+            Restore(project, store, entry, e);
+            throw new ScrivenerException($"Zapis się nie powiódł i został wycofany: {e.Message}", e);
+        }
+
+        store.Complete(entry);
+        return entry;
+    }
+
+    private void Restore(ScrivenerProject project, ChangeStore store, ChangeEntry entry, Exception? cause)
+    {
+        try
+        {
+            foreach (var directory in entry.RemovedDirectories)
+            {
+                Directory.CreateDirectory(FullPath(project, directory));
+            }
+
+            foreach (var file in entry.Files.Reverse())
+            {
+                Set(FullPath(project, file.Path), store.ReadBackup(entry, file));
+            }
+
+            foreach (var directory in entry.CreatedDirectories.Select(d => FullPath(project, d)).Where(Directory.Exists))
+            {
+                Directory.Delete(directory);
+            }
+
+            store.Discard(entry);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ScrivenerException)
+        {
+            throw new ScrivenerException(
+                $"Zapis się nie powiódł ({cause?.Message ?? "przerwany proces"}), a automatyczne przywrócenie też nie ({e.Message}). " +
+                $"Nie otwieraj projektu w Scrivenerze. Kopia plików sprzed zmiany: {store.BackupPath(entry.Backup)}", e);
+        }
+    }
+
+    /// <summary>Kończy sprawę zmiany, w trakcie której serwer przestał działać: projekt wraca do stanu sprzed niej.</summary>
+    private void RecoverInterrupted(ScrivenerProject project, ChangeStore store)
+    {
+        foreach (var entry in store.Pending().Where(e => ProjectAccess.SamePath(e.Project, project.DirectoryPath)))
+        {
+            if (store.Journal.Read().Any(e => e.Id == entry.Id))
+            {
+                store.Complete(entry);
+                continue;
+            }
+
+            foreach (var file in entry.Files)
+            {
+                var hash = Hash(ReadOrNull(FullPath(project, file.Path)));
+                if (hash != file.Before && hash != file.After)
+                {
+                    throw new ScrivenerException(
+                        $"Poprzedni zapis został przerwany, a plik {file.Path} zmienił się od tego czasu. Serwer nie wie, która wersja jest właściwa. " +
+                        $"Porównaj go z kopią w {store.BackupPath(entry.Backup)}, a potem usuń tam plik {PendingFile}.");
+                }
+            }
+
+            Restore(project, store, entry, cause: null);
+        }
+    }
+
+    private static void Validate(ScrivenerProject project, IReadOnlyList<FileChange> changes, HashSet<string> missingBefore)
+    {
+        foreach (var change in changes)
+        {
+            var content = ReadOrNull(FullPath(project, change.Path));
+            if (Hash(content) != Hash(change.After))
+            {
+                throw new ScrivenerException($"Po zapisie plik {change.Path} ma inną treść, niż powinien.");
+            }
+
+            if (content is not null && change.Path.EndsWith(".rtf", StringComparison.Ordinal))
+            {
+                RtfDocument.Parse(content);
+            }
+        }
+
+        var written = ScrivxParser.Parse(SharedFile.ReadAllBytes(project.ScrivxPath));
+        if (written.Items.GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+        {
+            throw new ScrivenerException("Po zapisie w binderze powtarzają się UUID.");
+        }
+
+        if (MissingDirectories(project).Except(missingBefore).FirstOrDefault() is { } missing)
+        {
+            throw new ScrivenerException($"Po zapisie brakuje katalogu danych dokumentu {missing}.");
+        }
+    }
+
+    /// <summary>Elementy bez katalogu danych. Foldery główne nigdy go nie mają, a klon gita gubi puste, więc liczy się tylko przyrost.</summary>
+    private static HashSet<string> MissingDirectories(ScrivenerProject project) =>
+        [.. ScrivxParser.Parse(SharedFile.ReadAllBytes(project.ScrivxPath)).Items.Select(i => i.Id)
+            .Where(id => !Directory.Exists(FullPath(project, $"Files/Data/{id}")))];
+
+    private void Set(string path, byte[]? content)
+    {
+        if (content is not null)
+        {
+            files.Write(path, content);
+        }
+        else if (File.Exists(path))
+        {
+            files.Delete(path);
+        }
+    }
+
+    private static ChangeEntry NewEntry(ScrivenerProject project, ChangeRequest request, IReadOnlyList<FileChange> changes)
+    {
+        var id = Guid.NewGuid().ToString("N")[..8];
+        var time = DateTimeOffset.Now;
+        return new ChangeEntry
+        {
+            Id = id,
+            Time = time,
+            Tool = request.Tool,
+            Operation = request.Operation,
+            DocumentId = request.DocumentId,
+            Document = request.Document,
+            Field = request.Field,
+            Before = request.Before,
+            After = request.After,
+            Project = project.DirectoryPath,
+            Backup = $"{time.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)}-{id}",
+            Files = [.. changes.Select(c => new ChangedFile(c.Path, Hash(c.Before), Hash(c.After)))],
+        };
+    }
+
+    private ChangeStore OpenStore(ScrivenerProject project)
+    {
+        var root = Path.GetFullPath(string.IsNullOrWhiteSpace(options.BackupDirectory) ? DefaultBackupDirectory : options.BackupDirectory);
+        return ProjectAccess.IsInside(root, project.DirectoryPath)
+            ? throw new ScrivenerException("BackupDirectory leży wewnątrz projektu. Ustaw katalog poza nim.")
+            : new ChangeStore(root, project.Name, project.Identifier);
+    }
+
+    private static string FullPath(ScrivenerProject project, string relative) => Path.Combine([project.DirectoryPath, .. relative.Split('/')]);
+
+    private static byte[]? ReadOrNull(string path) => File.Exists(path) ? SharedFile.ReadAllBytes(path) : null;
+
+    private static string? Hash(byte[]? content) => content is null ? null : Convert.ToHexStringLower(SHA256.HashData(content));
+
+    /// <summary>Kopie i dziennik jednego projektu: <c>BackupDirectory/projekt-identyfikator/</c>.</summary>
+    private sealed class ChangeStore
+    {
+        private readonly string directory;
+
+        public ChangeStore(string root, string projectName, string identifier)
+        {
+            // Identyfikator pochodzi z pliku, więc zanim stanie się częścią ścieżki, musi być GUID-em.
+            var key = Guid.TryParseExact(identifier, "D", out var guid)
+                ? guid.ToString("D")[..8]
+                : throw new ScrivenerException("Projekt nie ma poprawnego identyfikatora, więc zapis jest wstrzymany.");
+            // Zmiana nazwy projektu nie może odciąć go od historii.
+            directory = (Directory.Exists(root) ? Directory.EnumerateDirectories(root, $"*-{key}").Order(StringComparer.Ordinal).FirstOrDefault() : null)
+                ?? Path.Combine(root, $"{projectName}-{key}");
+            Journal = new ChangeJournal(Path.Combine(directory, "changelog.jsonl"));
+        }
+
+        public ChangeJournal Journal { get; }
+
+        public string BackupPath(string backup) => Path.Combine(directory, backup);
+
+        /// <summary>Claude Desktop potrafi uruchomić kilka procesów serwera; zapisuje tylko jeden naraz.</summary>
+        public FileStream Lock()
+        {
+            Directory.CreateDirectory(directory);
+            try
+            {
+                return new FileStream(Path.Combine(directory, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException e)
+            {
+                throw new ScrivenerException("Inny proces serwera właśnie zapisuje w tym projekcie. Spróbuj ponownie za chwilę.", e);
+            }
+        }
+
+        public bool IsServerPage(string id)
+        {
+            var entries = Journal.Read();
+            var undone = entries.Select(e => e.Undoes).OfType<string>().ToHashSet();
+            return entries.Any(e => e.DocumentId == id && e.Undoes is null && !undone.Contains(e.Id)
+                && e.Operation is WriteOperation.CreatePage or WriteOperation.ImportFromWiki);
+        }
+
+        public void SaveBackup(ChangeEntry entry, IReadOnlyList<FileChange> changes, string scrivxName, byte[] scrivx)
+        {
+            var target = BackupPath(entry.Backup);
+            Directory.CreateDirectory(target);
+            // .scrivx zawsze trafia do kopii, także gdy zmiana go nie dotyczy.
+            foreach (var (path, content) in changes.Where(c => c.Path != scrivxName).Select(c => (c.Path, c.Before)).Prepend((scrivxName, scrivx)))
+            {
+                if (content is not null)
+                {
+                    var file = Path.Combine([target, .. path.Split('/')]);
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    WriteDurable(file, content);
+                }
+            }
+
+            WriteDurable(Path.Combine(target, PendingFile), JsonSerializer.SerializeToUtf8Bytes(entry, ChangeJournal.Json));
+        }
+
+        public byte[]? ReadBackup(ChangeEntry entry, ChangedFile file)
+        {
+            if (file.Before is null)
+            {
+                return null;
+            }
+
+            var content = ReadOrNull(Path.Combine([BackupPath(entry.Backup), .. file.Path.Split('/')]));
+            return Hash(content) == file.Before
+                ? content
+                : throw new ScrivenerException($"Kopia pliku {file.Path} w {BackupPath(entry.Backup)} jest uszkodzona albo jej brakuje.");
+        }
+
+        public IReadOnlyList<ChangeEntry> Pending() => [.. Directory.EnumerateDirectories(directory)
+            .Select(d => Path.Combine(d, PendingFile)).Where(File.Exists).Order(StringComparer.Ordinal)
+            .Select(f => JsonSerializer.Deserialize<ChangeEntry>(File.ReadAllBytes(f), ChangeJournal.Json)).OfType<ChangeEntry>()];
+
+        public void Complete(ChangeEntry entry) => File.Move(
+            Path.Combine(BackupPath(entry.Backup), PendingFile), Path.Combine(BackupPath(entry.Backup), CompletedFile), overwrite: true);
+
+        /// <summary>Usuwa kopię zmiany, której w projekcie nie ma. Projekt jest wtedy bajt w bajt taki jak w kopii.</summary>
+        public void Discard(ChangeEntry entry) => Directory.Delete(BackupPath(entry.Backup), recursive: true);
+
+        private static void WriteDurable(string path, byte[] content)
+        {
+            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            stream.Write(content);
+            stream.Flush(flushToDisk: true);
+        }
+    }
+}
+
+/// <summary>Zmiany przygotowane w pamięci. Nic nie trafia na dysk, dopóki plan nie przejdzie przez <see cref="WritePolicy"/>.</summary>
+public sealed class ChangePlan
+{
+    private readonly string directory;
+    private readonly Dictionary<string, byte[]?> original = [];
+    private readonly Dictionary<string, byte[]?> planned = [];
+
+    internal ChangePlan(string directory) => this.directory = directory;
+
+    /// <summary>Stan pliku z uwzględnieniem wcześniejszych zmian w planie.</summary>
+    /// <param name="path">Ścieżka względem folderu projektu, z ukośnikami <c>/</c>.</param>
+    public byte[]? Read(string path)
+    {
+        if (planned.TryGetValue(path, out var content))
+        {
+            return content;
+        }
+
+        var full = Path.Combine([directory, .. path.Split('/')]);
+        content = File.Exists(full) ? SharedFile.ReadAllBytes(full) : null;
+        original[path] = content;
+        planned[path] = content;
+        return content;
+    }
+
+    /// <summary>Planuje nową treść pliku; <c>null</c> usuwa plik.</summary>
+    public void Write(string path, byte[]? content)
+    {
+        Read(path);
+        planned[path] = content;
+    }
+
+    internal byte[]? Original(string path) => original[path];
+
+    /// <summary>Faktyczne zmiany, z dopisaną aktualizacją <c>docs.checksum</c>. Plik .scrivx jest ostatni, bo wskazuje na pozostałe.</summary>
+    internal IReadOnlyList<FileChange> GetChanges()
+    {
+        var changes = Changed();
+        if (changes.Any(c => c.Path.StartsWith("Files/Data/", StringComparison.Ordinal)) && Read(DocsChecksum.Path) is { } checksums)
+        {
+            Write(DocsChecksum.Path, DocsChecksum.Update(checksums, changes));
+            changes = Changed();
+        }
+
+        return [.. changes.OrderBy(c => c.Path.EndsWith(".scrivx", StringComparison.OrdinalIgnoreCase))];
+
+        List<FileChange> Changed() => [.. planned.Select(p => new FileChange(p.Key, original[p.Key], p.Value))
+            .Where(c => !(c.Before is null ? c.After is null : c.After is not null && c.Before.AsSpan().SequenceEqual(c.After)))];
+    }
+}

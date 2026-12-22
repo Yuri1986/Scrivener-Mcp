@@ -19,27 +19,30 @@ public sealed class ScrivenerProject
 
     private readonly Lock gate = new();
     private readonly ConcurrentDictionary<string, (FileStamp Stamp, object Value)> cache = new();
-    private readonly string scrivxPath;
-    private (FileStamp Stamp, Snapshot Value)? current;
+        private (FileStamp Stamp, Snapshot Value)? current;
 
     private readonly record struct FileStamp(DateTime Modified, long Length);
 
-    private sealed record Snapshot(
-        IReadOnlyList<BinderItem> Roots, ProjectDefinitions Definitions, ILookup<string, BinderItem> ById);
+    private sealed record Snapshot(ScrivxContent Content, ILookup<string, BinderItem> ById);
 
     private ScrivenerProject(string directory, string scrivxPath)
     {
         DirectoryPath = directory;
-        this.scrivxPath = scrivxPath;
+        ScrivxPath = scrivxPath;
     }
 
     public string DirectoryPath { get; }
 
+    public string ScrivxPath { get; }
+
+    /// <summary>Stały identyfikator projektu nadany przez Scrivenera. Kopia projektu ma ten sam.</summary>
+    public string Identifier => Load().Content.Identifier;
+
     public string Name => Path.GetFileNameWithoutExtension(DirectoryPath);
 
-    public IReadOnlyList<BinderItem> Roots => Load().Roots;
+    public IReadOnlyList<BinderItem> Roots => Load().Content.Roots;
 
-    public ProjectDefinitions Definitions => Load().Definitions;
+    public ProjectDefinitions Definitions => Load().Content.Definitions;
 
     public static ScrivenerProject Open(string directory)
     {
@@ -75,7 +78,7 @@ public sealed class ScrivenerProject
         }
 
         var snapshot = Load();
-        var all = snapshot.Roots.SelectMany(r => r.SelfAndDescendants()).ToList();
+        var all = snapshot.Content.Items.ToList();
         List<BinderItem> matches = [.. snapshot.ById[key]];
         if (matches.Count == 0)
         {
@@ -159,15 +162,15 @@ public sealed class ScrivenerProject
     {
         lock (gate)
         {
-            var stamp = Stamp(scrivxPath) ?? throw new ScrivenerException($"Zniknął plik projektu: {scrivxPath}");
+            var stamp = Stamp(ScrivxPath) ?? throw new ScrivenerException($"Zniknął plik projektu: {ScrivxPath}");
             if (current is { } known && known.Stamp == stamp)
             {
                 return known.Value;
             }
 
-            var (roots, definitions) = ReadWithRetry(scrivxPath, ScrivxParser.Parse, "plik .scrivx");
-            var byId = roots.SelectMany(r => r.SelfAndDescendants()).ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
-            var snapshot = new Snapshot(roots, definitions, byId);
+            var content = ReadWithRetry(ScrivxPath, ScrivxParser.Parse, "plik .scrivx");
+            var byId = content.Items.ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
+            var snapshot = new Snapshot(content, byId);
             current = (stamp, snapshot);
             return snapshot;
         }

@@ -7,8 +7,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using Scrivener.Core.Configuration;
+using Scrivener.Core.IO;
 using Scrivener.Core.Project;
 using Scrivener.Core.Text;
+using Scrivener.Core.Writing;
 using Scrivener.Mcp.Hosting;
 
 EncodingSetup.EnsureRegistered();
@@ -39,6 +41,11 @@ builder.Services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetecto
 builder.Services.AddSingleton(sp => new ProjectAccess(
     sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<IScrivenerProcessDetector>()));
 builder.Services.AddSingleton<ProjectSession>();
+builder.Services.AddSingleton<IFileWriter, AtomicFileWriter>();
+builder.Services.AddSingleton(sp => new WritePolicy(
+    sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<ProjectAccess>()));
+builder.Services.AddSingleton(sp => new ProjectWriter(
+    sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<WritePolicy>(), sp.GetRequiredService<IFileWriter>()));
 
 // Wyniki narzędzi bez escapowania polskich znaków (\u0105 itd.), żeby Claude widział czysty tekst.
 var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)

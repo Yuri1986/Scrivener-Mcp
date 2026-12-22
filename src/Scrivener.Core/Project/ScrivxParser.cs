@@ -4,10 +4,16 @@ using Scrivener.Core.Model;
 
 namespace Scrivener.Core.Project;
 
+/// <summary>Zawartość pliku <c>.scrivx</c> potrzebna serwerowi.</summary>
+internal sealed record ScrivxContent(string Identifier, IReadOnlyList<BinderItem> Roots, ProjectDefinitions Definitions)
+{
+    public IEnumerable<BinderItem> Items => Roots.SelectMany(r => r.SelfAndDescendants());
+}
+
 /// <summary>Parser pliku <c>.scrivx</c> (docs/FORMAT.md, 2).</summary>
 internal static class ScrivxParser
 {
-    public static (IReadOnlyList<BinderItem> Roots, ProjectDefinitions Definitions) Parse(byte[] xml)
+    public static ScrivxContent Parse(byte[] xml)
     {
         using var stream = new MemoryStream(xml);
         using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
@@ -17,7 +23,8 @@ internal static class ScrivxParser
             throw new ScrivenerException("Plik .scrivx nie ma elementu ScrivenerProject/Binder. To nie jest projekt Scrivener 3?");
         }
 
-        return ([.. binder.Elements("BinderItem").Select(ParseItem)], ParseDefinitions(root));
+        return new ScrivxContent(
+            (string?)root.Attribute("Identifier") ?? "", [.. binder.Elements("BinderItem").Select(ParseItem)], ParseDefinitions(root));
     }
 
     private static BinderItem ParseItem(XElement element)

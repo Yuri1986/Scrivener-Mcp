@@ -11,7 +11,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     private static readonly string[] ExpectedTools =
     [
         "export_outline", "find_mentions", "find_projects", "get_binder", "get_metadata", "list_metadata_definitions", "open_project",
-        "project_overview", "query_by_metadata", "read_document", "read_folder", "search", "server_status", "word_counts",
+        "project_overview", "query_by_metadata", "read_document", "read_folder", "search", "server_status", "undo_last_change", "word_counts",
     ];
 
     private readonly TestProject files = new();
@@ -40,15 +40,15 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Tools_AreAllReadOnly()
+    public async Task Tools_AreMarkedReadOnlyOrDestructive()
     {
         var tools = await client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(ExpectedTools, tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         Assert.All(tools, t =>
         {
-            Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint);
-            Assert.False(t.ProtocolTool.Annotations?.DestructiveHint);
+            Assert.Equal(t.Name != "undo_last_change", t.ProtocolTool.Annotations?.ReadOnlyHint);
+            Assert.Equal(t.Name == "undo_last_change", t.ProtocolTool.Annotations?.DestructiveHint);
             Assert.False(t.ProtocolTool.Annotations?.OpenWorldHint);
         });
     }
@@ -85,6 +85,13 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         (text, isError) = await Call("open_project", new() { ["path"] = Path.GetTempPath() });
         Assert.True(isError);
         Assert.Contains("poza ProjectRoots", text, StringComparison.Ordinal);
+
+        (text, isError) = await Call("undo_last_change");
+        Assert.True(isError);
+        Assert.Contains("AllowWrites", text, StringComparison.Ordinal);
+
+        (text, isError) = await Call("server_status");
+        Assert.False(isError, text);
 
         (text, isError) = await Call("query_by_metadata", new() { ["label"] = "POV: Nikt" });
         Assert.True(isError);

@@ -7,13 +7,14 @@ using Scrivener.Core.Configuration;
 using Scrivener.Core.Model;
 using Scrivener.Core.Project;
 using Scrivener.Core.Text;
+using Scrivener.Core.Writing;
 using Scrivener.Mcp.Hosting;
 
 namespace Scrivener.Mcp.Tools;
 
 /// <summary>Projekt jako całość: wyszukiwanie, otwieranie, struktura, stan serwera.</summary>
 [McpServerToolType]
-public sealed class ProjectTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options)
+public sealed class ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, IOptions<ServerOptions> options)
 {
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Szuka projektów Scrivenera (.scriv) w skonfigurowanych katalogach ProjectRoots.")]
@@ -25,18 +26,18 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, I
         ProjectSession.Guard(() => Describe(session.Open(path)));
 
     [McpServerTool(Name = "server_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Stan serwera: bieżący projekt, czy jest otwarty w Scrivenerze, czy zapisy są włączone, katalogi i wersja.")]
+    [Description("Stan serwera: bieżący projekt, czy jest otwarty w Scrivenerze, czy zapisy są włączone, katalogi, wersja i ostatnie zmiany.")]
     public ServerStatus GetServerStatus() => ProjectSession.Guard(() =>
     {
         var o = options.Value;
         return new ServerStatus(
             typeof(ProjectTools).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?",
-            "Tylko odczyt: ta wersja nie ma narzędzi zapisu.",
             session.Current is { } project ? Describe(project) : null,
             o.AllowWrites,
             [.. o.ProjectRoots],
             o.WikiRoot,
-            o.WikiDialect);
+            o.WikiDialect,
+            session.Current is { } opened ? [.. writer.History(opened).TakeLast(5).Select(ChangeSummary.From)] : []);
     });
 
     [McpServerTool(Name = "project_overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -133,9 +134,9 @@ public sealed record ProjectInfo(string Name, string Path, string State, int Ite
 
 public sealed record ServerStatus(
     string Version,
-    string Mode,
     ProjectInfo? Project,
     bool AllowWrites,
     IReadOnlyList<string> ProjectRoots,
     string? WikiRoot,
-    string WikiDialect);
+    string WikiDialect,
+    IReadOnlyList<ChangeSummary> RecentChanges);
