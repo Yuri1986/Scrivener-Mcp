@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ScrivenerProject Template="No" Version="2.0" Identifier="5F3E053F-B228-4DE1-909C-08AE0538C80A" Creator="SCRWIN-3.1.6.0" Device="KOMPUTER-TESTOWY" Author="Autor Testowy" Modified="2026-12-22 12:10:58 +0100" ModID="84E56D0D-60D2-48CC-8CC1-92933A9C994B">
+    <Binder>
+        <BinderItem UUID="3E8A7EDB-9087-406C-AF92-7E30463D81F8" Type="DraftFolder" Created="2026-12-21 21:12:13 +0100" Modified="2026-12-21 21:12:13 +0100">
+            <Title>Szkic</Title>
+            <MetaData>
+                <IncludeInCompile>Yes</IncludeInCompile>
+            </MetaData>
+            <CorkboardAndOutliner>
+                <SelectedSubdocumentUUIDs>529583E5-D252-47DD-BAA3-0725B4426C7E</SelectedSubdocumentUUIDs>
+                <CorkboardSettings>
+                    <Arrangement>Linear</Arrangement>
+                </CorkboardSettings>
+            </CorkboardAndOutliner>
+            <Children>
+                <BinderItem UUID="529583E5-D252-47DD-BAA3-0725B4426C7E" Type="Folder" Created="2026-12-21 21:12:13 +0100" Modified="2026-12-21 22:19:01 +0100">
+                    <Title>Rozdział 1 - Początek</Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                    <TextSettings>
+                        <TextSelection>0,0</TextSelection>
+                    </TextSettings>
+                    <Children>
+                        <BinderItem UUID="021E7A6D-B6AC-4B12-926C-90E27256A828" Type="Text" Created="2026-12-21 21:49:37 +0100" Modified="2026-12-22 12:05:51 +0100">
+                            <Title>Scena 1: Żółta łódź</Title>
+                            <MetaData>
+                                <LabelID>6</LabelID>
+                                <StatusID>0</StatusID>
+                                <IncludeInCompile>Yes</IncludeInCompile>
+                                <NotesTextSelection>92,0</NotesTextSelection>
+                                <CustomMetaData>
+                                    <MetaDataItem>
+                                        <FieldID>dataakcji</FieldID>
+                                        <Value>2021-12-03 00:00:00 +0100</Value>
+                                    </MetaDataItem>
+                                    <MetaDataItem>
+                                        <FieldID>gotowe</FieldID>
+                                        <Value>Yes</Value>
+                                    </MetaDataItem>
+                                    <MetaDataItem>
+                                        <FieldID>miejsce</FieldID>
+                                        <Value>Przystań Żółw</Value>
+                                    </MetaDataItem>
+                                    <MetaDataItem>
+                                        <FieldID>poradnia</FieldID>
+                                        <Value>1</Value>
+                                    </MetaDataItem>
+                                </CustomMetaData>
+                            </MetaData>
+                            <TextSettings>
+                                <TextSelection>78,0</TextSelection>
+                            </TextSettings>
+                            <Keywords>
+                                <KeywordID>1</KeywordID>
+                                <KeywordID>4</KeywordID>
+                            </Keywords>
+                        </BinderItem>
+                        <BinderItem UUID="3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354" Type="Text" Created="2026-12-21 21:49:46 +0100" Modified="2026-12-22 12:08:17 +0100">
+                            <Title>Scena 2: Łąka nad Wisłoką</Title>
+                            <MetaData>
+                                <LabelID>6</LabelID>
+                                <StatusID>2</StatusID>
+                                <IncludeInCompile>Yes</IncludeInCompile>
+                                <NotesTextSelection>47,0</NotesTextSelection>
+                                <CustomMetaData>
+                                    <MetaDataItem>
+                                        <FieldID>gotowe</FieldID>
+                                        <Value>Yes</Value>
+                                    </MetaDataItem>
+                                    <MetaDataItem>
+                                        <FieldID>miejsce</FieldID>
+                                        <Value>Łąka</Value>
+                                    </MetaDataItem>
+                                    <MetaDataItem>
+                                        <FieldID>poradnia</FieldID>
+                                        <Value>3</Value>
+                                    </MetaDataItem>
+                                </CustomMetaData>
+                            </MetaData>
+                            <TextSettings>
+                                <TextSelection>177,0</TextSelection>
+                            </TextSettings>
+                            <Keywords>
+                                <KeywordID>1</KeywordID>
+                            </Keywords>
+                        </BinderItem>
+                    </Children>
+                </BinderItem>
+                <BinderItem UUID="9FDBA089-B044-4090-AA26-7EAE4F11B09C" Type="Folder" Created="2026-12-21 21:50:30 +0100" Modified="2026-12-21 22:19:01 +0100">
+                    <Title>Rozdział 2 - Środek</Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                    <TextSettings>
+                        <TextSelection>0,0</TextSelection>
+                    </TextSettings>
+                    <Children>
+                        <BinderItem UUID="01D7A3A1-9D69-4DE1-BC9C-CA51743BD569" Type="Text" Created="2026-12-21 21:50:52 +0100" Modified="2026-12-22 12:10:54 +0100">
+                            <Title>Scena 3: Ćma i świeca</Title>
+                            <MetaData>
+                                <LabelID>6</LabelID>
+                                <IncludeInCompile>Yes</IncludeInCompile>
+                            </MetaData>
+                            <TextSettings>
+                                <TextSelection>146,0</TextSelection>
+                            </TextSettings>
+                            <Children>
+                                <BinderItem UUID="AAD2C6FF-9E97-4643-9EE7-A18D03FDFD59" Type="Text" Created="2026-12-21 21:51:06 +0100" Modified="2026-12-21 22:21:18 +0100">
+                                    <Title>Scena 3a: Wspomnienie</Title>
+                                    <MetaData/>
+                                    <TextSettings>
+                                        <TextSelection>97,0</TextSelection>
+                                    </TextSettings>
+                                    <Keywords>
+                                        <KeywordID>2</KeywordID>
+                                        <KeywordID>3</KeywordID>
+                                    </Keywords>
+                                </BinderItem>
+                            </Children>
+                        </BinderItem>
+                        <BinderItem UUID="A2359E08-02CF-4EC7-A2BB-F6997531346E" Type="Text" Created="2026-12-21 21:52:13 +0100" Modified="2026-12-21 22:19:01 +0100">
+                            <Title>Scena 4: Pusta</Title>
+                            <MetaData>
+                                <IncludeInCompile>Yes</IncludeInCompile>
+                            </MetaData>
+                            <TextSettings>
+                                <TextSelection>0,0</TextSelection>
+                            </TextSettings>
+                        </BinderItem>
+                        <BinderItem UUID="1BFC6481-762D-409A-BDA0-D239F079E714" Type="Text" Created="2026-12-21 21:52:27 +0100" Modified="2026-12-21 22:19:01 +0100">
+                            <Title>Pytanie? Tak: nie/może &quot;na pewno&quot;</Title>
+                            <MetaData>
+                                <IncludeInCompile>Yes</IncludeInCompile>
+                            </MetaData>
+                            <TextSettings>
+                                <TextSelection>31,0</TextSelection>
+                            </TextSettings>
+                        </BinderItem>
+                    </Children>
+                </BinderItem>
+            </Children>
+        </BinderItem>
+        <BinderItem UUID="562D09C3-CB81-40FA-B74D-AAFF242F95CE" Type="ResearchFolder" Created="2026-12-21 21:12:13 +0100" Modified="2026-12-21 21:12:13 +0100">
+            <Title>Badania</Title>
+            <MetaData>
+                <IncludeInCompile>Yes</IncludeInCompile>
+            </MetaData>
+            <Children>
+                <BinderItem UUID="8F400E8E-8CA0-4242-BDDF-41C785D81DAC" Type="Text" Created="2026-12-21 21:52:41 +0100" Modified="2026-12-21 22:19:01 +0100">
+                    <Title>Miejsce: Gród Żmijowy</Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                    <TextSettings>
+                        <TextSelection>97,0</TextSelection>
+                    </TextSettings>
+                    <Bookmarks>
+                        <Bookmark BinderUUID="021E7A6D-B6AC-4B12-926C-90E27256A828">Scena 1: Żółta łódź</Bookmark>
+                    </Bookmarks>
+                </BinderItem>
+                <BinderItem UUID="E698DD3D-5DD5-46B0-A76D-AF39BFE4EEB7" Type="Image" Created="2026-12-21 21:54:39 +0100" Modified="2026-12-21 22:19:01 +0100">
+                    <Title>Obrazek testowy </Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                        <FileExtension>png</FileExtension>
+                        <ShowSynopsisImage>Yes</ShowSynopsisImage>
+                    </MetaData>
+                    <MediaSettings>
+                        <ImageScaleFactor>1</ImageScaleFactor>
+                        <ImageRotation>None</ImageRotation>
+                        <ImageScalesProportionally>Yes</ImageScalesProportionally>
+                    </MediaSettings>
+                </BinderItem>
+                <BinderItem UUID="08E45CD5-D24D-4A5E-BDF7-B1636D213A08" Type="Text" Created="2026-12-22 12:04:29 +0100" Modified="2026-12-22 12:04:40 +0100">
+                    <Title>Nowy dokument ą</Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                    <TextSettings>
+                        <TextSelection>39,0</TextSelection>
+                    </TextSettings>
+                </BinderItem>
+            </Children>
+        </BinderItem>
+        <BinderItem UUID="1680E642-09B5-44C0-AC2F-11E1AB4A29C6" Type="TrashFolder" Created="2026-12-21 21:12:13 +0100" Modified="2026-12-21 21:12:13 +0100">
+            <Title>Kosz</Title>
+            <MetaData>
+                <IncludeInCompile>Yes</IncludeInCompile>
+            </MetaData>
+            <Children>
+                <BinderItem UUID="8CB3379D-9975-4589-AA33-43438E5E36B3" Type="Text" Created="2026-12-21 21:52:54 +0100" Modified="2026-12-21 22:19:01 +0100">
+                    <Title>Do usunięcia</Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                    <TextSettings>
+                        <TextSelection>0,0</TextSelection>
+                    </TextSettings>
+                </BinderItem>
+            </Children>
+        </BinderItem>
+    </Binder>
+    <Collections>
+        <Collection Type="Binder" ID="7E728447-D493-4741-94EB-8336ECC2B934" Color="0.941176 0.937255 0.956863">
+            <Title>Skoroszyt</Title>
+        </Collection>
+        <Collection Type="RecentSearch" ID="591636B7-09DB-46BD-B4EE-BED862661853" Color="0.901961 0.901961 0.980392">
+            <Title>Wyniki wyszukiwania</Title>
+            <SearchSettings Operator="Any" Type="All" Scope="All" CompileSetting="All" CaseSensitive="No" IgnoreDiacritics="No"></SearchSettings>
+        </Collection>
+    </Collections>
+    <Keywords>
+        <Keyword ID="4">
+            <Title>nowy ślad</Title>
+            <Color>0.639216 0.890196 0.949020</Color>
+        </Keyword>
+        <Keyword ID="3">
+            <Title>Łódź Ćma</Title>
+            <Color>0.709804 0.800000 0.988235</Color>
+        </Keyword>
+        <Keyword ID="2">
+            <Title>retrospekcja</Title>
+            <Color>0.800000 0.729412 0.988235</Color>
+        </Keyword>
+        <Keyword ID="1">
+            <Title>żeglarstwo</Title>
+            <Color>0.960784 0.729412 0.988235</Color>
+        </Keyword>
+    </Keywords>
+    <SectionTypes>
+        <TypeDefinitions>
+            <Type ID="9C3E3B6A-7783-4BB9-83A8-2B28AE6469B9">Nagłówek</Type>
+            <Type ID="1CD9D4EC-B0E3-4D57-AA43-622617D85A87">Podpozycja</Type>
+            <Type ID="3E4B85D0-5274-4459-8309-DF65102F010C">Sekcja</Type>
+        </TypeDefinitions>
+        <LevelTypes>
+            <Folders>
+                <Type>9C3E3B6A-7783-4BB9-83A8-2B28AE6469B9</Type>
+            </Folders>
+            <Containers>
+                <Type>3E4B85D0-5274-4459-8309-DF65102F010C</Type>
+            </Containers>
+            <Files>
+                <Type>3E4B85D0-5274-4459-8309-DF65102F010C</Type>
+            </Files>
+        </LevelTypes>
+    </SectionTypes>
+    <LabelSettings>
+        <Title>Etykieta</Title>
+        <DefaultLabelID>-1</DefaultLabelID>
+        <Labels>
+            <Label ID="-1">Brak etykiety</Label>
+            <Label ID="6" Color="1.000000 0.760784 0.780392">POV: Ala</Label>
+            <Label ID="7" Color="1.000000 0.831373 0.709804">POV: Borys</Label>
+        </Labels>
+    </LabelSettings>
+    <StatusSettings>
+        <Title>Status</Title>
+        <DefaultStatusID>-1</DefaultStatusID>
+        <StatusItems>
+            <Status ID="-1">Brak statusu</Status>
+            <Status ID="0">Do zrobienia</Status>
+            <Status ID="1">W trakcie realizacji</Status>
+            <Status ID="6">Do poprawki ż</Status>
+            <Status ID="2">Pierwszy szkic</Status>
+            <Status ID="3">Skorygowany szkic </Status>
+            <Status ID="4">Końcowy szkic</Status>
+            <Status ID="5">Gotowe</Status>
+        </StatusItems>
+    </StatusSettings>
+    <CustomMetaDataSettings>
+        <MetaDataField Type="Text" ID="miejsce" Wraps="No" Align="Left">
+            <Title>Miejsce</Title>
+        </MetaDataField>
+        <MetaDataField Type="Checkbox" ID="gotowe">
+            <Title>Gotowe</Title>
+        </MetaDataField>
+        <MetaDataField Type="List" ID="poradnia">
+            <Title>Pora dnia</Title>
+            <ListOptions None="Żaden">
+                <Option ID="1">świt</Option>
+                <Option ID="2">południe</Option>
+                <Option ID="3">zmierzch</Option>
+            </ListOptions>
+        </MetaDataField>
+        <MetaDataField Type="Date" ID="dataakcji" DateType="Short">
+            <Title>Data akcji</Title>
+            <DateFormat></DateFormat>
+        </MetaDataField>
+    </CustomMetaDataSettings>
+    <ProjectTargets Notify="No">
+        <DraftTarget Type="Words" CountIncludedOnly="Yes" CurrentCompileGroupOnly="No" Deadline="2026-12-21 21:12:13 +0100" IgnoreDeadline="Yes">0</DraftTarget>
+        <SessionTarget Type="Words" CountDraftOnly="No" AllowNegatives="Yes" ResetType="Time" ResetTime="01:00" DeterminedFromDeadline="No" CanWriteOnDeadlineDate="Yes" WritingDays="">0</SessionTarget>
+        <PreviousSession Words="6" Characters="39" Date="2026-12-22 12:10:58 +0100"/>
+    </ProjectTargets>
+    <RecentWritingHistory Date="2026-12-22 00:00:00 +0100">
+        <DraftWordCount>0</DraftWordCount>
+        <DraftCharCount>0</DraftCharCount>
+        <OtherWordCount>6</OtherWordCount>
+        <OtherCharCount>39</OtherCharCount>
+    </RecentWritingHistory>
+    <PrintSettings PaperSize="595.0,842.0" LeftMargin="72.0" RightMargin="72.0" TopMargin="72.0" BottomMargin="72.0" PaperType="iso-a4" Orientation="Portrait" ScaleFactor="1.0" HorizontallyCentered="Yes" VerticallyCentered="Yes" Collates="No" PagesAcross="1" PagesDown="1"/>
+</ScrivenerProject>

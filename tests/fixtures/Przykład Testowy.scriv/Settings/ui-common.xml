@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<UIStates>
+    <Binder Show="Yes">
+        <ShowCollections>No</ShowCollections>
+        <SelectedCollection>0</SelectedCollection>
+        <SubdocumentCounts>No</SubdocumentCounts>
+        <ExpandedItems>
+            <ItemID>3E8A7EDB-9087-406C-AF92-7E30463D81F8</ItemID>
+            <ItemID>529583E5-D252-47DD-BAA3-0725B4426C7E</ItemID>
+            <ItemID>9FDBA089-B044-4090-AA26-7EAE4F11B09C</ItemID>
+            <ItemID>01D7A3A1-9D69-4DE1-BC9C-CA51743BD569</ItemID>
+            <ItemID>562D09C3-CB81-40FA-B74D-AAFF242F95CE</ItemID>
+            <ItemID>1680E642-09B5-44C0-AC2F-11E1AB4A29C6</ItemID>
+        </ExpandedItems>
+        <Selection>
+            <ItemID>9FDBA089-B044-4090-AA26-7EAE4F11B09C</ItemID>
+        </Selection>
+        <SearchResultsSort Titles="Ascending" Dates="Ascending">None</SearchResultsSort>
+    </Binder>
+    <Inspector Show="Yes" View="MetaData">
+        <ShowProjectBookmarks>No</ShowProjectBookmarks>
+        <ShowSimilarTexts>No</ShowSimilarTexts>
+        <Collapse></Collapse>
+        <FootnoteNumbers Prompt="No">No</FootnoteNumbers>
+    </Inspector>
+    <Split>None</Split>
+    <BinderAffects>Current</BinderAffects>
+    <Labels>
+        <Binder FullWidth="No">No</Binder>
+        <Icons>No</Icons>
+        <IndexCards>No</IndexCards>
+        <OutlinerRows>No</OutlinerRows>
+        <ScriveningsTitles>No</ScriveningsTitles>
+    </Labels>
+    <Corkboards>
+        <LabelIndicators>Yes</LabelIndicators>
+        <Stamps>No</Stamps>
+        <Keywords>No</Keywords>
+        <Numbers Restart="No">No</Numbers>
+        <SnapToGrid>No</SnapToGrid>
+        <BlankCardsAsGhosts>No</BlankCardsAsGhosts>
+    </Corkboards>
+    <Text>
+        <ShowFormatBar>Yes</ShowFormatBar>
+        <UseVerticalLayout>No</UseVerticalLayout>
+        <ShowScriveningsTitles>No</ShowScriveningsTitles>
+        <ShowInvisibles>No</ShowInvisibles>
+        <RevisionMode>0</RevisionMode>
+        <TextChecking>
+            <Spelling>Yes</Spelling>
+            <Grammar>No</Grammar>
+            <SmartQuotes>Yes</SmartQuotes>
+            <SmartDashes>Yes</SmartDashes>
+        </TextChecking>
+    </Text>
+    <FullScreen>
+        <ShowRuler>No</ShowRuler>
+        <PageLayout Facing="No">No</PageLayout>
+        <TypewriterScrolling>Yes</TypewriterScrolling>
+    </FullScreen>
+    <Editors Primary="Editor1" Active="Editor2">
+        <Editor1>
+            <View>
+                <ShowHeader>Yes</ShowHeader>
+                <ShowFooter>Yes</ShowFooter>
+                <GroupsViewMode>Corkboard</GroupsViewMode>
+                <CurrentViewMode>Single</CurrentViewMode>
+                <SelectionAffects>Current</SelectionAffects>
+                <Content/>
+                <NavigationHistory CurrentIndex="31">
+                    <HistoryItem Type="BinderItems" ViewMode="Single">529583E5-D252-47DD-BAA3-0725B4426C7E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">3E8A7EDB-9087-406C-AF92-7E30463D81F8</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">529583E5-D252-47DD-BAA3-0725B4426C7E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">529583E5-D252-47DD-BAA3-0725B4426C7E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">3E8A7EDB-9087-406C-AF92-7E30463D81F8</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">9FDBA089-B044-4090-AA26-7EAE4F11B09C</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">01D7A3A1-9D69-4DE1-BC9C-CA51743BD569</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">AAD2C6FF-9E97-4643-9EE7-A18D03FDFD59</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">01D7A3A1-9D69-4DE1-BC9C-CA51743BD569</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">9FDBA089-B044-4090-AA26-7EAE4F11B09C</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">A2359E08-02CF-4EC7-A2BB-F6997531346E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">01D7A3A1-9D69-4DE1-BC9C-CA51743BD569</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">9FDBA089-B044-4090-AA26-7EAE4F11B09C</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">1BFC6481-762D-409A-BDA0-D239F079E714</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8F400E8E-8CA0-4242-BDDF-41C785D81DAC</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">562D09C3-CB81-40FA-B74D-AAFF242F95CE</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8CB3379D-9975-4589-AA33-43438E5E36B3</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">E698DD3D-5DD5-46B0-A76D-AF39BFE4EEB7</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8CB3379D-9975-4589-AA33-43438E5E36B3</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">E698DD3D-5DD5-46B0-A76D-AF39BFE4EEB7</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8CB3379D-9975-4589-AA33-43438E5E36B3</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">E698DD3D-5DD5-46B0-A76D-AF39BFE4EEB7</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">1680E642-09B5-44C0-AC2F-11E1AB4A29C6</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8CB3379D-9975-4589-AA33-43438E5E36B3</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">529583E5-D252-47DD-BAA3-0725B4426C7E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8F400E8E-8CA0-4242-BDDF-41C785D81DAC</HistoryItem>
+                </NavigationHistory>
+            </View>
+            <Text>
+                <ShowRuler>No</ShowRuler>
+                <PageLayout Facing="No">No</PageLayout>
+                <TypewriterScrolling>No</TypewriterScrolling>
+                <LineNumbers Interval="1">No</LineNumbers>
+                <Selection>0,0</Selection>
+            </Text>
+            <Outliner>
+                <Columns>
+                    <ColID>title</ColID>
+                    <ColID>label</ColID>
+                    <ColID>status</ColID>
+                    <ColID>sectionType</ColID>
+                </Columns>
+                <TitlesOnly>No</TitlesOnly>
+                <HideIcons>No</HideIcons>
+                <ShowNumbers>No</ShowNumbers>
+                <KeywordsAsChips>Yes</KeywordsAsChips>
+                <FixedRowHeights>No</FixedRowHeights>
+            </Outliner>
+            <Corkboard>
+                <CardsAcross>-1</CardsAcross>
+                <KeywordChips>5</KeywordChips>
+                <SizeCardsToFit>No</SizeCardsToFit>
+                <CardHeightRatio>0.6666</CardHeightRatio>
+                <SectionsArrangement>Wrap</SectionsArrangement>
+                <LabelThreadsUseColumns>No</LabelThreadsUseColumns>
+            </Corkboard>
+            <Copyholder PreferredOrientation="Vertical" VerticalPos="Right" HorizontalPos="Top">
+                <Content></Content>
+                <Text>
+                    <ShowRuler>No</ShowRuler>
+                    <PageLayout Facing="No">No</PageLayout>
+                    <TypewriterScrolling>No</TypewriterScrolling>
+                    <LineNumbers Interval="1">No</LineNumbers>
+                </Text>
+            </Copyholder>
+        </Editor1>
+        <Editor2>
+            <View>
+                <ShowHeader>Yes</ShowHeader>
+                <ShowFooter>Yes</ShowFooter>
+                <GroupsViewMode>Corkboard</GroupsViewMode>
+                <CurrentViewMode>Corkboard</CurrentViewMode>
+                <SelectionAffects>None</SelectionAffects>
+                <Content>
+                    <ItemID>9FDBA089-B044-4090-AA26-7EAE4F11B09C</ItemID>
+                </Content>
+                <NavigationHistory CurrentIndex="35">
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8F400E8E-8CA0-4242-BDDF-41C785D81DAC</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">1BFC6481-762D-409A-BDA0-D239F079E714</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">AAD2C6FF-9E97-4643-9EE7-A18D03FDFD59</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">01D7A3A1-9D69-4DE1-BC9C-CA51743BD569</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">AAD2C6FF-9E97-4643-9EE7-A18D03FDFD59</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">1BFC6481-762D-409A-BDA0-D239F079E714</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8F400E8E-8CA0-4242-BDDF-41C785D81DAC</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">3E8A7EDB-9087-406C-AF92-7E30463D81F8</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">529583E5-D252-47DD-BAA3-0725B4426C7E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">9FDBA089-B044-4090-AA26-7EAE4F11B09C</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">8F400E8E-8CA0-4242-BDDF-41C785D81DAC</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">562D09C3-CB81-40FA-B74D-AAFF242F95CE</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">AAD2C6FF-9E97-4643-9EE7-A18D03FDFD59</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">01D7A3A1-9D69-4DE1-BC9C-CA51743BD569</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">AAD2C6FF-9E97-4643-9EE7-A18D03FDFD59</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">529583E5-D252-47DD-BAA3-0725B4426C7E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">AAD2C6FF-9E97-4643-9EE7-A18D03FDFD59</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">021E7A6D-B6AC-4B12-926C-90E27256A828</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">529583E5-D252-47DD-BAA3-0725B4426C7E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">562D09C3-CB81-40FA-B74D-AAFF242F95CE</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">08E45CD5-D24D-4A5E-BDF7-B1636D213A08</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">529583E5-D252-47DD-BAA3-0725B4426C7E</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Single">3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354</HistoryItem>
+                    <HistoryItem Type="BinderItems" ViewMode="Corkboard">9FDBA089-B044-4090-AA26-7EAE4F11B09C</HistoryItem>
+                </NavigationHistory>
+            </View>
+            <Text>
+                <ShowRuler>No</ShowRuler>
+                <PageLayout Facing="No">No</PageLayout>
+                <TypewriterScrolling>No</TypewriterScrolling>
+                <LineNumbers Interval="1">No</LineNumbers>
+                <Selection>0,0</Selection>
+            </Text>
+            <Outliner>
+                <Columns>
+                    <ColID>title</ColID>
+                    <ColID>label</ColID>
+                    <ColID>status</ColID>
+                    <ColID>sectionType</ColID>
+                </Columns>
+                <TitlesOnly>No</TitlesOnly>
+                <HideIcons>No</HideIcons>
+                <ShowNumbers>No</ShowNumbers>
+                <KeywordsAsChips>Yes</KeywordsAsChips>
+                <FixedRowHeights>No</FixedRowHeights>
+            </Outliner>
+            <Corkboard>
+                <CardsAcross>-1</CardsAcross>
+                <KeywordChips>5</KeywordChips>
+                <SizeCardsToFit>No</SizeCardsToFit>
+                <CardHeightRatio>0.6666</CardHeightRatio>
+                <SectionsArrangement>Wrap</SectionsArrangement>
+                <LabelThreadsUseColumns>No</LabelThreadsUseColumns>
+            </Corkboard>
+            <Copyholder PreferredOrientation="Vertical" VerticalPos="Right" HorizontalPos="Top">
+                <Content></Content>
+                <Text>
+                    <ShowRuler>No</ShowRuler>
+                    <PageLayout Facing="No">No</PageLayout>
+                    <TypewriterScrolling>No</TypewriterScrolling>
+                    <LineNumbers Interval="1">No</LineNumbers>
+                </Text>
+            </Copyholder>
+        </Editor2>
+    </Editors>
+</UIStates>
