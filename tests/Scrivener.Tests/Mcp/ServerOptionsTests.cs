@@ -1,0 +1,33 @@
+using Microsoft.Extensions.Configuration;
+using Scrivener.Core.Configuration;
+
+namespace Scrivener.Tests.Mcp;
+
+public class ServerOptionsTests
+{
+    [Fact]
+    public void Defaults_AreSafe()
+    {
+        var options = new ServerOptions();
+
+        Assert.False(options.AllowWrites);
+        Assert.Equal("Od Claude", options.InboxFolderTitle);
+        Assert.Equal("Wiki", options.WikiFolderTitle);
+        Assert.Equal("markdown", options.WikiDialect);
+        Assert.Empty(options.ProjectRoots);
+    }
+
+    [Fact]
+    public void ExampleSettingsFile_BindsToOptions()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "appsettings.example.json");
+        var configuration = new ConfigurationBuilder().AddJsonFile(path).Build();
+
+        var options = configuration.Get<ServerOptions>();
+
+        Assert.NotNull(options);
+        Assert.False(options.AllowWrites);
+        Assert.Equal(["C:\\Pisanie"], options.ProjectRoots);
+        Assert.Equal("Od Claude", options.InboxFolderTitle);
+    }
+}

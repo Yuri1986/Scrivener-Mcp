@@ -1,2 +1,140 @@
-# scrivener-mcp
-Scrivener MCP server written in .NET, working primarly on Windows.
+# Scrivener MCP (.NET 10)
+
+Lokalny serwer [MCP](https://modelcontextprotocol.io) (transport stdio) dla projektów Scrivener 3 na Windows.
+Pomaga autorowi powieści pracować z Claude Desktop: czyta cały projekt, a zapisuje wyłącznie informacje
+pomocnicze (synopsy, notatki, metadane, nowe strony poza manuskryptem). Wymienia też artykuły o świecie
+z lokalną wiki w Markdown.
+
+**Proza w manuskrypcie (folder Draft/Manuscript) nigdy nie jest modyfikowana przez serwer.**
+To reguła egzekwowana w kodzie (`WritePolicy`), nie tylko w opisach narzędzi.
+
+Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
+
+> Status: **etap 2, tylko odczyt.** Serwer nie ma jeszcze żadnego narzędzia zapisu; `AllowWrites` nic nie włącza.
+> Format projektu Scrivenera na Windows opisuje [docs/FORMAT.md](docs/FORMAT.md).
+
+## Narzędzia
+
+| Narzędzie | Co robi |
+| --- | --- |
+| `find_projects`, `open_project`, `server_status` | wybór projektu z `ProjectRoots`, stan serwera |
+| `project_overview`, `get_binder` | struktura projektu; przegląd z liczbą słów, synopsą i pierwszym zdaniem |
+| `read_document`, `read_folder` | treść jako Markdown z przypisami i komentarzami |
+| `search`, `find_mentions` | dosłowny tekst; wszystkie zdania z imieniem lub nazwą, także z końcówką odmiany |
+| `word_counts` | liczba słów jak pod edytorem Scrivenera |
+| `get_metadata`, `list_metadata_definitions`, `query_by_metadata` | etykiety, statusy, keywordy, pola własne |
+| `export_outline` | konspekt jako tabela Markdown lub CSV |
+
+Dokument można wskazać przez UUID, tytuł albo ścieżkę w binderze. Długie wyniki są dzielone na strony (`MaxResultChars`).
+Serwer czyta pliki na dysku, więc widzi stan po ostatnim autozapisie Scrivenera. Projekt może być przy tym otwarty.
+
+Logi: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
+
+## Instalacja (Windows)
+
+1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego udanego przebiegu CI na gałęzi `main`
+   albo zbuduj sam: `./publish.ps1` (wymaga .NET 10 SDK).
+2. Umieść `ScrivenerMcp.exe` w stałym katalogu, np. `C:\Narzedzia\ScrivenerMcp\`.
+   Exe jest self-contained: nie wymaga zainstalowanego .NET, Node ani npx.
+3. Obok exe skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw ścieżki.
+
+### Przykładowy `appsettings.json`
+
+```json
+{
+  "ProjectRoots": [ "C:\\Pisanie" ],
+  "AllowWrites": false,
+  "InboxFolderTitle": "Od Claude",
+  "BackupDirectory": "C:\\PisanieKopie\\ScrivenerMcp",
+  "MaxResultChars": 40000,
+  "WikiRoot": "C:\\Pisanie\\Wiki",
+  "WikiDialect": "markdown",
+  "WikiFolderTitle": "Wiki"
+}
+```
+
+Każde ustawienie można nadpisać zmienną środowiskową z prefiksem `SCRIVENERMCP_`,
+np. `SCRIVENERMCP_AllowWrites=true`, `SCRIVENERMCP_ProjectRoots__0=C:\Pisanie`.
+
+`BackupDirectory` powinien leżeć poza projektem i poza folderem synchronizowanym (OneDrive, Dropbox).
+
+### Konfiguracja Claude Desktop
+
+Plik konfiguracyjny:
+
+| Wariant Claude Desktop | Ścieżka |
+| --- | --- |
+| MSIX (Microsoft Store / nowy instalator) | `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\claude_desktop_config.json` |
+| Instalator klasyczny | `%APPDATA%\Claude\claude_desktop_config.json` |
+
+`<id>` to sufiks pakietu MSIX; znajdziesz go poleceniem
+`Get-ChildItem $env:LOCALAPPDATA\Packages -Filter 'Claude_*'`.
+
+```json
+{
+  "mcpServers": {
+    "scrivener": {
+      "command": "C:\\Narzedzia\\ScrivenerMcp\\ScrivenerMcp.exe",
+      "args": []
+    }
+  }
+}
+```
+
+`publish.ps1` wypisuje gotowy fragment z właściwą ścieżką do exe.
+Po zmianie konfiguracji zamknij Claude Desktop całkowicie (także z zasobnika) i uruchom ponownie.
+
+## Rozwój
+
+| Gdzie | Co |
+| --- | --- |
+| Sesja Claude Code w chmurze (kontener Linux) | kod, testy niezależne od systemu, dokumentacja, commity i PR-y, śledzenie CI |
+| GitHub Actions `windows-latest` | pełny zestaw testów, w tym `WindowsOnly`; **jedyne miarodajne źródło informacji, czy wszystko działa** |
+| Komputer autora (Windows) | test ręczny ([docs/MANUAL-TEST.md](docs/MANUAL-TEST.md)), konfiguracja Claude Desktop |
+
+```bash
+dotnet build
+dotnet test                                        # w Linux testy WindowsOnly są pomijane z powodem
+dotnet test --filter-not-trait "Category=WindowsOnly"
+dotnet test --filter-trait "Category=WindowsOnly"   # tylko testy Windows
+```
+
+Testy używają xUnit v3 na Microsoft Testing Platform (`global.json` → `test.runner`).
+Test wymagający Windows oznacz `[WindowsOnlyFact]` / `[WindowsOnlyTheory]`
+(`tests/Scrivener.Tests/Infrastructure`): poza Windows jest raportowany jako pominięty, a trait
+`Category=WindowsOnly` pozwala go filtrować.
+
+Projekty celują w `net10.0`. `RuntimeIdentifier` (`win-x64`) jest ustawiany tylko przy publikacji.
+Kod zależny od Windows trafia za interfejs, z implementacją oznaczoną `[SupportedOSPlatform("windows")]`;
+analizator platform (CA1416) działa, a ostrzeżenia są błędami.
+
+### Rozwój w chmurze
+
+`scripts/cloud-setup.sh` instaluje .NET 10 SDK, jeśli go nie ma, i wykonuje `dotnet restore`.
+Najpierw próbuje oficjalnego `dotnet-install.sh` (kanał 10.0), a gdy ta domena jest niedostępna,
+pakietu `dotnet-sdk-10.0` z archiwum Ubuntu (apt).
+
+Wymagany dostęp sieciowy (ustalony przy pierwszym uruchomieniu skryptu, 2026-12-21):
+
+| Domena | Po co | Uwagi |
+| --- | --- | --- |
+| `api.nuget.org` | `dotnet restore` | wymagana zawsze |
+| `builds.dotnet.microsoft.com` | `dotnet-install.sh` i pobranie SDK | domyślny poziom dostępu jej **nie** obejmuje |
+| `archive.ubuntu.com`, `security.ubuntu.com` (`*.ubuntu.com`) | apt: `dotnet-sdk-10.0` (droga zapasowa) | objęte domyślnym poziomem dostępu |
+
+Przy domyślnym poziomie dostępu skrypt instaluje SDK z apt; to wystarcza do budowania i testów.
+Żeby używać oficjalnego instalatora (najnowsze wydanie SDK), dodaj `builds.dotnet.microsoft.com`
+do własnej listy domen środowiska.
+Telemetria .NET jest wyłączona (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`).
+
+W kontenerze **nie da się** sprawdzić: zachowania Scrivenera, formatu projektu tworzonego na Windows,
+blokad plików i zapisu atomowego na NTFS, wykrywania procesu `Scrivener.exe`, długich ścieżek Win32,
+ścieżki MSIX Claude Desktop ani działania exe. Zmiana w tych obszarach nie jest zweryfikowana,
+dopóki nie przejdzie CI na Windows i, tam gdzie dotyczy, testu ręcznego autora.
+
+## Licencja i znaki towarowe
+
+Licencja MIT, patrz [LICENSE](LICENSE).
+
+Projekt nie jest powiązany z Literature & Latte Ltd. ani przez nią wspierany.
+Scrivener jest zarejestrowanym znakiem towarowym Literature & Latte Ltd.

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Scrivener.Tests</RootNamespace>
+    <!-- Nazwy testów w stylu Metoda_Warunek_Wynik. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Scrivener.Core\Scrivener.Core.csproj" />
+    <ProjectReference Include="..\..\src\Scrivener.Wiki\Scrivener.Wiki.csproj" />
+    <ProjectReference Include="..\..\src\Scrivener.Mcp\Scrivener.Mcp.csproj" />
+  </ItemGroup>
+</Project>
