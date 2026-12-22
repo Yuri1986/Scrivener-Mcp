@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Scrivener.Core/Scrivener.Core.csproj" />
+    <Project Path="src/Scrivener.Mcp/Scrivener.Mcp.csproj" />
+    <Project Path="src/Scrivener.Wiki/Scrivener.Wiki.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Scrivener.Tests/Scrivener.Tests.csproj" />
+  </Folder>
+</Solution>

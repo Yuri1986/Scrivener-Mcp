@@ -1,0 +1,45 @@
+using System.Text;
+using Scrivener.Core.Rtf;
+
+namespace Scrivener.Tests.Core;
+
+public class RtfDocumentTests
+{
+    private const string Header = @"{\rtf1\ansi\ansicpg1252\uc1\deff0{\fonttbl{\f0\fcharset238 A;}{\f1\fcharset0 B;}}{\colortbl;\red0\green0\blue0;}";
+
+    private static RtfDocument Parse(string body) => RtfDocument.Parse(Encoding.Latin1.GetBytes(Header + body + "}"));
+
+    [Theory]
+    [InlineData(@"\u347\'9Cwieca", "świeca")]
+    [InlineData(@"\u55357\'3F\u56898\'3F!", "🙂!")]
+    [InlineData(@"\u-10179\'3F\u-8638\'3F", "🙂")]
+    [InlineData(@"\uc2\u347\'9C\'9Cx", "śx")]
+    [InlineData(@"{\uc0\u347}x", "śx")]
+    [InlineData(@"\f0 \'9C", "ś")]
+    [InlineData(@"\f1 \'E9", "é")]
+    [InlineData(@"a \hich\f0 \emdash \loch\f0  b", "a — b")]
+    [InlineData(@"\{a\\b\}", @"{a\b}")]
+    [InlineData("a\nb", "ab")]
+    [InlineData(@"{\*\nieznane tajne}widoczne", "widoczne")]
+    [InlineData(@"a{ }\par b\tab c", "a\nb\tc")]
+    public void Parse_DecodesText(string body, string expected) => Assert.Equal(expected, Parse(body).PlainText);
+
+    [Fact]
+    public void ToMarkdown_KeepsSpacesOutsideEmphasisAndMergesRuns() =>
+        Assert.Equal("a **bc** *d* e", Parse(@"{a }{\b1 b}{\b1 c }{\i1 d}{ e}").ToMarkdown());
+
+    [Fact]
+    public void Annotation_SplitBetweenGroupsAndParagraphs_IsRecognized()
+    {
+        var document = Parse(@"{x \{\\Scrv_annot \\color=\{\\R=0.6\\G=0.1\\B=0.0\} \\te}{xt=jeden\par dwa}{ \\end_Scrv_annot\}} y");
+
+        Assert.Equal("x jeden\ndwa y", document.PlainText);
+        Assert.Equal("x [Adnotacja: jeden]\n\n[Adnotacja: dwa] y", document.ToMarkdown());
+    }
+
+    [Theory]
+    [InlineData("zwykły tekst")]
+    [InlineData(@"{\rtf1 ucięty")]
+    public void Parse_BrokenFile_Throws(string content) =>
+        Assert.Throws<InvalidDataException>(() => RtfDocument.Parse(Encoding.UTF8.GetBytes(content)));
+}

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Serwer MCP (stdio). stdout zarezerwowany dla protokołu: logi tylko na stderr i do pliku.
+    Publikacja (single-file, self-contained, win-x64) wyłącznie przez publish.ps1 / CI,
+    bez RuntimeIdentifier w tym pliku.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Scrivener.Mcp</RootNamespace>
+    <AssemblyName>ScrivenerMcp</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Scrivener.Core\Scrivener.Core.csproj" />
+    <ProjectReference Include="..\Scrivener.Wiki\Scrivener.Wiki.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="appsettings.example.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scrivener.Tests" />
+  </ItemGroup>
+</Project>

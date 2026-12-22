@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Magazyn wiki (IWikiStore) i dialekty Markdown (IWikiDialect). -->
+  <PropertyGroup>
+    <RootNamespace>Scrivener.Wiki</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Scrivener.Core\Scrivener.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scrivener.Tests" />
+  </ItemGroup>
+</Project>

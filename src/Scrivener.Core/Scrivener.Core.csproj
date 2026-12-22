@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Model i parser formatu Scrivenera. Bez zależności od MCP. -->
+  <PropertyGroup>
+    <RootNamespace>Scrivener.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scrivener.Tests" />
+  </ItemGroup>
+</Project>

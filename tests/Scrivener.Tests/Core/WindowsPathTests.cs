@@ -1,0 +1,33 @@
+using Scrivener.Core.IO;
+using Scrivener.Tests.Infrastructure;
+
+namespace Scrivener.Tests.Core;
+
+public sealed class WindowsPathTests
+{
+    [WindowsOnlyFact]
+    public void LongPathWithPolishCharactersAndSpaces_CanBeWrittenAndReadWithSharedRead()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", Guid.NewGuid().ToString("N"));
+        var directory = root;
+        while (directory.Length < 300)
+        {
+            directory = Path.Combine(directory, "Zażółć gęślą jaźń — rozdział");
+        }
+
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, "Przykład sceny ż.rtf");
+            Assert.True(path.Length > 260, $"Ścieżka ma tylko {path.Length} znaków.");
+
+            File.WriteAllText(path, "treść");
+
+            Assert.Equal("treść"u8.ToArray(), SharedFile.ReadAllBytes(path));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}

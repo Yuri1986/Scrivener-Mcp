@@ -1,0 +1,54 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using ModelContextProtocol;
+using Scrivener.Core.Configuration;
+using Scrivener.Core.Project;
+using Scrivener.Core.Text;
+using Scrivener.Mcp.Hosting;
+
+EncodingSetup.EnsureRegistered();
+
+// Content root = katalog exe, bo Claude Desktop uruchamia serwer z nieokreślonym katalogiem roboczym.
+var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+{
+    Args = args,
+    ContentRootPath = AppContext.BaseDirectory,
+    DisableDefaults = true,
+});
+
+builder.Configuration
+    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+    .AddEnvironmentVariables(prefix: "SCRIVENERMCP_")
+    .AddCommandLine(args);
+
+// stdout należy wyłącznie do protokołu MCP. Logi na stderr i do pliku.
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory));
+builder.Logging.SetMinimumLevel(LogLevel.Information);
+
+builder.Services.AddOptions<ServerOptions>().Bind(builder.Configuration)
+    .Validate(o => o.MaxResultChars >= 200, "MaxResultChars musi wynosić co najmniej 200.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetector>();
+builder.Services.AddSingleton(sp => new ProjectAccess(
+    sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<IScrivenerProcessDetector>()));
+builder.Services.AddSingleton<ProjectSession>();
+
+// Wyniki narzędzi bez escapowania polskich znaków (\u0105 itd.), żeby Claude widział czysty tekst.
+var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
+{
+    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+};
+
+builder.Services
+    .AddMcpServer()
+    .WithStdioServerTransport()
+    .WithToolsFromAssembly(serializerOptions: toolJsonOptions);
+
+await builder.Build().RunAsync().ConfigureAwait(false);

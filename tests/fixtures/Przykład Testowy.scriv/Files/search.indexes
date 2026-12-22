@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SearchIndexes Version="1.0">
+    <Documents>
+        <Document ID="01D7A3A1-9D69-4DE1-BC9C-CA51743BD569">
+            <Title>Scena 3: Ćma i świeca</Title>
+            <Synopsis>Synopsa zmieniona przy otwartym projekcie.</Synopsis>
+            <Text>Ćma krążyła wokół świecy. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore. 
+	Akapit z wcięciem: śnieg, łyżwy, żuraw. </Text>
+            <Comments>Komentarz źdźbło.</Comments>
+        </Document>
+        <Document ID="021E7A6D-B6AC-4B12-926C-90E27256A828">
+            <Title>Scena 1: Żółta łódź</Title>
+            <Synopsis>Ala wypływa z przystani. Zapowiedź konfliktu z Borysem.</Synopsis>
+            <Text>Zażółć gęślą jaźń. Ala wypłynęła żółtą łodzią z Przystani Żółw, a Wisłoka szumiała cicho. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor. Za horyzontem leżał Gród Żmijowy.
+„Nie wracaj przed zmierzchem” — powiedział Borys… Cena biletu: 12,50 € albo 3 grosze.
+ZAŻÓŁĆ GĘŚLĄ JAŹŃ. Znaki spoza polskiego: Ñandú, Straße, Привет, 日本語, 🙂.
+Dopisek po snapshocie </Text>
+            <CustomMetaData>2021-12-03 00:00:00 +0100 Yes Przystań Żółw 1</CustomMetaData>
+            <Notes>Sprawdzić, czy łódź jest żółta w całej książce. Ważne: kolor. 
+Dopisek do notatki — źdźbło. </Notes>
+            <Comments>Przypis ąę: zmyślony. </Comments>
+        </Document>
+        <Document ID="08E45CD5-D24D-4A5E-BDF7-B1636D213A08">
+            <Title>Nowy dokument ą</Title>
+            <Text>Treść nowego dokumentu: ćma, łoś, żuk. </Text>
+        </Document>
+        <Document ID="1BFC6481-762D-409A-BDA0-D239F079E714">
+            <Title>Pytanie? Tak: nie/może &quot;na pewno&quot;</Title>
+            <Text>Dokument o dziwnym tytule. Ąę. </Text>
+        </Document>
+        <Document ID="3B3CFE0F-DEA0-4C4A-866A-FF9E9DD83354">
+            <Title>Scena 2: Łąka nad Wisłoką</Title>
+            <Synopsis>Nowa synopsa: Borys wraca nad Wisłokę. Źrebię ucieka.</Synopsis>
+            <Text>Łąka pachniała macierzanką. Borys liczył źdźbła: jedno, dwa, trzy. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris. Zobacz przykładowa strona. 
+Adnotacja ółć </Text>
+            <CustomMetaData>Yes Łąka 3</CustomMetaData>
+            <Notes>Notatka do sceny drugiej: źdźbła, macierzanka. </Notes>
+        </Document>
+        <Document ID="529583E5-D252-47DD-BAA3-0725B4426C7E">
+            <Title>Rozdział 1 - Początek</Title>
+        </Document>
+        <Document ID="8CB3379D-9975-4589-AA33-43438E5E36B3">
+            <Title>Do usunięcia</Title>
+        </Document>
+        <Document ID="8F400E8E-8CA0-4242-BDDF-41C785D81DAC">
+            <Title>Miejsce: Gród Żmijowy</Title>
+            <Synopsis>Opis zmyślonego grodu.</Synopsis>
+            <Text>Gród Żmijowy to zmyślone miasto nad rzeką Wisłoką. Mieszka tu 1200 osób. Słynie z łodzi i żółwi. </Text>
+        </Document>
+        <Document ID="9FDBA089-B044-4090-AA26-7EAE4F11B09C">
+            <Title>Rozdział 2 - Środek</Title>
+        </Document>
+        <Document ID="A2359E08-02CF-4EC7-A2BB-F6997531346E">
+            <Title>Scena 4: Pusta</Title>
+        </Document>
+        <Document ID="AAD2C6FF-9E97-4643-9EE7-A18D03FDFD59">
+            <Title>Scena 3a: Wspomnienie</Title>
+            <Text>Wspomnienie z dzieciństwa: łąka, źrebię, deszcz. Excepteur sint occaecat cupidatat non proident. </Text>
+        </Document>
+        <Document ID="E698DD3D-5DD5-46B0-A76D-AF39BFE4EEB7">
+            <Title>Obrazek testowy </Title>
+        </Document>
+    </Documents>
+</SearchIndexes>

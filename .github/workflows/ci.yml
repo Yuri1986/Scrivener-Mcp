@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  windows:
+    # Jedyne miarodajne źródło informacji, czy wszystko działa (łącznie z testami WindowsOnly).
+    name: Windows (pełne testy)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore ScrivenerMcp.slnx
+
+      - name: Build
+        run: dotnet build ScrivenerMcp.slnx --no-restore --configuration Release
+
+      - name: Test (wszystkie, łącznie z WindowsOnly)
+        run: >
+          dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release
+          --report-xunit-trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-windows
+          path: TestResults
+          if-no-files-found: ignore
+
+      - name: Publish win-x64 single-file
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: ./publish.ps1 -OutputDirectory publish/win-x64 -NoConfigSnippet
+
+      - name: Upload win-x64 artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScrivenerMcp-win-x64
+          path: publish/win-x64
+
+  linux:
+    # Odpowiednik kontenera w chmurze: testy WindowsOnly muszą być pominięte, nie czerwone.
+    name: Linux (testy niezależne od systemu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build
+        run: dotnet build ScrivenerMcp.slnx --configuration Release
+
+      - name: Test
+        run: dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release
