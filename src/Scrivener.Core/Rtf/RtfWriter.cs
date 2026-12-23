@@ -48,11 +48,17 @@ internal static partial class RtfWriter
     /// </summary>
     public static (byte[] Rtf, byte[]? Styles) FromMarkdown(string markdown, byte[]? template, StyleSheet sheet)
     {
-        var blocks = MarkdownParser.Parse(markdown);
+        var blocks = MarkdownParser.Parse(markdown, sheet.CodeBlock is not null);
         var header = WithoutGroup(WithoutGroup(
             Header(template is null ? null : Encoding.Latin1.GetString(template)) ?? DefaultHeader, "{\\*\\listtable"), "{\\*\\listoverridetable");
         var size = FontSize().Match(header) is { Success: true } match ? int.Parse(match.ValueSpan[3..], CultureInfo.InvariantCulture) : 24;
         var tables = ListTables(blocks, size);
+        var codeFont = 0;
+        if (sheet.CodeBlock is { Font: { } font } && blocks.Any(b => b.Kind == BlockKind.Code))
+        {
+            (header, codeFont) = WithFont(header, font);
+        }
+
         var page = header.IndexOf("\\paperw", StringComparison.Ordinal);
         var text = new StringBuilder(tables.Length == 0 ? header : page < 0 ? header + tables : header.Insert(page, tables));
         var used = new List<string>();
@@ -64,6 +70,7 @@ internal static partial class RtfWriter
             {
                 BlockKind.Heading => sheet.Heading(block.Level),
                 BlockKind.Quote => sheet.BlockQuote,
+                BlockKind.Code => sheet.CodeBlock,
                 _ => null,
             };
             if (block.Kind is BlockKind.Bullet or BlockKind.Number)
@@ -82,7 +89,8 @@ internal static partial class RtfWriter
                     ? ($"<$Scr_Ps::{index}><$Scr_H::{block.Level}>", $"<!$Scr_H::{block.Level}><!$Scr_Ps::{index}>")
                     : ($"<$Scr_Ps::{index}>", $"<!$Scr_Ps::{index}>");
                 text.Append("\\pard\\plain ").Append(style.ParagraphCodes).Append("\\ltrch\\loch ");
-                AppendRuns(text, [new RtfRun(open, default), .. block.Runs, new RtfRun(close, default)], style.FontSize ?? size, style.Bold, style.Italic);
+                AppendRuns(text, [new RtfRun(open, default), .. block.Runs, new RtfRun(close, default)], style.FontSize ?? size, style.Bold, style.Italic,
+                    block.Kind == BlockKind.Code ? codeFont : 0);
             }
             else
             {
@@ -98,11 +106,11 @@ internal static partial class RtfWriter
         return (Encoding.Latin1.GetBytes(text.Append('}').ToString()), used.Count == 0 ? null : Encoding.ASCII.GetBytes(string.Join(',', used)));
     }
 
-    private static void AppendRuns(StringBuilder text, IEnumerable<RtfRun> runs, int size, bool bold = false, bool italic = false)
+    private static void AppendRuns(StringBuilder text, IEnumerable<RtfRun> runs, int size, bool bold = false, bool italic = false, int font = 0)
     {
         foreach (var (value, style) in runs)
         {
-            var codes = $"\\f0\\fs{size}\\b{(bold || style.Bold ? 1 : 0)}\\i{(italic || style.Italic ? 1 : 0)} ";
+            var codes = $"\\f{font}\\fs{size}\\b{(bold || style.Bold ? 1 : 0)}\\i{(italic || style.Italic ? 1 : 0)} ";
             text.Append(style.Link is null
                 ? $"{{{codes}{Escape(value)}}}"
                 : $"{{\\field{{\\*\\fldinst HYPERLINK \"{Escape(style.Link)}\"}}{{\\fldrslt{codes}{Escape(value)}}}}}");
@@ -154,14 +162,23 @@ internal static partial class RtfWriter
 
     private static int Indent(int level) => 720 * (level + 1);
 
+    /// <summary>Dopisuje czcionkę do tabeli czcionek. Zwraca też jej numer.</summary>
+    private static (string Header, int Number) WithFont(string header, string name)
+    {
+        var table = GroupEnd(header, header.IndexOf("{\\fonttbl", StringComparison.Ordinal));
+        var number = 1 + FontNumber().Matches(header[..table]).Max(m => int.Parse(m.ValueSpan[3..], CultureInfo.InvariantCulture));
+        return (header.Insert(table, $"{{\\f{number}\\fmodern\\fcharset238\\fprq2 {name};}}"), number);
+    }
+
     private static string WithoutGroup(string rtf, string opening)
     {
         var start = rtf.IndexOf(opening, StringComparison.Ordinal);
-        if (start < 0)
-        {
-            return rtf;
-        }
+        return start < 0 ? rtf : rtf.Remove(start, GroupEnd(rtf, start) + 1 - start);
+    }
 
+    /// <summary>Miejsce nawiasu zamykającego grupę, która zaczyna się w <paramref name="start"/>.</summary>
+    private static int GroupEnd(string rtf, int start)
+    {
         var depth = 0;
         for (var i = start; i < rtf.Length; i++)
         {
@@ -174,7 +191,7 @@ internal static partial class RtfWriter
                     depth++;
                     break;
                 case '}' when --depth == 0:
-                    return rtf.Remove(start, i + 1 - start);
+                    return i;
             }
         }
 
@@ -216,4 +233,7 @@ internal static partial class RtfWriter
 
     [GeneratedRegex(@"\\fs\d+(?=[^{}]*\z)")]
     private static partial Regex FontSize();
+
+    [GeneratedRegex(@"\{\\f\d{1,4}")]
+    private static partial Regex FontNumber();
 }

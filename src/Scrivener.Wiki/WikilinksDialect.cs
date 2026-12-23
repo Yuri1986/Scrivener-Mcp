@@ -9,15 +9,33 @@ public sealed partial class WikilinksDialect : IWikiDialect
 
     public string Name => "wikilinks";
 
-    public IReadOnlyList<WikiLink> FindLinks(string body)
+    public IReadOnlyList<WikiLink> FindLinks(string body) => [.. Matches(MarkdownCode.Mask(body)).Select(m => m.Link), .. markdown.FindLinks(body)];
+
+    public string ReplaceLinks(string body, Func<WikiLink, string, string?> replace)
     {
-        var links = LinkPattern().Matches(MarkdownCode.Mask(body)).Select(m =>
-        {
-            var target = m.Groups["target"].Value.Trim();
-            return new WikiLink(target, m.Groups["text"].Success ? m.Groups["text"].Value.Trim() : target);
-        });
-        return [.. links, .. markdown.FindLinks(body)];
+        var masked = MarkdownCode.Mask(body);
+        return WikiDialects.Replace(body, Matches(masked).Concat(MarkdownDialect.Matches(masked)), replace);
     }
+
+    public string WithText(string source, string text) => source.StartsWith("[[", StringComparison.Ordinal)
+        ? $"{source[..^2].Split('|')[0].TrimEnd('\\')}|{text}]]"
+        : markdown.WithText(source, text);
+
+    /// <summary>Sama nazwa, jeśli prowadzi do tego artykułu, a w przeciwnym razie cała ścieżka.</summary>
+    public string Write(string target, string text, string fromPath, IReadOnlyList<string> articles)
+    {
+        var path = target[..^".md".Length];
+        var name = path[(path.LastIndexOf('/') + 1)..];
+        var shortest = Resolve(new WikiLink(name, name), fromPath, articles) == target ? name : path;
+        return shortest == text ? $"[[{shortest}]]" : $"[[{shortest}|{text}]]";
+    }
+
+    private static IEnumerable<(Match Match, WikiLink Link)> Matches(string masked) => LinkPattern().Matches(masked).Select(m =>
+    {
+        // Obsidian wymaga w tabelach zapisu \|, więc ukośnik nie należy do celu.
+        var target = m.Groups["target"].Value.Trim().TrimEnd('\\');
+        return (m, new WikiLink(target, m.Groups["text"].Success ? m.Groups["text"].Value.Trim() : target));
+    });
 
     public IReadOnlyList<string> FindTags(string body) =>
         [.. TagPattern().Matches(MarkdownCode.Mask(body)).Select(m => m.Groups["tag"].Value.TrimEnd('/'))

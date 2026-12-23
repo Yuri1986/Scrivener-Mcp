@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Scrivener.Core.Text;
 
 namespace Scrivener.Core.Rtf;
 
@@ -21,6 +22,9 @@ public sealed record RtfParagraph(IReadOnlyList<RtfRun> Runs)
     public int HeadingLevel { get; init; }
 
     public bool IsQuote { get; init; }
+
+    /// <summary>Akapit w stylu „Code Block”.</summary>
+    public bool IsCode { get; init; }
 }
 
 /// <summary>Komentarz lub przypis z <c>content.comments</c>.</summary>
@@ -31,10 +35,11 @@ internal enum MarkdownLineKind
     Paragraph,
     ListItem,
     Quote,
+    Code,
     Note,
 }
 
-/// <summary>Akapit zapisany w Markdown. <c>Index</c> to jego numer w <see cref="RtfDocument.Paragraphs"/>; -1 dla przypisu.</summary>
+/// <summary>Akapit albo cały blok kodu zapisany w Markdown. <c>Index</c> to jego numer w <see cref="RtfDocument.Paragraphs"/>; -1 dla przypisu.</summary>
 internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind, int Index)
 {
     public static string Separator(MarkdownLine previous, MarkdownLine next) => (previous.Kind, next.Kind) switch
@@ -60,9 +65,9 @@ public sealed partial class RtfDocument
     public string PlainText => string.Join('\n', Paragraphs.Select(p => p.Text)).TrimEnd();
 
     /// <param name="rtf">Treść pliku.</param>
-    /// <param name="isQuoteStyle">Czy styl o tym numerze z <c>content.styles</c> to cytat blokowy.</param>
-    public static RtfDocument Parse(ReadOnlySpan<byte> rtf, Func<int, bool>? isQuoteStyle = null) =>
-        new(ResolveMarkers(RtfReader.Read(rtf), isQuoteStyle ?? (_ => false)));
+    /// <param name="styleOf">Znaczenie stylu o tym numerze z <c>content.styles</c>.</param>
+    public static RtfDocument Parse(ReadOnlySpan<byte> rtf, Func<int, ParagraphStyle>? styleOf = null) =>
+        new(ResolveMarkers(RtfReader.Read(rtf), styleOf ?? (_ => ParagraphStyle.Other)));
 
     public string ToMarkdown(IReadOnlyDictionary<string, DocumentComment>? comments = null)
     {
@@ -84,6 +89,13 @@ public sealed partial class RtfDocument
         var notes = new List<string>();
         for (var i = 0; i < Paragraphs.Count; i++)
         {
+            if (CodeEnd(i) is var end && end > i)
+            {
+                lines.Add(new MarkdownLine(Code(i, end), MarkdownLineKind.Code, i));
+                i = end - 1;
+                continue;
+            }
+
             var paragraph = Paragraphs[i];
             var line = new StringBuilder();
             // Pogrubienie całego nagłówka pochodzi z jego stylu.
@@ -109,6 +121,52 @@ public sealed partial class RtfDocument
 
         lines.AddRange(notes.Select((note, i) => new MarkdownLine($"[^{i + 1}]: {note}", MarkdownLineKind.Note, -1)));
         return lines;
+    }
+
+    /// <summary>Koniec bloku kodu, który zaczyna się w akapicie <paramref name="start"/>: w stylu „Code Block” albo z ogrodzeniem w tekście.</summary>
+    private int CodeEnd(int start)
+    {
+        if (Paragraphs[start].IsCode)
+        {
+            var end = start + 1;
+            // Pusty akapit mógł stracić styl, a nie rozdziela kodu.
+            for (var i = end; i < Paragraphs.Count && (Paragraphs[i].IsCode || Paragraphs[i].Text.Length == 0); i++)
+            {
+                end = Paragraphs[i].IsCode ? i + 1 : end;
+            }
+
+            return Paragraphs.Skip(start).Take(end - start).Any(p => p.Text.Length > 0) ? end : start;
+        }
+
+        if (Paragraphs[start] is { ListMarker: null, IsQuote: false, HeadingLevel: 0 } && MarkdownParser.FenceOf(Paragraphs[start].Text) is { } fence)
+        {
+            for (var i = start + 1; i < Paragraphs.Count; i++)
+            {
+                if (Paragraphs[i].Text.Trim() == fence)
+                {
+                    return i + 1;
+                }
+            }
+        }
+
+        return start;
+    }
+
+    private string Code(int start, int end)
+    {
+        var text = string.Join('\n', Paragraphs.Skip(start).Take(end - start).Select(p => p.Text));
+        if (!Paragraphs[start].IsCode)
+        {
+            return text;
+        }
+
+        var fence = "```";
+        while (text.Contains(fence, StringComparison.Ordinal))
+        {
+            fence += "`";
+        }
+
+        return $"{fence}\n{text.Trim('\n')}\n{fence}";
     }
 
     private static string Prefix(RtfParagraph paragraph) => paragraph switch
@@ -158,12 +216,12 @@ public sealed partial class RtfDocument
     /// Zamienia tekstowe znaczniki Scrivenera na styl. Znacznik bywa podzielony między grupy RTF,
     /// więc szukamy go w złożonym tekście akapitu. Adnotacja i styl mogą obejmować kilka akapitów.
     /// </summary>
-    private static List<RtfParagraph> ResolveMarkers(IReadOnlyList<RtfParagraph> source, Func<int, bool> isQuoteStyle)
+    private static List<RtfParagraph> ResolveMarkers(IReadOnlyList<RtfParagraph> source, Func<int, ParagraphStyle> styleOf)
     {
         var result = new List<RtfParagraph>(source.Count);
         var inAnnotation = false;
         var openHeading = 0;
-        var openQuote = false;
+        var openStyle = ParagraphStyle.Other;
         foreach (var paragraph in source)
         {
             var text = string.Concat(paragraph.Runs.Select(r => r.Text));
@@ -171,7 +229,7 @@ public sealed partial class RtfDocument
             var runs = new RunBuilder();
             var position = 0;
             var heading = openHeading;
-            var quote = openQuote;
+            var style = openStyle;
             foreach (Match marker in Markers().Matches(text))
             {
                 Copy(position, marker.Index);
@@ -187,8 +245,8 @@ public sealed partial class RtfDocument
                     }
                     else if (marker.Groups["style"].Value == "Ps")
                     {
-                        openQuote = !closes && isQuoteStyle(number);
-                        quote |= openQuote;
+                        openStyle = closes ? ParagraphStyle.Other : styleOf(number);
+                        style = openStyle == ParagraphStyle.Other ? style : openStyle;
                     }
                 }
                 else
@@ -198,7 +256,7 @@ public sealed partial class RtfDocument
             }
 
             Copy(position, text.Length);
-            result.Add(paragraph with { Runs = runs.Build(), HeadingLevel = heading, IsQuote = quote });
+            result.Add(paragraph with { Runs = runs.Build(), HeadingLevel = heading, IsQuote = style == ParagraphStyle.Quote, IsCode = style == ParagraphStyle.Code });
 
             void Copy(int from, int to)
             {

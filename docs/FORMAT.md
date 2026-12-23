@@ -89,8 +89,9 @@ Przykład Testowy.scriv/
   `<MetaData/>`); wartość `No` nie wystąpiła. **Brak elementu znaczy „nie”.**
 - **[Z] Label i Status:** `LabelID`, `StatusID` wskazują definicje. Brak elementu znaczy wartość domyślną (`-1`).
 - **[Z] Keywords:** `<Keywords>` jest dzieckiem `BinderItem`, a nie `MetaData`. Brak keywordów: brak elementu (krok 04).
-- **[W]** Definicja pola tekstowego dodana przez serwer (`WikiPath`): `MetaDataField Type="Text" ID="wikipath" Wraps="No" Align="Left"`,
-  z ID utworzonym jak w polach ze Scrivenera (tytuł małymi literami, bez spacji). Do sprawdzenia w teście ręcznym etapu 7.
+- **[Z]** Definicja pola tekstowego dodana przez serwer (`WikiPath`): `MetaDataField Type="Text" ID="wikipath" Wraps="No" Align="Left"`,
+  z ID utworzonym jak w polach ze Scrivenera (tytuł małymi literami, bez spacji). Scrivener pokazuje pole i zachowuje je po własnym zapisie
+  (2026-12-23).
 - **[Z] Własne metadane:** `MetaData/CustomMetaData/MetaDataItem` z `FieldID` i `Value`, w pliku posortowane po `FieldID`
   (krok 09 wstawił nowe pola alfabetycznie). Puste pola nie są zapisywane.
 
@@ -114,7 +115,7 @@ Przykład Testowy.scriv/
 
 - **[Z]** Kolory to trzy liczby 0–1. `-1` oznacza brak etykiety lub statusu.
 - **[Z]** Nowy keyword dostał `ID` = maksimum + 1 i trafił **na początek** listy (krok 05).
-- **[Z]** ID pola to tytuł małymi literami bez spacji („Pora dnia” → `poradnia`), więc `WikiPath` → `wikipath` **[W]**.
+- **[Z]** ID pola to tytuł małymi literami bez spacji („Pora dnia” → `poradnia`), więc `WikiPath` → `wikipath`.
 - **[?]** Jak powstaje ID pola z polskich znaków i przy kolizji. Nie dotyczy `WikiPath`.
 - **[?]** Zagnieżdżone keywordy nie wystąpiły.
 - **[Z]** Nazwy domyślnych statusów są zlokalizowane i mogą mieć spacje na końcu („Skorygowany szkic ”). Porównywać po obcięciu.
@@ -156,6 +157,8 @@ Przykład Testowy.scriv/
   bez `\pard`. Znak punktora lub numer jest w grupie `{\listtext …}` i nie należy do treści.
 - **[Z]** Lista zagnieżdżona zapisywana przez serwer ma własne `\lsN` z definicją poziomów aż do swojego (`\ilvl1` i dalej) i wcięciem 720 na poziom.
   Nie jest wzorowana na pliku ze Scrivenera, ale Scrivener ją wyświetla, a Enter po ostatnim elemencie daje kolejny punktor lub numer (2026-12-23).
+- **[W]** Blok kodu z serwera to kolejne akapity w stylu „Code Block”, każdy z własną parą znaczników `<$Scr_Ps::N>` i czcionką stylu dopisaną
+  do `\fonttbl`. Mechanizm jest ten sam co w cytacie, ale zapis kilku akapitów i pustego wiersza w tym stylu nie był sprawdzony na pliku ze Scrivenera.
 - **[?]** Tabele, wyróżnienia i obrazy w tekście nie wystąpiły.
 
 ### 3.3. Linki, komentarze, przypisy, adnotacje
@@ -171,7 +174,7 @@ Przykład Testowy.scriv/
 - **[Z]** `content.comments` to XML z `<Comment ID="..." Collapsed="No" Color="...">` i osobnym RTF w CDATA. Przypis ma `Footnote="Yes"`.
 - **[Z]** Znacznik adnotacji może być podzielony między grupy RTF. Trzeba go szukać w złożonym tekście akapitu, a nie w surowym RTF.
 - **[W]** Element docelowy linku ma w `.scrivx` `<Bookmarks><Bookmark BinderUUID="<źródło>">tytuł</Bookmark></Bookmarks>`,
-  czyli prawdopodobnie automatyczny link zwrotny.
+  czyli prawdopodobnie automatyczny link zwrotny. Serwer go nie dopisuje; czy Scrivener to zauważa, pokaże test ręczny.
 
 ## 4. Snapshoty
 

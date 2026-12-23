@@ -11,6 +11,7 @@ internal enum BlockKind
     Quote,
     Bullet,
     Number,
+    Code,
 }
 
 /// <summary>
@@ -27,7 +28,7 @@ internal sealed record MarkdownBlock(BlockKind Kind, string Source, IReadOnlyLis
 }
 
 /// <summary>
-/// Podzbiór Markdown: akapity, nagłówki, listy, cytaty, pogrubienie, kursywa i linki. Każdy niepusty wiersz to osobny akapit,
+/// Podzbiór Markdown: akapity, nagłówki, listy, cytaty, bloki kodu, pogrubienie, kursywa i linki. Każdy niepusty wiersz to osobny akapit,
 /// żeby nie łączyć wierszy, które autor rozdzielił. Składnia spoza podzbioru zostaje w tekście dosłownie.
 /// </summary>
 internal static partial class MarkdownParser
@@ -46,12 +47,16 @@ internal static partial class MarkdownParser
         public int Next { get; set; } = number;
     }
 
-    public static IReadOnlyList<MarkdownBlock> Parse(string markdown)
+    /// <param name="markdown">Treść.</param>
+    /// <param name="codeBlocks">Czy bloki kodu mają swój styl. Wtedy znika ich ogrodzenie, a bez stylu zostają dosłownie.</param>
+    public static IReadOnlyList<MarkdownBlock> Parse(string markdown, bool codeBlocks)
     {
         var blocks = new List<MarkdownBlock>();
         var lists = new Stack<OpenList>();
         var listCount = 0;
         string? fence = null;
+        MarkdownBlock? opened = null;
+        var fenceIndex = 0;
         var number = 0;
         foreach (var raw in markdown.ReplaceLineEndings("\n").Split('\n'))
         {
@@ -64,6 +69,11 @@ internal static partial class MarkdownParser
             }
         }
 
+        if (fence is not null)
+        {
+            CloseCode(null);
+        }
+
         return blocks;
 
         void ParseLine(string raw)
@@ -72,8 +82,14 @@ internal static partial class MarkdownParser
             var text = line.TrimStart();
             if (fence is not null)
             {
-                fence = text == fence ? null : fence;
-                blocks.Add(Literal(line));
+                if (text != fence)
+                {
+                    blocks.Add(Literal(line) with { Kind = codeBlocks ? BlockKind.Code : BlockKind.Paragraph });
+                    return;
+                }
+
+                fence = null;
+                CloseCode(Literal(line));
                 return;
             }
 
@@ -86,7 +102,8 @@ internal static partial class MarkdownParser
             {
                 lists.Clear();
                 fence = opening.Groups["fence"].Value;
-                blocks.Add(Literal(line));
+                fenceIndex = blocks.Count;
+                opened = Literal(line) with { FirstLine = number - 1, LastLine = number - 1 };
             }
             else if (Rule().IsMatch(text) || text[0] is '|' or '<')
             {
@@ -110,6 +127,28 @@ internal static partial class MarkdownParser
                     : text[0] == '>'
                         ? new MarkdownBlock(BlockKind.Quote, text, Inline(text[1..].Trim()))
                         : new MarkdownBlock(BlockKind.Paragraph, text, Inline(text)));
+            }
+        }
+
+        // Ogrodzenie należy do pierwszego i ostatniego wiersza kodu. Pusty blok nie miałby czego pokazać, więc zostaje dosłownie.
+        void CloseCode(MarkdownBlock? closing)
+        {
+            if (codeBlocks && blocks.Skip(fenceIndex).Any(b => b.Source.Length > 0))
+            {
+                blocks[fenceIndex] = blocks[fenceIndex] with { FirstLine = opened!.FirstLine };
+                blocks[^1] = blocks[^1] with { LastLine = number - 1 };
+                return;
+            }
+
+            for (var i = fenceIndex; i < blocks.Count; i++)
+            {
+                blocks[i] = blocks[i] with { Kind = BlockKind.Paragraph };
+            }
+
+            blocks.Insert(fenceIndex, opened!);
+            if (closing is not null)
+            {
+                blocks.Add(closing with { FirstLine = number - 1, LastLine = number - 1 });
             }
         }
 
@@ -282,6 +321,9 @@ internal static partial class MarkdownParser
 
         return end - start;
     }
+
+    /// <summary>Ogrodzenie bloku kodu otwieranego w tym wierszu; <c>null</c>, gdy wiersz go nie otwiera.</summary>
+    internal static string? FenceOf(string line) => Fence().Match(line.TrimStart()) is { Success: true } match ? match.Groups["fence"].Value : null;
 
     [GeneratedRegex(@"^(?<fence>`{3,}|~{3,})")]
     private static partial Regex Fence();

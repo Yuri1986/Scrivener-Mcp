@@ -12,18 +12,23 @@ namespace Scrivener.Mcp.Tools;
 
 /// <summary>Wymiana artykułów między wiki a projektem.</summary>
 [McpServerToolType]
-public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, IOptions<ServerOptions> options)
+public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiReminder reminder, IOptions<ServerOptions> options)
 {
     private const string Requirements = " Wymaga AllowWrites=true i projektu zamkniętego w Scrivenerze. Można cofnąć przez undo_last_change.";
     private const string DocumentDescription = "UUID, tytuł albo ścieżka w binderze";
 
     [McpServerTool(Name = "import_from_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Tworzy w projekcie dokument z artykułu wiki (w folderze WikiFolderTitle) i wiąże go z artykułem. " +
-        "Streszczenie staje się synopsą, a tagi keywordami. W artykule przybywa tylko blok scrivener we front-matter." + Requirements)]
+        "Streszczenie staje się synopsą, a tagi keywordami. Linki do artykułów, które są już w projekcie, stają się klikalne. W artykule przybywa tylko blok scrivener we front-matter." + Requirements)]
     public ImportSummary Import(
         [Description("Ścieżka artykułu względem katalogu wiki, np. Postacie/Ala.md")] string wikiPath,
         [Description("Podfolder w folderze wiki w binderze: UUID, tytuł albo ścieżka. Nieznany tytuł tworzy podfolder")] string? parent = null) =>
-        Use((project, store) => ImportSummary.From(exchange.Import(project, store, wikiPath, parent)));
+        Use((project, store) =>
+        {
+            var result = ImportSummary.From(exchange.Import(project, store, wikiPath, parent));
+            // Nowy artykuł może być celem linków w dokumentach zaimportowanych wcześniej.
+            return result with { Reminder = reminder.Pending(project) };
+        });
 
     [McpServerTool(Name = "export_to_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Tworzy nowy artykuł wiki z dokumentu spoza manuskryptu i wiąże go z dokumentem. Istniejącego artykułu nie nadpisuje." + Requirements)]
@@ -66,7 +71,7 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
         "Gdy zmieniły się obie strony, niczego nie nadpisuje, tylko zapisuje wersję ze Scrivenera obok artykułu i pokazuje różnicę." + Requirements)]
     public string Pull(
         [Description(DocumentDescription)] string? document = null,
-        [Description("true = wszystkie dokumenty, których artykuł się zmienił")] bool all = false,
+        [Description("true = wszystkie dokumenty, których artykuł się zmienił albo których wygląd można odświeżyć")] bool all = false,
         [Description("true odrzuca zmiany zrobione w Scrivenerze; tylko za zgodą autora i tylko dla jednego dokumentu")] bool force = false) => Use((project, store) =>
     {
         if (all == !string.IsNullOrWhiteSpace(document) || (all && force))
@@ -80,7 +85,7 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
         }
 
         var text = new StringBuilder();
-        foreach (var pair in sync.Status(project, store, null, null).Where(p => p.State is LinkState.Pull or LinkState.Conflict))
+        foreach (var pair in sync.Status(project, store, null, null).Where(p => p.State is LinkState.Pull or LinkState.Conflict || p.IsOutdated))
         {
             string outcome;
             try
@@ -124,10 +129,10 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
         $"{result.Document} ↔ {result.WikiPath}\n{result.Outcome}" + (result.Difference.Length > 0 ? $"\n\nZmiany w artykule:\n{result.Difference}" : "");
 
     private T Use<T>(Func<Core.Project.ScrivenerProject, IWikiStore, T> operation) =>
-        wiki.Use((store, _) => session.Use(project => operation(project, store)));
+        wiki.Use(store => session.Use(project => operation(project, store)));
 }
 
-public sealed record ImportSummary(string Id, string Document, IReadOnlyList<string> CreatedFolders, IReadOnlyList<string> CreatedKeywords)
+public sealed record ImportSummary(string Id, string Document, IReadOnlyList<string> CreatedFolders, IReadOnlyList<string> CreatedKeywords, string? Reminder = null)
 {
     public static ImportSummary From(PageResult r) => new(r.Id, r.Document, r.CreatedFolders, r.CreatedKeywords);
 }

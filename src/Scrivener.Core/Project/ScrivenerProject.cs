@@ -115,7 +115,7 @@ public sealed class ScrivenerProject
     {
         // Numery stylów w treści mają sens tylko razem z content.styles, które Scrivener zapisuje z nią.
         var ids = Cached(item, "content.styles", StyleSheet.ParseIds) ?? [];
-        return RtfDocument.Parse(b, n => n < ids.Length && Styles.IsBlockQuote(ids[n]));
+        return RtfDocument.Parse(b, Styles.Resolver(ids));
     }) ?? RtfDocument.Empty;
 
     public RtfDocument ReadNotes(BinderItem item) => Cached(item, "notes.rtf", b => RtfDocument.Parse(b)) ?? RtfDocument.Empty;

@@ -3,6 +3,7 @@ using Scrivener.Core;
 using Scrivener.Core.IO;
 using Scrivener.Core.Model;
 using Scrivener.Core.Project;
+using Scrivener.Core.Text;
 using Scrivener.Core.Writing;
 
 namespace Scrivener.Wiki;
@@ -30,7 +31,7 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
         var id = Guid.NewGuid().ToString("D").ToUpperInvariant();
         var linked = article.WithLink(project.Identifier, id, clock.GetUtcNow());
         return editor.ImportArticle(project, new ArticleImport(
-            id, article.Path, article.Title, article.Body, article.Summary, article.Tags, parent, article.Unlinked, linked.ToBytes()));
+            id, article.Path, article.Title, article.Body, new LinkedArticles(project, store).View(article.Path, article.Body).Show(article.Body.ReplaceLineEndings("\n")), article.Summary, article.Tags, parent, article.Unlinked, linked.ToBytes()));
     }
 
     /// <summary>Tworzy nowy artykuł z dokumentu spoza manuskryptu i wiąże go z nim.</summary>
@@ -58,7 +59,7 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
             throw new ScrivenerException($"Artykuł {target} już istnieje. Podaj inną ścieżkę albo zaimportuj go przez import_from_wiki.");
         }
 
-        var article = WikiArticle.Parse(target, Encoding.UTF8.GetBytes(NewArticle(project, item)));
+        var article = WikiArticle.Parse(target, Encoding.UTF8.GetBytes(NewArticle(project, item, new LinkedArticles(project, store).View(target, ""))));
         var linked = article.WithLink(project.Identifier, item.Id, clock.GetUtcNow());
         editor.ExportArticle(project, item, target, linked.ToBytes(), article.Unlinked);
         return new ExportResult(item.Path, target);
@@ -79,7 +80,7 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
     private static BinderItem? Linked(ScrivenerProject project, string path) =>
         project.Items().FirstOrDefault(i => project.Definitions.WikiPath(i) is { } p && string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
 
-    private static string NewArticle(ScrivenerProject project, BinderItem item)
+    private static string NewArticle(ScrivenerProject project, BinderItem item, ArticleView view)
     {
         var text = new StringBuilder("---\n").Append("title: ").Append(YamlText.Scalar(item.Title)).Append('\n');
         if (project.ReadSynopsis(item) is { Length: > 0 } synopsis)
@@ -93,8 +94,8 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
         }
 
         text.Append("---\n");
-        var body = project.ReadContent(item).ToMarkdown(project.ReadComments(item));
-        return body.Length > 0 ? text.Append('\n').Append(body).Append('\n').ToString() : text.ToString();
+        var body = MarkdownMerge.Apply("", project.ReadContent(item), project.ReadComments(item), project.Styles, view);
+        return body.Length > 0 ? text.Append('\n').Append(body).ToString() : text.ToString();
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

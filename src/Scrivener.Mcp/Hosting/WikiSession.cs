@@ -9,10 +9,10 @@ namespace Scrivener.Mcp.Hosting;
 /// <summary>Wiki z konfiguracji. Błąd ustawień zgłasza dopiero użyte narzędzie, żeby nie blokować pracy z projektem.</summary>
 public sealed class WikiSession(IOptions<ServerOptions> options)
 {
-    public T Use<T>(Func<IWikiStore, IWikiDialect, T> operation) => ProjectSession.Guard(() =>
+    public T Use<T>(Func<IWikiStore, T> operation) => ProjectSession.Guard(() =>
         string.IsNullOrWhiteSpace(options.Value.WikiRoot)
             ? throw new ScrivenerException("Nie skonfigurowano WikiRoot, więc wiki nie jest dostępna.")
-            : operation(new FileWikiStore(options.Value.WikiRoot), WikiDialects.Get(options.Value.WikiDialect)));
+            : operation(new FileWikiStore(options.Value.WikiRoot, WikiDialects.Get(options.Value.WikiDialect))));
 
     public IReadOnlyList<string> Warnings()
     {
