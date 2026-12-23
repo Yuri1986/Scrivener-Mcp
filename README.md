@@ -62,9 +62,9 @@ może zmieniać pliki bezpośrednio, z pominięciem `WritePolicy`. Nie podłącz
 strony utworzone w ten sposób. Odmawia, gdy autor zmienił stronę po ostatnim zapisie serwera (chyba że `overwrite=true`) i zawsze, gdy strona
 ma komentarze lub przypisy.
 
-Obsługiwane są: akapity, listy, pogrubienie, kursywa, linki `http(s)`, a także nagłówki i cytaty, jeśli projekt ma ich style
-(domyślnie „Heading 1”, „Heading 2” i „Block Quote”). Każdy niepusty wiersz to osobny akapit. Pozostała składnia, np. tabele, obrazy,
-`[[linki]]` i `###`, zostaje w tekście dosłownie.
+Obsługiwane są: akapity, listy, tabele, pogrubienie, kursywa, linki `http(s)`, a także nagłówki, cytaty i kod, jeśli projekt ma ich style
+(domyślnie „Heading 1”, „Heading 2”, „Block Quote”, „Code Block” i „Code Span”). Każdy niepusty wiersz to osobny akapit. Pozostała składnia, np. obrazy,
+`[[linki]]` i `###`, zostaje w tekście dosłownie. Artykuły z wiki mają więcej formatowania: [docs/WIKI-FORMAT.md](docs/WIKI-FORMAT.md).
 
 Logi: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
 

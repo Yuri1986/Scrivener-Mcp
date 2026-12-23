@@ -5,7 +5,11 @@ using Scrivener.Core.Text;
 
 namespace Scrivener.Core.Rtf;
 
-public readonly record struct RtfStyle(bool Bold, bool Italic, string? Link, bool Annotation);
+public readonly record struct RtfStyle(bool Bold, bool Italic, string? Link, bool Annotation)
+{
+    /// <summary>Tekst w stylu „Code Span”.</summary>
+    public bool Code { get; init; }
+}
 
 public sealed record RtfRun(string Text, RtfStyle Style);
 
@@ -25,6 +29,11 @@ public sealed record RtfParagraph(IReadOnlyList<RtfRun> Runs)
 
     /// <summary>Akapit w stylu „Code Block”.</summary>
     public bool IsCode { get; init; }
+
+    /// <summary>Wiersz tabeli. Każdą komórkę kończy tabulator.</summary>
+    public bool IsRow { get; init; }
+
+    public bool IsLastRow { get; init; }
 }
 
 /// <summary>Komentarz lub przypis z <c>content.comments</c>.</summary>
@@ -36,11 +45,15 @@ internal enum MarkdownLineKind
     ListItem,
     Quote,
     Code,
+    Table,
     Note,
 }
 
-/// <summary>Akapit albo cały blok kodu zapisany w Markdown. <c>Index</c> to jego numer w <see cref="RtfDocument.Paragraphs"/>; -1 dla przypisu.</summary>
-internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind, int Index)
+/// <summary>
+/// Akapit, cały blok kodu albo cała tabela w Markdown. <c>Index</c> i <c>Last</c> to numery pierwszego i ostatniego akapitu
+/// w <see cref="RtfDocument.Paragraphs"/>; -1 dla przypisu.
+/// </summary>
+internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind, int Index, int Last)
 {
     public static string Separator(MarkdownLine previous, MarkdownLine next) => (previous.Kind, next.Kind) switch
     {
@@ -66,8 +79,8 @@ public sealed partial class RtfDocument
 
     /// <param name="rtf">Treść pliku.</param>
     /// <param name="styleOf">Znaczenie stylu o tym numerze z <c>content.styles</c>.</param>
-    public static RtfDocument Parse(ReadOnlySpan<byte> rtf, Func<int, ParagraphStyle>? styleOf = null) =>
-        new(ResolveMarkers(RtfReader.Read(rtf), styleOf ?? (_ => ParagraphStyle.Other)));
+    public static RtfDocument Parse(ReadOnlySpan<byte> rtf, Func<int, StyleRole>? styleOf = null) =>
+        new(ResolveMarkers(RtfReader.Read(rtf), styleOf ?? (_ => StyleRole.Other)));
 
     public string ToMarkdown(IReadOnlyDictionary<string, DocumentComment>? comments = null)
     {
@@ -91,16 +104,22 @@ public sealed partial class RtfDocument
         {
             if (CodeEnd(i) is var end && end > i)
             {
-                lines.Add(new MarkdownLine(Code(i, end), MarkdownLineKind.Code, i));
+                lines.Add(new MarkdownLine(Code(i, end), MarkdownLineKind.Code, i, end - 1));
                 i = end - 1;
+                continue;
+            }
+
+            if (TableEnd(i) is var tableEnd && tableEnd > i)
+            {
+                lines.Add(new MarkdownLine(Table(i, tableEnd, comments, notes), MarkdownLineKind.Table, i, tableEnd - 1));
+                i = tableEnd - 1;
                 continue;
             }
 
             var paragraph = Paragraphs[i];
             var line = new StringBuilder();
             // Pogrubienie całego nagłówka pochodzi z jego stylu.
-            var plainHeading = paragraph.HeadingLevel > 0 && paragraph.Runs.All(r => r.Style.Bold || string.IsNullOrWhiteSpace(r.Text));
-            foreach (var run in plainHeading ? paragraph.Runs.Select(r => r with { Style = r.Style with { Bold = false } }) : paragraph.Runs)
+            foreach (var run in paragraph.HeadingLevel > 0 ? WithoutBold(paragraph.Runs) : paragraph.Runs)
             {
                 AppendRun(line, run, comments, notes);
             }
@@ -115,13 +134,76 @@ public sealed partial class RtfDocument
                     { IsQuote: true } => MarkdownLineKind.Quote,
                     _ => MarkdownLineKind.Paragraph,
                 };
-                lines.Add(new MarkdownLine(Prefix(paragraph) + text, kind, i));
+                lines.Add(new MarkdownLine(Prefix(paragraph) + text, kind, i, i));
             }
         }
 
-        lines.AddRange(notes.Select((note, i) => new MarkdownLine($"[^{i + 1}]: {note}", MarkdownLineKind.Note, -1)));
+        lines.AddRange(notes.Select((note, i) => new MarkdownLine($"[^{i + 1}]: {note}", MarkdownLineKind.Note, -1, -1)));
         return lines;
     }
+
+    /// <summary>Koniec tabeli, która zaczyna się w akapicie <paramref name="start"/>.</summary>
+    private int TableEnd(int start)
+    {
+        var end = start;
+        while (end < Paragraphs.Count && Paragraphs[end].IsRow)
+        {
+            if (Paragraphs[end++].IsLastRow)
+            {
+                break;
+            }
+        }
+
+        return end;
+    }
+
+    private string Table(int start, int end, IReadOnlyDictionary<string, DocumentComment>? comments, List<string> notes)
+    {
+        var rows = Paragraphs.Skip(start).Take(end - start).Select(Cells).ToList();
+        var columns = rows.Max(r => r.Count);
+        // Pierwszy wiersz to nagłówek, więc jego pogrubienie nie jest wyróżnieniem.
+        var lines = rows.Select((row, i) => "| " + string.Join(" | ", Enumerable.Range(0, columns)
+            .Select(c => c < row.Count ? Cell(i == 0 ? WithoutBold(row[c]) : row[c]) : "")) + " |").ToList();
+        lines.Insert(1, "|" + string.Concat(Enumerable.Repeat(" --- |", columns)));
+        return string.Join('\n', lines);
+
+        string Cell(IEnumerable<RtfRun> runs)
+        {
+            var text = new StringBuilder();
+            foreach (var run in runs)
+            {
+                AppendRun(text, run, comments, notes);
+            }
+
+            return text.Replace('\n', ' ').ToString().Trim().Replace("|", "\\|", StringComparison.Ordinal);
+        }
+    }
+
+    private static List<IReadOnlyList<RtfRun>> Cells(RtfParagraph row)
+    {
+        var cells = new List<IReadOnlyList<RtfRun>>();
+        var cell = new RunBuilder();
+        foreach (var (text, style) in row.Runs)
+        {
+            foreach (var c in text)
+            {
+                if (c == '\t')
+                {
+                    cells.Add(cell.Build());
+                }
+                else
+                {
+                    cell.Append(c, style);
+                }
+            }
+        }
+
+        return cells;
+    }
+
+    /// <summary>Bez pogrubienia, jeśli obejmuje całość: pochodzi wtedy z roli tekstu, a nie od autora.</summary>
+    private static IEnumerable<RtfRun> WithoutBold(IReadOnlyList<RtfRun> runs) =>
+        runs.All(r => r.Style.Bold || string.IsNullOrWhiteSpace(r.Text)) ? runs.Select(r => r with { Style = r.Style with { Bold = false } }) : runs;
 
     /// <summary>Koniec bloku kodu, który zaczyna się w akapicie <paramref name="start"/>: w stylu „Code Block” albo z ogrodzeniem w tekście.</summary>
     private int CodeEnd(int start)
@@ -190,7 +272,7 @@ public sealed partial class RtfDocument
 
         var start = text.IndexOf(core, StringComparison.Ordinal);
         var mark = (style.Bold ? "**" : "") + (style.Italic ? "*" : "");
-        var formatted = mark + core.Replace("*", "\\*", StringComparison.Ordinal) + new string([.. mark.Reverse()]);
+        var formatted = mark + (style.Code ? CodeSpan(core) : core.Replace("*", "\\*", StringComparison.Ordinal)) + new string([.. mark.Reverse()]);
         if (style.Annotation)
         {
             formatted = $"[Adnotacja: {formatted}]";
@@ -212,24 +294,39 @@ public sealed partial class RtfDocument
         line.Append(text, 0, start).Append(formatted).Append(text, start + core.Length, text.Length - start - core.Length);
     }
 
+    private static string CodeSpan(string text)
+    {
+        var ticks = "`";
+        while (text.Contains(ticks, StringComparison.Ordinal))
+        {
+            ticks += "`";
+        }
+
+        var space = text[0] == '`' || text[^1] == '`' ? " " : "";
+        return ticks + space + text + space + ticks;
+    }
+
     /// <summary>
     /// Zamienia tekstowe znaczniki Scrivenera na styl. Znacznik bywa podzielony między grupy RTF,
-    /// więc szukamy go w złożonym tekście akapitu. Adnotacja i styl mogą obejmować kilka akapitów.
+    /// więc szukamy go w złożonym tekście akapitu. Adnotacja i styl mogą obejmować kilka akapitów, a Scrivener otwiera styl
+    /// często już na końcu poprzedniego akapitu, więc liczy się styl tekstu, a nie położenie znacznika.
     /// </summary>
-    private static List<RtfParagraph> ResolveMarkers(IReadOnlyList<RtfParagraph> source, Func<int, ParagraphStyle> styleOf)
+    private static List<RtfParagraph> ResolveMarkers(IReadOnlyList<RtfParagraph> source, Func<int, StyleRole> styleOf)
     {
         var result = new List<RtfParagraph>(source.Count);
         var inAnnotation = false;
         var openHeading = 0;
-        var openStyle = ParagraphStyle.Other;
+        var openStyle = StyleRole.Other;
+        var inCode = false;
         foreach (var paragraph in source)
         {
             var text = string.Concat(paragraph.Runs.Select(r => r.Text));
             var styles = paragraph.Runs.SelectMany(r => Enumerable.Repeat(r.Style, r.Text.Length)).ToArray();
             var runs = new RunBuilder();
             var position = 0;
-            var heading = openHeading;
-            var style = openStyle;
+            var heading = 0;
+            var style = StyleRole.Other;
+            var hasText = false;
             foreach (Match marker in Markers().Matches(text))
             {
                 Copy(position, marker.Index);
@@ -241,12 +338,16 @@ public sealed partial class RtfDocument
                     if (marker.Groups["style"].Value == "H")
                     {
                         openHeading = closes ? 0 : number;
-                        heading = Math.Max(heading, openHeading);
                     }
                     else if (marker.Groups["style"].Value == "Ps")
                     {
-                        openStyle = closes ? ParagraphStyle.Other : styleOf(number);
-                        style = openStyle == ParagraphStyle.Other ? style : openStyle;
+                        openStyle = closes ? StyleRole.Other : styleOf(number);
+                        // Pusty wiersz kodu ma tylko znaczniki.
+                        style = hasText || openStyle == StyleRole.Other ? style : openStyle;
+                    }
+                    else if (marker.Groups["style"].Value == "Cs")
+                    {
+                        inCode = !closes && styleOf(number) == StyleRole.CodeSpan;
                     }
                 }
                 else
@@ -256,13 +357,23 @@ public sealed partial class RtfDocument
             }
 
             Copy(position, text.Length);
-            result.Add(paragraph with { Runs = runs.Build(), HeadingLevel = heading, IsQuote = style == ParagraphStyle.Quote, IsCode = style == ParagraphStyle.Code });
+            if (!hasText && style == StyleRole.Other)
+            {
+                style = openStyle;
+            }
+
+            result.Add(paragraph with { Runs = runs.Build(), HeadingLevel = heading, IsQuote = style == StyleRole.Quote, IsCode = style == StyleRole.Code });
 
             void Copy(int from, int to)
             {
+                if (!hasText && !string.IsNullOrWhiteSpace(text[from..to]))
+                {
+                    (hasText, style, heading) = (true, openStyle, openHeading);
+                }
+
                 for (var i = from; i < to; i++)
                 {
-                    runs.Append(text[i], styles[i] with { Annotation = inAnnotation });
+                    runs.Append(text[i], styles[i] with { Annotation = inAnnotation, Code = inCode });
                 }
             }
         }
@@ -286,6 +397,8 @@ internal sealed class RunBuilder
     private readonly List<RtfRun> runs = [];
     private readonly StringBuilder text = new();
     private RtfStyle style;
+
+    public int Length => runs.Count + text.Length;
 
     public void Append(char value, RtfStyle valueStyle)
     {

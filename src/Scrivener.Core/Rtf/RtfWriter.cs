@@ -48,24 +48,28 @@ internal static partial class RtfWriter
     /// </summary>
     public static (byte[] Rtf, byte[]? Styles) FromMarkdown(string markdown, byte[]? template, StyleSheet sheet)
     {
-        var blocks = MarkdownParser.Parse(markdown, sheet.CodeBlock is not null);
+        var blocks = MarkdownParser.Parse(markdown, sheet);
         var header = WithoutGroup(WithoutGroup(
             Header(template is null ? null : Encoding.Latin1.GetString(template)) ?? DefaultHeader, "{\\*\\listtable"), "{\\*\\listoverridetable");
         var size = FontSize().Match(header) is { Success: true } match ? int.Parse(match.ValueSpan[3..], CultureInfo.InvariantCulture) : 24;
         var tables = ListTables(blocks, size);
+        var spans = blocks.SelectMany(b => b.Runs.Concat(b.Cells.SelectMany(c => c))).Any(r => r.Style.Code);
         var codeFont = 0;
-        if (sheet.CodeBlock is { Font: { } font } && blocks.Any(b => b.Kind == BlockKind.Code))
+        if (spans || blocks.Any(b => b.Kind == BlockKind.Code))
         {
-            (header, codeFont) = WithFont(header, font);
+            (header, codeFont) = WithFont(header, (spans ? sheet.CodeSpan : sheet.CodeBlock)?.Font ?? "Consolas");
         }
 
+        var border = Math.Min(3, Colors().Match(header).Value.Count(c => c == ';') - 1);
         var page = header.IndexOf("\\paperw", StringComparison.Ordinal);
         var text = new StringBuilder(tables.Length == 0 ? header : page < 0 ? header + tables : header.Insert(page, tables));
         var used = new List<string>();
+        var columns = 0;
         MarkdownBlock? previous = null;
         foreach (var block in blocks)
         {
-            text.Append(previous is null ? "" : "\n\\par");
+            // Wiersz tabeli sam kończy akapit.
+            text.Append(previous switch { null => "", { Kind: BlockKind.Row } => "\n", _ => "\n\\par" });
             var style = block.Kind switch
             {
                 BlockKind.Heading => sheet.Heading(block.Level),
@@ -73,59 +77,102 @@ internal static partial class RtfWriter
                 BlockKind.Code => sheet.CodeBlock,
                 _ => null,
             };
-            if (block.Kind is BlockKind.Bullet or BlockKind.Number)
+            if (block.Kind == BlockKind.Row)
             {
-                AppendListItem(text, block, continues: previous?.List == block.List, size);
+                columns = block.Number == 0 ? block.Cells.Count : columns;
+                AppendRow(block, Math.Max(border, 0));
+            }
+            else if (block.Kind is BlockKind.Bullet or BlockKind.Number)
+            {
+                text.Append(ListItemStart(block, continues: previous?.List == block.List, size));
+                AppendRuns(block.Runs, size);
             }
             else if (style is not null)
             {
-                if (!used.Contains(style.Id))
-                {
-                    used.Add(style.Id);
-                }
-
-                var index = used.IndexOf(style.Id);
+                var index = StyleIndex(style);
                 var (open, close) = block.Kind == BlockKind.Heading
                     ? ($"<$Scr_Ps::{index}><$Scr_H::{block.Level}>", $"<!$Scr_H::{block.Level}><!$Scr_Ps::{index}>")
                     : ($"<$Scr_Ps::{index}>", $"<!$Scr_Ps::{index}>");
                 text.Append("\\pard\\plain ").Append(style.ParagraphCodes).Append("\\ltrch\\loch ");
-                AppendRuns(text, [new RtfRun(open, default), .. block.Runs, new RtfRun(close, default)], style.FontSize ?? size, style.Bold, style.Italic,
+                AppendRuns([new RtfRun(open, default), .. block.Runs, new RtfRun(close, default)], style.FontSize ?? size, style.Bold, style.Italic,
                     block.Kind == BlockKind.Code ? codeFont : 0);
             }
             else
             {
                 // Bez stylu w projekcie nagłówek i cytat zostają zapisane dosłownie, ze swoimi znakami.
-                var runs = block.Kind == BlockKind.Paragraph ? block.Runs : MarkdownParser.Inline(block.Source);
+                var runs = block.Kind == BlockKind.Paragraph ? block.Runs : MarkdownParser.Inline(block.Source, sheet.CodeSpan is not null);
                 text.Append("\\pard\\plain \\sa120\\ltrch\\loch ");
-                AppendRuns(text, runs, size);
+                AppendRuns(runs, size);
             }
 
             previous = block;
         }
 
-        return (Encoding.Latin1.GetBytes(text.Append('}').ToString()), used.Count == 0 ? null : Encoding.ASCII.GetBytes(string.Join(',', used)));
-    }
-
-    private static void AppendRuns(StringBuilder text, IEnumerable<RtfRun> runs, int size, bool bold = false, bool italic = false, int font = 0)
-    {
-        foreach (var (value, style) in runs)
+        if (previous?.Kind == BlockKind.Row)
         {
-            var codes = $"\\f{font}\\fs{size}\\b{(bold || style.Bold ? 1 : 0)}\\i{(italic || style.Italic ? 1 : 0)} ";
-            text.Append(style.Link is null
-                ? $"{{{codes}{Escape(value)}}}"
-                : $"{{\\field{{\\*\\fldinst HYPERLINK \"{Escape(style.Link)}\"}}{{\\fldrslt{codes}{Escape(value)}}}}}");
+            text.Append("\n\\pard\\plain \\ltrch\\loch ");
+        }
+
+        return (Encoding.Latin1.GetBytes(text.Append('}').ToString()), used.Count == 0 ? null : Encoding.ASCII.GetBytes(string.Join(',', used)));
+
+        int StyleIndex(TextStyle style)
+        {
+            if (!used.Contains(style.Id))
+            {
+                used.Add(style.Id);
+            }
+
+            return used.IndexOf(style.Id);
+        }
+
+        void AppendRuns(IEnumerable<RtfRun> runs, int fontSize, bool bold = false, bool italic = false, int font = 0)
+        {
+            foreach (var (value, style) in runs)
+            {
+                var (runFont, runSize, content) = (font, fontSize, value);
+                if (style.Code && sheet.CodeSpan is { } span)
+                {
+                    var index = StyleIndex(span);
+                    (runFont, runSize, content) = (codeFont, span.FontSize ?? fontSize, $"<$Scr_Cs::{index}>{value}<!$Scr_Cs::{index}>");
+                }
+
+                var codes = $"\\f{runFont}\\fs{runSize}\\b{(bold || style.Bold ? 1 : 0)}\\i{(italic || style.Italic ? 1 : 0)} ";
+                text.Append(style.Link is null
+                    ? $"{{{codes}{Escape(content)}}}"
+                    : $"{{\\field{{\\*\\fldinst HYPERLINK \"{Escape(style.Link)}\"}}{{\\fldrslt{codes}{Escape(content)}}}}}");
+            }
+        }
+
+        // Układ jak w pliku ze Scrivenera: definicja wiersza przed komórkami i jeszcze raz przed \row.
+        void AppendRow(MarkdownBlock row, int color)
+        {
+            var width = 8640 / columns;
+            var side = $"\\brdrs\\brdrw20\\brdrcf{color} ";
+            var definition = $"\\trowd\\trgaph0 \\trautofit1{(row.IsLastRow ? "\\lastrow" : "")} \\trbrdrt\\brdrnil \\trbrdrr\\brdrnil \\trbrdrl\\brdrnil \n" + string.Join("\n\n",
+                Enumerable.Range(1, columns).Select(c =>
+                    $"\\clvertalt \\clshdrawnil\\clbrdrt{side}\\clbrdrr{side}\\clbrdrb{side}\\clbrdrl{side}\\cellx{width * c}")) + "\n";
+            text.Append(definition);
+            for (var c = 0; c < columns; c++)
+            {
+                text.Append("\n\\pard\\plain \\intbl\\itap1");
+                AppendRuns(c < row.Cells.Count ? row.Cells[c] : [], size, bold: row.Number == 0);
+                text.Append("\\cell ");
+            }
+
+            text.Append("{\n").Append(definition).Append("\\row}\\pard");
         }
     }
 
-    private static void AppendListItem(StringBuilder text, MarkdownBlock block, bool continues, int size)
+    private static string ListItemStart(MarkdownBlock block, bool continues, int size)
     {
+        var text = new StringBuilder();
         // Kolejne elementy tej samej listy Scrivener zapisuje bez \pard.
         text.Append(CultureInfo.InvariantCulture, $"{(continues
             ? "\\plain "
             : $"\\pard\\plain \\tx{Indent(block.Level) - 485}\\tx{Indent(block.Level)}\\li{Indent(block.Level)}\\fi-500\\ltrch\\loch \\ls{block.List}")}\\ilvl{block.Level}");
         text.Append(CultureInfo.InvariantCulture,
             $"{{\\listtext\t\\f0\\fs{size}\\b0\\i0 {(block.Kind == BlockKind.Bullet ? "\\uc0\\u8226 " : $"{block.Number}.")}\t}}");
-        AppendRuns(text, block.Runs, size);
+        return text.ToString();
     }
 
     /// <summary>Definicje list. Każda lista, także zagnieżdżona, ma własną, więc numeracja zaczyna się tam od nowa.</summary>
@@ -200,7 +247,8 @@ internal static partial class RtfWriter
 
     private static string? Header(string? rtf)
     {
-        var end = rtf?.IndexOf("\\pard", StringComparison.Ordinal) ?? -1;
+        // Dokument może zaczynać się od tabeli.
+        var end = rtf is not null && BodyStart().Match(rtf) is { Success: true } body ? body.Index : -1;
         return end > 0 && rtf!.StartsWith("{\\rtf", StringComparison.Ordinal) && rtf.Contains("{\\f0", StringComparison.Ordinal) ? rtf[..end] : null;
     }
 
@@ -233,6 +281,12 @@ internal static partial class RtfWriter
 
     [GeneratedRegex(@"\\fs\d+(?=[^{}]*\z)")]
     private static partial Regex FontSize();
+
+    [GeneratedRegex(@"\\(?:pard|trowd)(?![a-z])")]
+    private static partial Regex BodyStart();
+
+    [GeneratedRegex(@"\{\\colortbl[^{}]*\}")]
+    private static partial Regex Colors();
 
     [GeneratedRegex(@"\{\\f\d{1,4}")]
     private static partial Regex FontNumber();

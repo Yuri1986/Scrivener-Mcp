@@ -116,7 +116,7 @@ public sealed class ArticleViewTests : IDisposable
 
         Assert.Contains("Pływa z Borys do grodu, zob. Gród Żmijowy i [[Nikt]].\nZwykły Borys i ![[Borys]].", text, StringComparison.Ordinal);
         Assert.Contains("\nWażne *dla* fabuły\nUwaga na Borysa\nTreść\nNote\nBez tytułu\n☐ zapytać Borys\n☑ zrobione\n".Replace("*", "", StringComparison.Ordinal), text, StringComparison.Ordinal);
-        Assert.Contains("\nLIST FROM [[Borys]]\n\n  WHERE *x*\n| [[Borys]] | b |\n`[[Borys]]` <!-- [[Borys]] -->", text, StringComparison.Ordinal);
+        Assert.Contains("\nLIST FROM [[Borys]]\n\n  WHERE *x*\n| [[Borys]] | b |\n[[Borys]] <!-- [[Borys]] -->", text, StringComparison.Ordinal);
         Assert.DoesNotContain("```", text, StringComparison.Ordinal);
         var links = Read(ala).Paragraphs.SelectMany(p => p.Runs).Where(r => r.Style.Link is not null).Select(r => (r.Text, r.Style.Link)).ToList();
         Assert.Contains(("grodu", "scrivlnk://" + place), links);
@@ -147,6 +147,21 @@ public sealed class ArticleViewTests : IDisposable
 
         var wanted = Text.ReplaceLineEndings("\n").Replace(source, expected, StringComparison.Ordinal);
         Assert.Equal(wanted.Replace("***dla***", "*dla*", StringComparison.Ordinal), result.Replace("***dla***", "*dla*", StringComparison.Ordinal));
+    }
+
+    /// <summary>W tabeli niezmienione wiersze i wyrównanie zostają, a tekst linku ma ukośnik przed kreską.</summary>
+    [Fact]
+    public void Push_ChangesOnlyEditedTableRow()
+    {
+        const string Table = "|Kto|Gdzie|\n|:--|--:|\n|[[Borys\\|on]]|[[Gród Żmijowy#Brama\\|gród]]|\n|[[Nikt]]|nigdzie|\n";
+        Write(Ala, Table);
+        var (id, borys, _) = ImportAll();
+        Assert.Contains("\non\tgród\n", Read(id).PlainText + "\n", StringComparison.Ordinal);
+        Edit(id, text => text.Replace("nigdzie", $"[u niego](scrivlnk://{borys})", StringComparison.Ordinal));
+        Assert.Equal(Table.Replace("|[[Nikt]]|nigdzie|", "| [[Nikt]] | [[Borys\\|u niego]] |", StringComparison.Ordinal), Pushed(id));
+
+        Edit(id, text => text.Replace("[gród]", "[miasto]", StringComparison.Ordinal));
+        Assert.Contains("| [[Borys\\|on]] | [[Gród Żmijowy#Brama\\|miasto]] |\n", Pushed(id), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -231,7 +246,7 @@ public sealed class ArticleViewTests : IDisposable
         [
             "", "", "zwykły", "z [[Borys]] i [[Borys|nim]]", "**[[Borys]]** *[[Gród Żmijowy|gród]]*", "[Borys](Borys.md) [[Nikt]]", "# Nagłówek [[Borys]]",
             "### Trzeci", "##### *Piąty* [[Borys]]", "> [!note]", "> [!tip]+ Tytuł [[Borys]]", "> cytat", "- [ ] zadanie", "* [X] [[Borys]]", "- punkt",
-            "    - [ ] głębiej", "1. [x] numer", "```sql", "```", "~~~", "| [[Borys]] | x |", "<b>[[Borys]]</b>", "`[[Borys]]`", "%% [[Borys]] %%", "---", "☐ znak", "  wcięty [[Borys]]",
+            "    - [ ] głębiej", "1. [x] numer", "```sql", "```", "~~~", "| [[Borys]] | x |", "|a|[[Borys\\|nim]]|", "|:--|--:|", "| --- | --- |", "| --- |", "| za | dużo | komórek |", "| 1 |", "z `kodem` i `` `x` ``", "<b>[[Borys]]</b>", "`[[Borys]]`", "%% [[Borys]] %%", "---", "☐ znak", "  wcięty [[Borys]]",
             "<!--", "-->",
         ];
         var linked = new LinkedArticles(project, store);

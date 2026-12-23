@@ -26,7 +26,7 @@ public interface IMarkdownView
 public static partial class MarkdownMerge
 {
     /// <summary>Akapit źródła: jego postać po przejściu przez Scrivenera i miejsce w pliku.</summary>
-    private sealed record Source(string Rendered, int Start, int End, bool IsCode);
+    private sealed record Source(string Rendered, int Start, int End, MarkdownLineKind Kind);
 
     public static string Apply(
         string markdown, RtfDocument document, IReadOnlyDictionary<string, DocumentComment> comments, StyleSheet styles,
@@ -41,12 +41,13 @@ public static partial class MarkdownMerge
         var output = new StringBuilder(source.Count > 0 ? markdown[..source[0].Start] : "");
         MarkdownLine? previous = null;
         var previousSource = -1;
+        var previousChanged = false;
         int from = 0, to = 0, index = 0;
         while (index < pieces.Count)
         {
             if (pieces[index].Kind == DiffKind.Same)
             {
-                Emit(target[to++], from, markdown[source[from].Start..source[from].End]);
+                Emit(target[to++], from, markdown[source[from].Start..source[from].End], isChanged: false);
                 from++;
                 index++;
                 continue;
@@ -60,7 +61,7 @@ public static partial class MarkdownMerge
                 // Zmieniony akapit zajmuje miejsce starego i przejmuje jego odstępy, wcięcie i punktor.
                 var line = target[to++];
                 var old = i < removed ? source[from + i] : null;
-                Emit(line, old is null ? -1 : from + i, Changed(line, old).Replace("\n", newLine, StringComparison.Ordinal));
+                Emit(line, old is null ? -1 : from + i, Changed(line, old).Replace("\n", newLine, StringComparison.Ordinal), isChanged: true);
             }
 
             from += removed;
@@ -76,11 +77,14 @@ public static partial class MarkdownMerge
             ? output.Append(markdown, source[^1].End, markdown.Length - source[^1].End).ToString()
             : output.Append(newLine).ToString();
 
-        void Emit(MarkdownLine line, int sourceIndex, string text)
+        void Emit(MarkdownLine line, int sourceIndex, string text, bool isChanged)
         {
             if (previous is { } last)
             {
-                output.Append(sourceIndex > 0 && previousSource == sourceIndex - 1
+                // Zmienione wiersze z kreską na początku nie mogą się przypadkiem złożyć w tabelę.
+                var mayFormTable = last.Kind == MarkdownLineKind.Paragraph && line.Kind == MarkdownLineKind.Paragraph
+                    && (isChanged || previousChanged) && last.Text.StartsWith('|') && text.StartsWith('|');
+                output.Append(sourceIndex > 0 && previousSource == sourceIndex - 1 && !mayFormTable
                     ? markdown[source[previousSource].End..source[sourceIndex].Start]
                     : MarkdownLine.Separator(last, line).Replace("\n", newLine, StringComparison.Ordinal));
             }
@@ -88,6 +92,7 @@ public static partial class MarkdownMerge
             output.Append(text);
             previous = line;
             previousSource = sourceIndex;
+            previousChanged = isChanged;
         }
 
         string Changed(MarkdownLine line, Source? old)
@@ -95,11 +100,32 @@ public static partial class MarkdownMerge
             var original = old is null ? null : markdown[old.Start..old.End];
             if (line.Kind == MarkdownLineKind.Code)
             {
-                return old is { IsCode: true } ? WithFence(original!, line.Text) : line.Text;
+                return old?.Kind == MarkdownLineKind.Code ? WithFence(original!, line.Text) : line.Text;
             }
 
-            var text = view?.Restore(line.Text, old is { IsCode: false } ? original : null) ?? line.Text;
+            if (line.Kind == MarkdownLineKind.Table)
+            {
+                return Table(line.Text, old?.Kind == MarkdownLineKind.Table ? original : null, old?.Rendered);
+            }
+
+            var text = view?.Restore(line.Text, old?.Kind is MarkdownLineKind.Code or MarkdownLineKind.Table ? null : original) ?? line.Text;
             return old is null ? text : WithMarker(old, text);
+        }
+
+        // Niezmienione wiersze tabeli i wyrównanie kolumn zostają takie jak w pliku.
+        string Table(string text, string? original, string? rendered)
+        {
+            var rows = text.Split('\n');
+            var keys = Normalized(view?.Show(text) ?? text, styles).Split('\n');
+            var old = original?.ReplaceLineEndings("\n").Split('\n') ?? [];
+            var oldKeys = rendered?.Split('\n') ?? [];
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var same = old.Length == oldKeys.Length ? Array.IndexOf(oldKeys, keys[i]) : -1;
+                rows[i] = same >= 0 ? old[same] : view?.Restore(rows[i], old.Length == rows.Length ? old[i] : original) ?? rows[i];
+            }
+
+            return string.Join('\n', rows);
         }
 
         string WithMarker(Source old, string text)
@@ -113,6 +139,10 @@ public static partial class MarkdownMerge
 
     /// <summary>Ogrodzenie bloku kodu, który zaczyna się w tym wierszu; <c>null</c>, gdy się nie zaczyna.</summary>
     public static string? FenceOf(string line) => MarkdownParser.FenceOf(line);
+
+    /// <summary>Liczba wierszy tabeli, która zaczyna się w wierszu <paramref name="start"/>; 0, gdy to nie tabela.</summary>
+    public static int TableLength(IReadOnlyList<string> lines, int start) =>
+        MarkdownParser.TableLength(i => start + i < lines.Count ? lines[start + i] : null);
 
     /// <summary>Blok kodu z językiem i ogrodzeniem z pliku, o ile nowy kod go nie zamyka.</summary>
     private static string WithFence(string original, string text)
@@ -136,18 +166,18 @@ public static partial class MarkdownMerge
         {
             var count = line.Text.AsSpan().Count('\n') + 1;
             var text = string.Join('\n', all.Skip(position).Take(count));
-            result.Add(line.Kind == MarkdownLineKind.Code ? WithoutLanguage(text) : text == line.Text ? text : Normalized(text));
+            result.Add(line.Kind == MarkdownLineKind.Code ? WithoutLanguage(text) : text == line.Text && line.Kind != MarkdownLineKind.Table ? text : Normalized(text, styles));
             position += count;
         }
 
         return [.. result];
+    }
 
-        // Widok mógł złożyć pogrubienia inaczej, niż odczyta je serwer. Wcięcie listy ma sens tylko w całym dokumencie.
-        string Normalized(string text)
-        {
-            var marker = ListMarker().Match(text).Value;
-            return marker + Render(text[marker.Length..], styles).ToMarkdown();
-        }
+    /// <summary>Widok mógł złożyć pogrubienia inaczej, niż odczyta je serwer. Wcięcie listy ma sens tylko w całym dokumencie.</summary>
+    private static string Normalized(string text, StyleSheet styles)
+    {
+        var marker = ListMarker().Match(text).Value;
+        return marker + Render(text[marker.Length..], styles).ToMarkdown();
     }
 
     private static string WithoutLanguage(string code)
@@ -168,19 +198,22 @@ public static partial class MarkdownMerge
     private static List<Source> Paragraphs(string markdown, IMarkdownView? view, StyleSheet styles)
     {
         var visible = view?.Show(markdown.ReplaceLineEndings("\n")) ?? markdown;
-        var blocks = MarkdownParser.Parse(visible, styles.CodeBlock is not null);
+        var blocks = MarkdownParser.Parse(visible, styles);
         var lines = LineRanges(markdown);
         var result = new List<Source>();
         var rendered = Render(visible, styles).MarkdownLines();
         var keys = Shown(rendered, view, styles);
         for (var i = 0; i < rendered.Count; i++)
         {
-            // Blok kodu to kilka akapitów, także pustych na końcu.
-            var isCode = rendered[i].Kind == MarkdownLineKind.Code;
-            var last = !isCode ? rendered[i].Index : i + 1 < rendered.Count ? rendered[i + 1].Index - 1 : blocks.Count - 1;
+            // Puste wiersze na końcu kodu nie są akapitami dokumentu, ale należą do bloku.
+            var last = rendered[i].Last;
+            while (blocks[last].Kind == BlockKind.Code && last + 1 < blocks.Count && blocks[last + 1].Kind == BlockKind.Code)
+            {
+                last++;
+            }
 
             result.Add(new Source(
-                keys[i], lines[blocks[rendered[i].Index].FirstLine].Start, lines[blocks[last].LastLine].End, isCode));
+                keys[i], lines[blocks[rendered[i].Index].FirstLine].Start, lines[blocks[last].LastLine].End, rendered[i].Kind));
         }
 
         return result;

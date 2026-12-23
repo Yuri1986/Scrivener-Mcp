@@ -116,4 +116,6 @@ Na kopii projektu testowego i kopii wiki `wikilinks`, z zamkniętym Scrivenerem 
 3. Kliknij link „grodu”. Oczekiwane: Scrivener otwiera „Gród Żmijowy”.
 4. Zmień jedno słowo w akapicie z linkami i jedno w bloku kodu, zamknij projekt i poproś o podgląd zmian dla wiki.
    Oczekiwane: tylko te dwa słowa; w podglądzie linki mają składnię `[[…]]`, a kod język `dataview`.
-5. Otwórz i zamknij projekt bez zmian. Oczekiwane: `link_status` nadal pokazuje parę jako zsynchronizowaną.
+5. Dopisz w wiki do dowolnego powiązanego artykułu tabelę i pobierz zmianę:
+   `| Kto | Gdzie |`, `| --- | --- |`, `| [[Borys]] | [[Gród Żmijowy\|gród]] |`. Oczekiwane: tabela z klikalnymi linkami w komórkach.
+6. Zmień w Scrivenerze jedno słowo w innym akapicie tych dokumentów i zamknij projekt. Oczekiwane: podgląd push pokazuje tylko to słowo.

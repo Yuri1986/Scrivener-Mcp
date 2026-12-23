@@ -157,9 +157,14 @@ Przykład Testowy.scriv/
   bez `\pard`. Znak punktora lub numer jest w grupie `{\listtext …}` i nie należy do treści.
 - **[Z]** Lista zagnieżdżona zapisywana przez serwer ma własne `\lsN` z definicją poziomów aż do swojego (`\ilvl1` i dalej) i wcięciem 720 na poziom.
   Nie jest wzorowana na pliku ze Scrivenera, ale Scrivener ją wyświetla, a Enter po ostatnim elemencie daje kolejny punktor lub numer (2026-12-23).
-- **[W]** Blok kodu z serwera to kolejne akapity w stylu „Code Block”, każdy z własną parą znaczników `<$Scr_Ps::N>` i czcionką stylu dopisaną
-  do `\fonttbl`. Mechanizm jest ten sam co w cytacie, ale zapis kilku akapitów i pustego wiersza w tym stylu nie był sprawdzony na pliku ze Scrivenera.
-- **[?]** Tabele, wyróżnienia i obrazy w tekście nie wystąpiły.
+- **[Z]** Styl obejmujący kilka akapitów ma jedną parę znaczników (`tests/fixtures/style/zapis/`). Początek bywa zapisany **na końcu poprzedniego
+  akapitu**: `Nagłówek<!$Scr_Ps::0><$Scr_Ps::1>}\par …`. O stylu akapitu decyduje więc styl otwarty przy jego tekście, a nie położenie znacznika.
+- **[Z]** Styl znakowy ma znaczniki `<$Scr_Cs::N>…<!$Scr_Cs::N>`, z numerem z tej samej listy `content.styles`. „Code Span” i „Code Block” używają
+  czcionki Consolas z osobnym wpisem w `\fonttbl`. Podział wiersza wewnątrz akapitu to `\line`.
+- **[Z] Tabele:** wiersz to `\trowd…\cellxN`, komórki `\pard\plain \intbl\itap1{…}\cell`, a na końcu grupa z powtórzoną definicją i `\row`.
+  Ostatni wiersz ma `\lastrow`. Tabela nie ma wiersza nagłówka.
+- **[Z] Obraz w tekście:** `{\*\shppict{\pict{\*\nisusfilename …}\picwN\pichN\picwgoalN\pichgoalN\jpegblip <hex>}}`; wymiary docelowe to piksele × 15.
+- **[?]** Wyróżnienie markerem i przekreślenie nie wystąpiły.
 
 ### 3.3. Linki, komentarze, przypisy, adnotacje
 

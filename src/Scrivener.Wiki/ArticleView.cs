@@ -56,6 +56,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         var original = markdown.Split('\n');
         var lines = linked.Dialect.ReplaceLinks(markdown, (link, source) => ShownLink(link, source)?.Text).Split('\n');
         string? fence = null;
+        var table = 0; // Pierwszy wiersz za bieżącą tabelą.
         for (var i = 0; i < lines.Length; i++)
         {
             if (fence is not null)
@@ -65,8 +66,9 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
             }
             else if ((fence = MarkdownMerge.FenceOf(lines[i])) is null)
             {
-                // Tabele i HTML dokument pokazuje dosłownie, więc link wewnętrzny byłby tam tylko długim adresem.
-                lines[i] = original[i].TrimStart() is ['|' or '<', ..] ? original[i] : ShowLine(lines[i]);
+                table = Math.Max(table, i + MarkdownMerge.TableLength(original, i));
+                // HTML i niepoprawną tabelę dokument pokazuje dosłownie, więc link wewnętrzny byłby tam tylko długim adresem.
+                lines[i] = i < table ? lines[i] : original[i].TrimStart() is ['|' or '<', ..] ? original[i] : ShowLine(lines[i]);
             }
         }
 
@@ -164,7 +166,11 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
         var near = Links(original);
         var all = Links(body);
-        return InternalLink().Replace(text, match =>
+        // W komórce tabeli znak | rozdzielający cel i tekst linku wymaga ukośnika.
+        var isRow = text.StartsWith('|');
+        return InternalLink().Replace(text, match => isRow ? Pipe().Replace(Source(match), @"\|") : Source(match));
+
+        string Source(Match match)
         {
             var (label, id) = (match.Groups["text"].Value, match.Groups["id"].Value);
             if (Find(near, true) is { } used)
@@ -195,7 +201,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
                 var marks = TextOf(link) == label ? "" : label[..label.TakeWhile(c => c == '*').Count()];
                 return marks + link.Source + marks;
             }
-        });
+        }
     }
 
     private static string TextOf(Shown link) => link.Text[1..link.Text.LastIndexOf("](", StringComparison.Ordinal)];
@@ -245,6 +251,9 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
     [GeneratedRegex(@"\\(?<escaped>[\\`*_{}\[\]()#+.!>|~-])|\*")]
     private static partial Regex Marks();
+
+    [GeneratedRegex(@"(?<!\\)\|")]
+    private static partial Regex Pipe();
 
     [GeneratedRegex(@"[\\`*_]")]
     private static partial Regex Special();

@@ -12,6 +12,7 @@ internal enum BlockKind
     Bullet,
     Number,
     Code,
+    Row,
 }
 
 /// <summary>
@@ -20,6 +21,11 @@ internal enum BlockKind
 /// </summary>
 internal sealed record MarkdownBlock(BlockKind Kind, string Source, IReadOnlyList<RtfRun> Runs, int Level = 0, int List = 0, int Number = 0)
 {
+    /// <summary>Komórki wiersza tabeli. Pierwszy wiersz ma <c>Number</c> 0 i jest nagłówkiem.</summary>
+    public IReadOnlyList<IReadOnlyList<RtfRun>> Cells { get; init; } = [];
+
+    public bool IsLastRow { get; init; }
+
     /// <summary>Pierwszy wiersz źródła, od 0.</summary>
     public int FirstLine { get; init; }
 
@@ -48,8 +54,8 @@ internal static partial class MarkdownParser
     }
 
     /// <param name="markdown">Treść.</param>
-    /// <param name="codeBlocks">Czy bloki kodu mają swój styl. Wtedy znika ich ogrodzenie, a bez stylu zostają dosłownie.</param>
-    public static IReadOnlyList<MarkdownBlock> Parse(string markdown, bool codeBlocks)
+    /// <param name="sheet">Style projektu. Kod bez swojego stylu zostaje dosłownie, razem z ogrodzeniem.</param>
+    public static IReadOnlyList<MarkdownBlock> Parse(string markdown, StyleSheet sheet)
     {
         var blocks = new List<MarkdownBlock>();
         var lists = new Stack<OpenList>();
@@ -58,8 +64,18 @@ internal static partial class MarkdownParser
         MarkdownBlock? opened = null;
         var fenceIndex = 0;
         var number = 0;
-        foreach (var raw in markdown.ReplaceLineEndings("\n").Split('\n'))
+        var (codeBlocks, codeSpans) = (sheet.CodeBlock is not null, sheet.CodeSpan is not null);
+        var lines = markdown.ReplaceLineEndings("\n").Split('\n');
+        while (number < lines.Length)
         {
+            if (fence is null && TableLength(i => number + i < lines.Length ? lines[number + i] : null) is var length and > 0)
+            {
+                AddTable(length);
+                number += length;
+                continue;
+            }
+
+            var raw = lines[number];
             var count = blocks.Count;
             var source = number++;
             ParseLine(raw);
@@ -117,16 +133,40 @@ internal static partial class MarkdownParser
             else if (lists.Count > 0 && line.Length > text.Length && blocks[^1].Kind is BlockKind.Bullet or BlockKind.Number)
             {
                 // Wcięty wiersz pod elementem listy to jego dalszy ciąg.
-                blocks[^1] = blocks[^1] with { Runs = [.. blocks[^1].Runs, new RtfRun(" ", default), .. Inline(text)], LastLine = number - 1 };
+                blocks[^1] = blocks[^1] with { Runs = [.. blocks[^1].Runs, new RtfRun(" ", default), .. Inline(text, codeSpans)], LastLine = number - 1 };
             }
             else
             {
                 lists.Clear();
                 blocks.Add(Heading().Match(text) is { Success: true } heading
-                    ? new MarkdownBlock(BlockKind.Heading, text, Inline(heading.Groups["text"].Value), heading.Groups["marks"].Length)
+                    ? new MarkdownBlock(BlockKind.Heading, text, Inline(heading.Groups["text"].Value, codeSpans), heading.Groups["marks"].Length)
                     : text[0] == '>'
-                        ? new MarkdownBlock(BlockKind.Quote, text, Inline(text[1..].Trim()))
-                        : new MarkdownBlock(BlockKind.Paragraph, text, Inline(text)));
+                        ? new MarkdownBlock(BlockKind.Quote, text, Inline(text[1..].Trim(), codeSpans))
+                        : new MarkdownBlock(BlockKind.Paragraph, text, Inline(text, codeSpans)));
+            }
+        }
+
+        void AddTable(int length)
+        {
+            lists.Clear();
+            if (blocks.Count > 0 && blocks[^1].Kind == BlockKind.Row)
+            {
+                // Bez pustego akapitu Scrivener połączyłby dwie sąsiednie tabele.
+                blocks.Add(Literal("") with { FirstLine = number - 1, LastLine = number - 1 });
+            }
+
+            for (var i = 0; i < length; i++)
+            {
+                if (i != 1)
+                {
+                    var row = lines[number + i];
+                    blocks.Add(new MarkdownBlock(BlockKind.Row, row, [], Number: i)
+                    {
+                        // Wiersz z kreskami należy do nagłówka.
+                        FirstLine = number + i, LastLine = number + (i == 0 ? 1 : i), IsLastRow = i == length - 1 || length == 2,
+                        Cells = [.. CellsOf(row).Select(c => Inline(c, codeSpans))],
+                    });
+                }
             }
         }
 
@@ -169,21 +209,81 @@ internal static partial class MarkdownParser
 
             var list = lists.Peek();
             blocks.Add(new MarkdownBlock(
-                list.Numbered ? BlockKind.Number : BlockKind.Bullet, item.Value.Trim(), Inline(item.Groups["text"].Value),
+                list.Numbered ? BlockKind.Number : BlockKind.Bullet, item.Value.Trim(), Inline(item.Groups["text"].Value, codeSpans),
                 lists.Count - 1, list.Id, list.Next++));
         }
 
         static MarkdownBlock Literal(string text) => new(BlockKind.Paragraph, text, [new RtfRun(text, default)]);
     }
 
-    internal static IReadOnlyList<RtfRun> Inline(string text)
+    /// <summary>
+    /// Liczba wierszy tabeli, która zaczyna się od pierwszego, razem z kreskami pod nagłówkiem; 0, gdy to nie tabela.
+    /// Tabela z wierszem dłuższym od nagłówka zostaje tekstem, bo narzędzia wiki pomijają nadmiarowe komórki.
+    /// </summary>
+    internal static int TableLength(Func<int, string?> line)
+    {
+        if (line(0)?.TrimStart() is not ['|', ..] header || line(1) is not { } rule || !TableRule().IsMatch(rule))
+        {
+            return 0;
+        }
+
+        var columns = CellsOf(header).Count;
+        if (CellsOf(rule).Count != columns)
+        {
+            return 0;
+        }
+
+        var length = 2;
+        while (line(length)?.TrimStart() is ['|', ..] row)
+        {
+            if (CellsOf(row).Count > columns)
+            {
+                return 0;
+            }
+
+            length++;
+        }
+
+        return length;
+    }
+
+    /// <summary>Komórki wiersza <c>| a | b |</c> bez znaków <c>\|</c>.</summary>
+    private static List<string> CellsOf(string row)
+    {
+        var text = row.Trim()[1..];
+        var cells = new List<string>();
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\\')
+            {
+                i++;
+            }
+            else if (text[i] == '|')
+            {
+                Add(i);
+                start = i + 1;
+            }
+        }
+
+        if (start < text.Length)
+        {
+            Add(text.Length);
+        }
+
+        return cells;
+
+        void Add(int end) => cells.Add(text[start..end].Trim().Replace("\\|", "|", StringComparison.Ordinal));
+    }
+
+    internal static IReadOnlyList<RtfRun> Inline(string text, bool codeSpans)
     {
         var runs = new RunBuilder();
-        Inline(text, default, runs);
+        Inline(text, default, runs, codeSpans);
         return runs.Build();
     }
 
-    private static void Inline(string text, RtfStyle style, RunBuilder runs)
+    private static void Inline(string text, RtfStyle style, RunBuilder runs, bool codeSpans)
     {
         var i = 0;
         while (i < text.Length)
@@ -196,7 +296,21 @@ internal static partial class MarkdownParser
             }
             else if (c == '`' && CodeEnd(text, i) is var code and > 0)
             {
-                Copy(code);
+                var ticks = RunLength(text, i);
+                var content = text[(i + ticks)..(code - ticks)];
+                if (codeSpans && content.Trim().Length > 0)
+                {
+                    foreach (var value in content.Trim())
+                    {
+                        runs.Append(value, style with { Code = true });
+                    }
+
+                    i = code;
+                }
+                else
+                {
+                    Copy(code);
+                }
             }
             else if (c == '!' && Link().Match(text, i + 1) is { Success: true } image)
             {
@@ -204,7 +318,7 @@ internal static partial class MarkdownParser
             }
             else if (c == '[' && style.Link is null && Link().Match(text, i) is { Success: true } link)
             {
-                Inline(link.Groups["text"].Value, style with { Link = link.Groups["url"].Value }, runs);
+                Inline(link.Groups["text"].Value, style with { Link = link.Groups["url"].Value }, runs, codeSpans);
                 i += link.Length;
             }
             else if (c is '*' or '_')
@@ -217,7 +331,7 @@ internal static partial class MarkdownParser
                     continue;
                 }
 
-                Inline(text[(i + size)..close], style with { Bold = style.Bold || size >= 2, Italic = style.Italic || size != 2 }, runs);
+                Inline(text[(i + size)..close], style with { Bold = style.Bold || size >= 2, Italic = style.Italic || size != 2 }, runs, codeSpans);
                 i = close + size;
             }
             else
@@ -327,6 +441,9 @@ internal static partial class MarkdownParser
 
     [GeneratedRegex(@"^(?<fence>`{3,}|~{3,})")]
     private static partial Regex Fence();
+
+    [GeneratedRegex(@"^\s*\|(?:\s*:?-+:?\s*\|)*(?:\s*:?-+:?\s*)?$")]
+    private static partial Regex TableRule();
 
     [GeneratedRegex(@"^([-*_])(\s*\1){2,}$")]
     private static partial Regex Rule();

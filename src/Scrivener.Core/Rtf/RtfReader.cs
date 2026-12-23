@@ -46,6 +46,8 @@ internal sealed class RtfReader
     private readonly StringBuilder listMarker = new();
     private readonly List<byte> pendingBytes = [];
     private int listLevel;
+    private bool inRow;
+    private bool isLastRow;
     private State state = new(Destination.Body, false, false, 0, 1, null, false);
     private int ansiCodePage = 1252;
     private int toSkip;
@@ -206,7 +208,31 @@ internal sealed class RtfReader
             case "fcharset" when state.Destination == Destination.FontTable:
                 fontCodePages[state.Font] = CodePageOf(parameter ?? 0);
                 break;
-            case "par" or "sect" or "page" or "row":
+            case "trowd" when state.Destination == Destination.Body:
+                // Definicja wiersza powtarza się po komórkach, już wewnątrz wiersza.
+                if (!inRow)
+                {
+                    if (runs.Length > 0)
+                    {
+                        EndParagraph();
+                    }
+
+                    inRow = true;
+                    isLastRow = false;
+                }
+
+                break;
+            case "lastrow":
+                isLastRow = true;
+                break;
+            case "row" when state.Destination == Destination.Body:
+                EndParagraph();
+                inRow = false;
+                break;
+            case "par" when inRow:
+                AppendChar(' ');
+                break;
+            case "par" or "sect" or "page":
                 if (state.Destination == Destination.Body)
                 {
                     EndParagraph();
@@ -216,8 +242,12 @@ internal sealed class RtfReader
             case "line":
                 AppendChar('\n');
                 break;
-            case "tab" or "cell":
+            case "cell":
                 AppendChar('\t');
+                break;
+            case "tab":
+                // W wierszu tabeli tabulator rozdziela komórki.
+                AppendChar(inRow ? ' ' : '\t');
                 break;
             case "emdash":
                 AppendChar('—');
@@ -332,7 +362,7 @@ internal sealed class RtfReader
     {
         var marker = listMarker.ToString().Trim();
         listMarker.Clear();
-        paragraphs.Add(new RtfParagraph(runs.Build()) { ListMarker = marker.Length > 0 ? marker : null, ListLevel = listLevel });
+        paragraphs.Add(new RtfParagraph(runs.Build()) { ListMarker = marker.Length > 0 ? marker : null, ListLevel = listLevel, IsRow = inRow, IsLastRow = inRow && isLastRow });
     }
 
     private int CodePageOf(int charset) => charset switch

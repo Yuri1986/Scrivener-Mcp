@@ -12,12 +12,13 @@ namespace Scrivener.Core.Rtf;
 /// </summary>
 public sealed record TextStyle(string Id, string Name, string ParagraphCodes, int? FontSize, bool Bold, bool Italic, int HeadingLevel, string? Font);
 
-/// <summary>Znaczenie stylu akapitu, które ma odpowiednik w Markdown.</summary>
-public enum ParagraphStyle
+/// <summary>Znaczenie stylu, który ma odpowiednik w Markdown.</summary>
+public enum StyleRole
 {
     Other,
     Quote,
     Code,
+    CodeSpan,
 }
 
 /// <summary>Style projektu. Nazwy domyślnych stylów są angielskie także w polskim Scrivenerze (docs/FORMAT.md, 3.2).</summary>
@@ -25,6 +26,7 @@ public sealed partial class StyleSheet
 {
     private const string BlockQuoteName = "Block Quote";
     private const string CodeBlockName = "Code Block";
+    private const string CodeSpanName = "Code Span";
 
     private readonly Dictionary<string, TextStyle> styles;
 
@@ -36,15 +38,19 @@ public sealed partial class StyleSheet
 
     public TextStyle? CodeBlock => styles.Values.FirstOrDefault(s => s.Name == CodeBlockName);
 
+    /// <summary>Styl znakowy; jego kody akapitu nie mają znaczenia.</summary>
+    public TextStyle? CodeSpan => styles.Values.FirstOrDefault(s => s.Name == CodeSpanName);
+
     public TextStyle? Heading(int level) => styles.Values.FirstOrDefault(s => s.HeadingLevel == level);
 
     /// <summary>Znaczenie stylów dokumentu według ich numerów w <c>content.styles</c>.</summary>
-    public Func<int, ParagraphStyle> Resolver(IReadOnlyList<string> ids) => n =>
-        n >= ids.Count ? ParagraphStyle.Other : styles.GetValueOrDefault(ids[n])?.Name switch
+    public Func<int, StyleRole> Resolver(IReadOnlyList<string> ids) => n =>
+        n >= ids.Count ? StyleRole.Other : styles.GetValueOrDefault(ids[n])?.Name switch
         {
-            BlockQuoteName => ParagraphStyle.Quote,
-            CodeBlockName => ParagraphStyle.Code,
-            _ => ParagraphStyle.Other,
+            BlockQuoteName => StyleRole.Quote,
+            CodeBlockName => StyleRole.Code,
+            CodeSpanName => StyleRole.CodeSpan,
+            _ => StyleRole.Other,
         };
 
     /// <summary>Styl, którego zapisu serwer nie rozumie, jest pomijany.</summary>
@@ -57,12 +63,12 @@ public sealed partial class StyleSheet
         {
             var id = (string?)style.Attribute("ID");
             var format = Format().Match((string?)style.Element("Format") ?? "");
-            if (id is null || !format.Success || (string?)style.Attribute("Type") is not ("Para" or "Para+Char"))
+            if (id is null || !format.Success || (string?)style.Attribute("Type") is not ("Para" or "Para+Char" or "Char"))
             {
                 continue;
             }
 
-            var hasFont = (string?)style.Attribute("Type") == "Para+Char";
+            var hasFont = (string?)style.Attribute("Type") != "Para";
             result[id] = new TextStyle(
                 id, (string?)style.Attribute("Name") ?? "", format.Groups["paragraph"].Value,
                 hasFont ? int.Parse(format.Groups["size"].ValueSpan, CultureInfo.InvariantCulture) : null,

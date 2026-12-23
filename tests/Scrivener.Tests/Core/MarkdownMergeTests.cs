@@ -36,7 +36,7 @@ public sealed class MarkdownMergeTests : IDisposable
         string[] lines =
         [
             "", "", "akapit", "akapit", "# Nagłówek", "### Trzeci", "* punkt", "- punkt", "    - głębiej", "  1. numer", "3) numer", "> cytat", ">",
-            "```", "~~~", "---", "| a | b |", "<div>", "  wcięty", "**gruby** i _kursywa_", "gwiazdka \\* i * luzem", "[[Ala|link]] ![[osad]]", "- ", "\ttab",
+            "```", "~~~", "---", "| a | b |", "|---|:-:|", "| `x` |", "`kod` w tekście", "<div>", "  wcięty", "**gruby** i _kursywa_", "gwiazdka \\* i * luzem", "[[Ala|link]] ![[osad]]", "- ", "\ttab",
         ];
         var random = new Random(11);
         for (var round = 0; round < 1500; round++)

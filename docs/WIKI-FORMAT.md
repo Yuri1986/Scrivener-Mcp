@@ -53,7 +53,7 @@ zostają w treści bez zmian.
 
 ## Treść
 
-Akapity, nagłówki, listy, cytaty, bloki kodu, pogrubienie, kursywa i linki `http(s)` są zamieniane na formatowanie Scrivenera
+Akapity, nagłówki, listy, cytaty, tabele, kod, pogrubienie, kursywa i linki `http(s)` są zamieniane na formatowanie Scrivenera
 i z powrotem. Każdy niepusty wiersz to osobny akapit.
 
 Składnię, która w Scrivenerze byłaby nieczytelna, dokument pokazuje inaczej:
@@ -63,6 +63,8 @@ Składnię, która w Scrivenerze byłaby nieczytelna, dokument pokazuje inaczej:
 | `[[Gród#Brama\|grodu]]`, `[grodu](Gród.md)` | klikalny link „grodu”, jeśli artykuł jest w projekcie; w przeciwnym razie zapis dosłowny |
 | `[[Miejsca/Gród]]` | klikalny link „Gród” |
 | blok kodu z ogrodzeniem | akapity w stylu „Code Block”, bez ogrodzenia i nazwy języka |
+| `` `kod` `` | tekst w stylu „Code Span” |
+| tabela z wierszem kresek pod nagłówkiem | tabela Scrivenera z pogrubionym nagłówkiem; bez wyrównania kolumn |
 | `> [!note] Tytuł` | cytat z pogrubionym tytułem; bez tytułu rodzaj calloutu, np. „Note” |
 | nagłówek poziomu, na który projekt nie ma stylu | pogrubiony akapit |
 | `- [ ]`, `- [x]` | punkt z ☐ albo ☑ |
@@ -72,9 +74,11 @@ Składnię, która w Scrivenerze byłaby nieczytelna, dokument pokazuje inaczej:
 - Pogrubiony w całości nowy tekst w miejscu tytułu calloutu lub nagłówka pozostaje tytułem. Bez pogrubienia staje się zwykłym akapitem.
 - Artykuł zaimportowany później staje się celem linków dopiero po odświeżeniu: `link_status` pokazuje takie dokumenty jako zgodne
   z możliwością poprawy wyglądu, a `pull_from_wiki` je odświeża.
-- Bez stylu „Code Block” w projekcie blok kodu zostaje dosłownie.
+- Bez stylów „Code Block” i „Code Span” w projekcie kod zostaje dosłownie.
+- W tabeli push zmienia tylko edytowane wiersze i zachowuje wyrównanie kolumn. Tabela bez `|` na początku wierszy albo z wierszem
+  dłuższym od nagłówka zostaje tekstem. Kilka akapitów w jednej komórce łączy się w jeden.
 
-Tabele, osadzenia, komentarze, kod w wierszu, wyróżnienia (`==…==`, `~~…~~`) i HTML zostają w dokumencie dosłownie jako tekst.
+Osadzenia i obrazy, komentarze, wyróżnienia (`==…==`, `~~…~~`) i HTML zostają w dokumencie dosłownie jako tekst.
 
 Link wewnętrzny Scrivenera do dokumentu spoza wiki trafia do artykułu jako `[tekst](scrivlnk://UUID)`. Poza Scrivenerem nie działa,
 ale import odtworzy go bez strat.

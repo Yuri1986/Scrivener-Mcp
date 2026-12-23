@@ -254,7 +254,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         return root.Type == BinderItemTypes.Folder && root.Title == options.WikiFolderTitle && project.ReadComments(item).Count == 0
             && Look(project.ReadContent(item)) != Look(MarkdownMerge.Render(Lines(shown).Trim('\n'), project.Styles));
 
-        static (string, int) Look(RtfDocument document) => (document.ToMarkdown(), document.Paragraphs.Count(p => p.IsCode && p.Text.Length > 0));
+        static (string, int) Look(RtfDocument document) => (document.ToMarkdown(), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code))));
     }
 
     public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => writer.LastExchange(project, item.Id);
