@@ -10,7 +10,7 @@ To reguła egzekwowana w kodzie (`WritePolicy`), nie tylko w opisach narzędzi.
 
 Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 
-> Status: **etap 4.** Serwer czyta projekt i zapisuje synopsy, notatki oraz metadane. Nowe strony i wiki dojdą w kolejnych etapach.
+> Status: **etap 5.** Serwer czyta projekt, zapisuje synopsy, notatki i metadane oraz tworzy własne strony. Snapshoty i wiki dojdą w kolejnych etapach.
 > Format projektu Scrivenera na Windows opisuje [docs/FORMAT.md](docs/FORMAT.md).
 
 ## Narzędzia
@@ -26,6 +26,7 @@ Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 | `export_outline` | konspekt jako tabela Markdown lub CSV |
 | `set_synopsis`, `append_note` | nowa synopsa; dopisanie sekcji z datą do notatek |
 | `set_label`, `set_status`, `add_keywords`, `remove_keywords`, `set_custom_metadata` | metadane; tylko nowe keywordy mogą powstać automatycznie |
+| `create_page`, `update_page` | strony w Markdown w folderze „Od Claude” (`InboxFolderTitle`), zawsze poza manuskryptem |
 | `undo_last_change` | cofa ostatnią zmianę zapisaną przez serwer |
 
 Dokument można wskazać przez UUID, tytuł albo ścieżkę w binderze. Długie wyniki są dzielone na strony (`MaxResultChars`).
@@ -38,12 +39,26 @@ także po awarii Scrivenera: wtedy otwórz projekt i zamknij go normalnie.
 
 Każda zmiana najpierw powstaje w pamięci i przechodzi przez `WritePolicy`. Potem serwer kopiuje `.scrivx` i zmieniane pliki,
 zapisuje je atomowo, sprawdza wynik i dopisuje wpis do dziennika. Gdy coś się nie uda, przywraca stan sprzed zmiany.
+Razem ze zmianą aktualizuje indeks `Files\search.indexes`, żeby tablica korkowa i wyszukiwanie w Scrivenerze pokazywały nowy stan.
 Zapis przerwany zamknięciem serwera jest wycofywany przed następną zmianą.
 
 Kopie i `changelog.jsonl` leżą w `BackupDirectory\<projekt>-<identyfikator>\`, domyślnie w `%LOCALAPPDATA%\ScrivenerMcp\backups`.
 Zawierają treść z projektu. Serwer sam ich nie usuwa.
 
 `undo_last_change` odmawia, gdy zmienione pliki są nowsze niż zapis serwera, żeby nie skasować późniejszej pracy autora.
+
+Reguły zapisu obowiązują tylko wtedy, gdy Claude korzysta z narzędzi tego serwera. Jeśli dasz mu dostęp do folderu projektu,
+może zmieniać pliki bezpośrednio, z pominięciem `WritePolicy`. Nie podłączaj więc folderu z projektem do rozmowy.
+
+### Strony i Markdown
+
+`create_page` tworzy dokument w folderze serwera i dodaje brakujący folder na najwyższym poziomie bindera. `update_page` zmienia tylko
+strony utworzone w ten sposób. Odmawia, gdy autor zmienił stronę po ostatnim zapisie serwera (chyba że `overwrite=true`) i zawsze, gdy strona
+ma komentarze lub przypisy.
+
+Obsługiwane są: akapity, listy, pogrubienie, kursywa, linki `http(s)`, a także nagłówki i cytaty, jeśli projekt ma ich style
+(domyślnie „Heading 1”, „Heading 2” i „Block Quote”). Każdy niepusty wiersz to osobny akapit. Pozostała składnia, np. tabele, obrazy,
+`[[linki]]` i `###`, zostaje w tekście dosłownie.
 
 Logi: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
 
@@ -54,6 +69,9 @@ Logi: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
 2. Umieść `ScrivenerMcp.exe` w stałym katalogu, np. `C:\Narzedzia\ScrivenerMcp\`.
    Exe jest self-contained: nie wymaga zainstalowanego .NET, Node ani npx.
 3. Obok exe skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw ścieżki.
+
+Exe nie jest podpisany. Inteligentna kontrola aplikacji (Smart App Control) w Windows 11 może go zablokować komunikatem
+„Zasady kontroli aplikacji zablokowały ten plik” i nie pozwala dodać wyjątku dla jednego programu.
 
 ### Przykładowy `appsettings.json`
 

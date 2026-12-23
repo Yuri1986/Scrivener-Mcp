@@ -10,12 +10,13 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 {
     private static readonly string[] WritingTools =
     [
-        "add_keywords", "append_note", "remove_keywords", "set_custom_metadata", "set_label", "set_status", "set_synopsis", "undo_last_change",
+        "add_keywords", "append_note", "create_page", "remove_keywords", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
+        "undo_last_change", "update_page",
     ];
 
     private static readonly string[] NewKeywords = ["świeży trop"];
 
-    private static readonly string[] AdditiveTools = ["add_keywords", "append_note"];
+    private static readonly string[] AdditiveTools = ["add_keywords", "append_note", "create_page"];
 
     private static readonly string[] ReadingTools =
     [
@@ -127,6 +128,22 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         Assert.False(isError, text);
         (text, _) = await Call("get_metadata", new() { ["document"] = TestProject.Scene2 });
         Assert.DoesNotContain("świeży trop", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Pages_AreCreatedAndUpdatedOnlyInServerFolder()
+    {
+        var (text, isError) = await Call("create_page", new() { ["title"] = "Postać: Żaneta", ["content"] = "# Żaneta\n\n> cytat" });
+        Assert.False(isError, text);
+        Assert.Contains("Od Claude/Postać: Żaneta", text, StringComparison.Ordinal);
+        (text, isError) = await Call("update_page", new() { ["document"] = "Postać: Żaneta", ["content"] = "Druga wersja" });
+        Assert.False(isError, text);
+        (text, _) = await Call("read_document", new() { ["document"] = "Postać: Żaneta" });
+        Assert.Contains("Druga wersja", text, StringComparison.Ordinal);
+
+        (text, isError) = await Call("update_page", new() { ["document"] = TestProject.Scene1, ["content"] = "x", ["overwrite"] = true });
+        Assert.True(isError);
+        Assert.Contains("manuskrypcie", text, StringComparison.Ordinal);
     }
 
     [Fact]

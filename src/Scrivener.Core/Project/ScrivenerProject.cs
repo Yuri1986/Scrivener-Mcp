@@ -106,7 +106,16 @@ public sealed class ScrivenerProject
         bool Same(string value) => string.Equals(value.Normalize(NormalizationForm.FormC), key, StringComparison.OrdinalIgnoreCase);
     }
 
-    public RtfDocument ReadContent(BinderItem item) => Cached(item, "content.rtf", b => RtfDocument.Parse(b)) ?? RtfDocument.Empty;
+    /// <summary>Style projektu; pusty zestaw, gdy pliku nie ma.</summary>
+    public StyleSheet Styles =>
+        Cached(Path.Combine(DirectoryPath, "Files", "styles.xml"), StyleSheet.Parse, "styles.xml") ?? StyleSheet.Empty;
+
+    public RtfDocument ReadContent(BinderItem item) => Cached(item, "content.rtf", b =>
+    {
+        // Numery stylów w treści mają sens tylko razem z content.styles, które Scrivener zapisuje z nią.
+        var ids = Cached(item, "content.styles", StyleSheet.ParseIds) ?? [];
+        return RtfDocument.Parse(b, n => n < ids.Length && Styles.IsBlockQuote(ids[n]));
+    }) ?? RtfDocument.Empty;
 
     public RtfDocument ReadNotes(BinderItem item) => Cached(item, "notes.rtf", b => RtfDocument.Parse(b)) ?? RtfDocument.Empty;
 
@@ -142,7 +151,12 @@ public sealed class ScrivenerProject
             return null;
         }
 
-        var path = Path.Combine(DirectoryPath, "Files", "Data", item.Id, fileName);
+        return Cached(Path.Combine(DirectoryPath, "Files", "Data", item.Id, fileName), parse, $"{fileName} dokumentu „{item.Title}”");
+    }
+
+    private T? Cached<T>(string path, Func<byte[], T> parse, string description)
+        where T : class
+    {
         if (Stamp(path) is not { } stamp)
         {
             return null;
@@ -153,7 +167,7 @@ public sealed class ScrivenerProject
             return (T)hit.Value;
         }
 
-        var value = ReadWithRetry(path, parse, $"{fileName} dokumentu „{item.Title}”");
+        var value = ReadWithRetry(path, parse, description);
         cache[path] = (stamp, value);
         return value;
     }

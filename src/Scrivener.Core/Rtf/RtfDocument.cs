@@ -19,6 +19,8 @@ public sealed record RtfParagraph(IReadOnlyList<RtfRun> Runs)
 
     /// <summary>Poziom nagłówka ze stylu Scrivenera, od 1; 0 = zwykły akapit.</summary>
     public int HeadingLevel { get; init; }
+
+    public bool IsQuote { get; init; }
 }
 
 /// <summary>Komentarz lub przypis z <c>content.comments</c>.</summary>
@@ -38,17 +40,22 @@ public sealed partial class RtfDocument
     /// <summary>Czysty tekst: jeden akapit w wierszu, z adnotacjami, bez komentarzy, przypisów i znaków list.</summary>
     public string PlainText => string.Join('\n', Paragraphs.Select(p => p.Text)).TrimEnd();
 
-    public static RtfDocument Parse(ReadOnlySpan<byte> rtf) => new(ResolveMarkers(RtfReader.Read(rtf)));
+    /// <param name="rtf">Treść pliku.</param>
+    /// <param name="isQuoteStyle">Czy styl o tym numerze z <c>content.styles</c> to cytat blokowy.</param>
+    public static RtfDocument Parse(ReadOnlySpan<byte> rtf, Func<int, bool>? isQuoteStyle = null) =>
+        new(ResolveMarkers(RtfReader.Read(rtf), isQuoteStyle ?? (_ => false)));
 
     public string ToMarkdown(IReadOnlyDictionary<string, DocumentComment>? comments = null)
     {
         var body = new StringBuilder();
         var notes = new List<string>();
-        var previousInList = false;
+        RtfParagraph? previous = null;
         foreach (var paragraph in Paragraphs)
         {
             var line = new StringBuilder();
-            foreach (var run in paragraph.Runs)
+            // Pogrubienie całego nagłówka pochodzi z jego stylu.
+            var plainHeading = paragraph.HeadingLevel > 0 && paragraph.Runs.All(r => r.Style.Bold || string.IsNullOrWhiteSpace(r.Text));
+            foreach (var run in plainHeading ? paragraph.Runs.Select(r => r with { Style = r.Style with { Bold = false } }) : paragraph.Runs)
             {
                 AppendRun(line, run, comments, notes);
             }
@@ -57,9 +64,15 @@ public sealed partial class RtfDocument
             var text = line.ToString().Trim();
             if (text.Length > 0)
             {
-                var inList = paragraph.ListMarker is not null;
-                body.Append(body.Length == 0 ? "" : inList && previousInList ? "\n" : "\n\n").Append(Prefix(paragraph)).Append(text);
-                previousInList = inList;
+                var separator = (previous, paragraph) switch
+                {
+                    (null, _) => "",
+                    ({ ListMarker: not null }, { ListMarker: not null }) => "\n",
+                    ({ IsQuote: true }, { IsQuote: true }) => "\n>\n",
+                    _ => "\n\n",
+                };
+                body.Append(separator).Append(Prefix(paragraph)).Append(text);
+                previous = paragraph;
             }
         }
 
@@ -75,6 +88,7 @@ public sealed partial class RtfDocument
     {
         { ListMarker: { } marker } => new string(' ', paragraph.ListLevel * 4) + (char.IsAsciiDigit(marker[0]) ? marker : "-") + " ",
         { HeadingLevel: > 0 } => new string('#', Math.Min(paragraph.HeadingLevel, 6)) + " ",
+        { IsQuote: true } => "> ",
         _ => "",
     };
 
@@ -115,33 +129,49 @@ public sealed partial class RtfDocument
 
     /// <summary>
     /// Zamienia tekstowe znaczniki Scrivenera na styl. Znacznik bywa podzielony między grupy RTF,
-    /// więc szukamy go w złożonym tekście akapitu. Adnotacja może obejmować kilka akapitów.
+    /// więc szukamy go w złożonym tekście akapitu. Adnotacja i styl mogą obejmować kilka akapitów.
     /// </summary>
-    private static List<RtfParagraph> ResolveMarkers(IReadOnlyList<RtfParagraph> source)
+    private static List<RtfParagraph> ResolveMarkers(IReadOnlyList<RtfParagraph> source, Func<int, bool> isQuoteStyle)
     {
         var result = new List<RtfParagraph>(source.Count);
         var inAnnotation = false;
+        var openHeading = 0;
+        var openQuote = false;
         foreach (var paragraph in source)
         {
             var text = string.Concat(paragraph.Runs.Select(r => r.Text));
             var styles = paragraph.Runs.SelectMany(r => Enumerable.Repeat(r.Style, r.Text.Length)).ToArray();
             var runs = new RunBuilder();
             var position = 0;
-            var heading = 0;
+            var heading = openHeading;
+            var quote = openQuote;
             foreach (Match marker in Markers().Matches(text))
             {
                 Copy(position, marker.Index);
                 position = marker.Index + marker.Length;
-                if (marker.Groups["heading"].Success)
+                if (marker.Groups["style"].Success)
                 {
-                    heading = int.Parse(marker.Groups["heading"].ValueSpan, CultureInfo.InvariantCulture);
+                    var closes = marker.Value[1] == '!';
+                    var number = int.Parse(marker.Groups["number"].ValueSpan, CultureInfo.InvariantCulture);
+                    if (marker.Groups["style"].Value == "H")
+                    {
+                        openHeading = closes ? 0 : number;
+                        heading = Math.Max(heading, openHeading);
+                    }
+                    else if (marker.Groups["style"].Value == "Ps")
+                    {
+                        openQuote = !closes && isQuoteStyle(number);
+                        quote |= openQuote;
+                    }
                 }
-
-                inAnnotation = marker.Groups["start"].Success || (!marker.Groups["end"].Success && inAnnotation);
+                else
+                {
+                    inAnnotation = marker.Groups["start"].Success;
+                }
             }
 
             Copy(position, text.Length);
-            result.Add(paragraph with { Runs = runs.Build(), HeadingLevel = heading });
+            result.Add(paragraph with { Runs = runs.Build(), HeadingLevel = heading, IsQuote = quote });
 
             void Copy(int from, int to)
             {
@@ -161,7 +191,7 @@ public sealed partial class RtfDocument
     }
 
     // Scr_H to poziom nagłówka, a Scr_Ps numer stylu z content.styles (docs/FORMAT.md, 3.2). Pozostałe style są pomijane.
-    [GeneratedRegex(@"(?<start>\{\\Scrv_annot(?:\s*\\color=\{[^}]*\})?\s*\\text=)|(?<end>\s?\\end_Scrv_annot\})|<\$Scr_H::(?<heading>\d{1,2})>|<!?\$Scr_\w+::\d+>")]
+    [GeneratedRegex(@"(?<start>\{\\Scrv_annot(?:\s*\\color=\{[^}]*\})?\s*\\text=)|(?<end>\s?\\end_Scrv_annot\})|<!?\$Scr_(?<style>\w+)::(?<number>\d{1,9})>")]
     private static partial Regex Markers();
 }
 

@@ -33,7 +33,7 @@ public class RtfDocumentTests
 
         Assert.Equal(
             """
-            # **Świt na przystani**
+            # Świt na przystani
 
             Borys rozłożył na pomoście wszystko, co zabrał z domu.
 
@@ -51,6 +51,22 @@ public class RtfDocumentTests
             """.ReplaceLineEndings("\n"),
             document.ToMarkdown());
         Assert.Contains("domu.\nlatarnia", document.PlainText, StringComparison.Ordinal);
+    }
+
+    /// <summary>Cytat rozpoznajemy dopiero przez content.styles i styles.xml projektu.</summary>
+    [Fact]
+    public void ToMarkdown_ReadsBlockQuoteThroughProjectStyles()
+    {
+        var directory = Path.Combine(TestProject.FixturesDirectory, "style");
+        var ids = StyleSheet.ParseIds(File.ReadAllBytes(Path.Combine(directory, "content.styles")));
+        using var files = new TestProject();
+        var styles = files.Open().Styles;
+
+        var markdown = RtfDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "content.rtf")), n => styles.IsBlockQuote(ids[n])).ToMarkdown();
+
+        Assert.Contains("\n\n> Kto płynie nocą, ten słyszy własne myśli.\n\nAla", markdown, StringComparison.Ordinal);
+        Assert.Equal("> a\n>\n> b\n\nc", RtfDocument.Parse(
+            Encoding.Latin1.GetBytes(Header + @"<$Scr_Ps::0>a\par b<!$Scr_Ps::0>\par c}"), _ => true).ToMarkdown());
     }
 
     [Fact]

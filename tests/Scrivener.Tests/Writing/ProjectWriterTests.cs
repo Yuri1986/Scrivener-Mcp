@@ -78,7 +78,7 @@ public sealed class ProjectWriterTests : IDisposable
     }
 
     [Fact]
-    public void Synopsis_ChangesOnlyItsFileAndChecksum_AndUndoRestoresEveryByte()
+    public void Synopsis_ChangesOnlyItsFileChecksumAndIndex_AndUndoRestoresEveryByte()
     {
         var before = State();
         var oldLines = File.ReadAllLines(Path.Combine(files.DirectoryPath, Checksum));
@@ -88,7 +88,7 @@ public sealed class ProjectWriterTests : IDisposable
 
         var after = State();
         Assert.Equal(
-            [Data(TestProject.Scene1, "synopsis.txt"), Checksum],
+            [Data(TestProject.Scene1, "synopsis.txt"), Checksum, "Files/search.indexes"],
             after.Where(f => before[f.Key] != f.Value).Select(f => f.Key).Order(StringComparer.Ordinal));
         var newLines = File.ReadAllLines(Path.Combine(files.DirectoryPath, Checksum));
         var synopsis = File.ReadAllBytes(files.DataFile(TestProject.Scene1, "synopsis.txt"));

@@ -45,6 +45,8 @@ public sealed class ProjectWriter(ServerOptions options, WritePolicy policy, IFi
         var before = ScrivxParser.Parse(changePlan.Original(scrivxName)!);
         policy.Demand(request.Operation, scrivxName, changes, before, after, store.IsServerPage);
 
+        // Indeks powstaje dopiero z zaakceptowanych zmian. Plan narzędzia, który sam go dotyka, polityka odrzuca.
+        changes = WithIndex(project, changes, before, after);
         var known = before.Items.Select(i => i.Id).ToHashSet();
         List<string> directories = [.. after.Items.Where(i => !known.Contains(i.Id)).Select(i => $"Files/Data/{i.Id}")
             .Where(d => !Directory.Exists(FullPath(project, d)))];
@@ -65,7 +67,8 @@ public sealed class ProjectWriter(ServerOptions options, WritePolicy policy, IFi
             ?? throw new ScrivenerException("Nie ma zmiany do cofnięcia w tym projekcie.");
 
         var changes = new List<FileChange>();
-        foreach (var file in last.Files)
+        // Scrivener przepisuje indeks przy każdym zamknięciu, więc jego zmiana nie może blokować cofnięcia.
+        foreach (var file in last.Files.Where(f => f.Path != SearchIndex.Path))
         {
             var current = ReadOrNull(FullPath(project, file.Path));
             if (Hash(current) != file.After)
@@ -91,21 +94,54 @@ public sealed class ProjectWriter(ServerOptions options, WritePolicy policy, IFi
         var scrivxName = Path.GetFileName(project.ScrivxPath);
         var now = SharedFile.ReadAllBytes(project.ScrivxPath);
         var then = changes.Find(c => c.Path == scrivxName)?.After ?? now;
+        var (restored, written) = (ScrivxParser.Parse(then), ScrivxParser.Parse(now));
         policy.Demand(
-            last.Operation, scrivxName, [.. changes.Select(c => new FileChange(c.Path, c.After, c.Before))],
-            ScrivxParser.Parse(then), ScrivxParser.Parse(now), store.IsServerPage);
+            last.Operation, scrivxName, [.. changes.Select(c => new FileChange(c.Path, c.After, c.Before))], restored, written, store.IsServerPage);
+
+        var index = ReadOrNull(FullPath(project, SearchIndex.Path));
+        var all = last.Files.FirstOrDefault(f => f.Path == SearchIndex.Path) is { } saved && Hash(index) == saved.After
+            ? [.. changes.Prepend(new FileChange(SearchIndex.Path, index, store.ReadBackup(last, saved)))]
+            : WithIndex(project, changes, written, restored);
 
         var request = new ChangeRequest("undo_last_change", last.Operation, last.DocumentId, last.Document, last.Field, last.After, last.Before);
-        return Commit(project, store, changes, NewEntry(project, request, changes) with
+        return Commit(project, store, all, NewEntry(project, request, all) with
         {
             Undoes = last.Id,
             RemovedDirectories = last.CreatedDirectories,
         });
     }
 
+    /// <summary>Dodaje aktualizację <c>search.indexes</c> na początku, żeby .scrivx został ostatni.</summary>
+    private static IReadOnlyList<FileChange> WithIndex(
+        ScrivenerProject project, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after)
+    {
+        if (ReadOrNull(FullPath(project, SearchIndex.Path)) is not { } index
+            || SearchIndex.Update(index, changes, before, after, Read) is not { } updated
+            || index.AsSpan().SequenceEqual(updated))
+        {
+            return changes;
+        }
+
+        return [new FileChange(SearchIndex.Path, index, updated), .. changes];
+
+        byte[]? Read(string path) => changes.FirstOrDefault(c => c.Path == path) is { } change ? change.After : ReadOrNull(FullPath(project, path));
+    }
+
     /// <summary>Zmiany w tym projekcie, od najstarszej.</summary>
     public IReadOnlyList<ChangeEntry> History(ScrivenerProject project) =>
         [.. OpenStore(project).Journal.Read().Where(e => ProjectAccess.SamePath(e.Project, project.DirectoryPath))];
+
+    /// <summary>Markdown z ostatniego niecofniętego zapisu strony; <c>null</c>, gdy serwer jej nie utworzył.</summary>
+    internal string? LastPageContent(ScrivenerProject project, string id)
+    {
+        var store = OpenStore(project);
+        var entries = store.Journal.Read();
+        var undone = entries.Select(e => e.Undoes).OfType<string>().ToHashSet();
+        return store.IsServerPage(id)
+            ? entries.LastOrDefault(e => e.DocumentId == id && e.Undoes is null && !undone.Contains(e.Id)
+                && e.Operation is WriteOperation.CreatePage or WriteOperation.UpdatePage)?.After
+            : null;
+    }
 
     private ChangeEntry Commit(ScrivenerProject project, ChangeStore store, IReadOnlyList<FileChange> changes, ChangeEntry entry)
     {
