@@ -319,7 +319,7 @@ public sealed class ProjectWriter(ServerOptions options, WritePolicy policy, IFi
     private ChangeStore OpenStore(ScrivenerProject project)
     {
         var root = Path.GetFullPath(string.IsNullOrWhiteSpace(options.BackupDirectory) ? DefaultBackupDirectory : options.BackupDirectory);
-        return ProjectAccess.IsInside(root, project.DirectoryPath)
+        return PathGuard.IsInside(root, project.DirectoryPath)
             ? throw new ScrivenerException("BackupDirectory leży wewnątrz projektu. Ustaw katalog poza nim.")
             : new ChangeStore(root, project.Name, project.Identifier);
     }

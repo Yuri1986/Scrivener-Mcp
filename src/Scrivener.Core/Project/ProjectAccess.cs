@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Scrivener.Core.Configuration;
+using Scrivener.Core.IO;
 
 namespace Scrivener.Core.Project;
 
@@ -41,11 +42,6 @@ public enum OpenState
 /// <summary>Granice dostępu do projektów i informacje o ich otoczeniu.</summary>
 public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes)
 {
-    private static readonly StringComparison PathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
-    private static readonly string[] OneDriveVariables = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
-
     /// <summary>Zwraca pełną ścieżkę, jeśli po rozwinięciu dowiązań leży w jednym z <c>ProjectRoots</c>.</summary>
     public string Authorize(string path)
     {
@@ -55,7 +51,7 @@ public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetect
         }
 
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        if (!options.ProjectRoots.Any(root => IsInside(ResolveLinks(full), ResolveLinks(Path.GetFullPath(root)))))
+        if (!options.ProjectRoots.Any(root => PathGuard.IsReallyInside(full, root)))
         {
             throw new ScrivenerException($"Ścieżka leży poza ProjectRoots: {full}");
         }
@@ -101,7 +97,7 @@ public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetect
     public static IReadOnlyList<string> GetWarnings(string projectDirectory)
     {
         var warnings = new List<string>();
-        if (IsSynchronized(projectDirectory))
+        if (PathGuard.IsSynchronized(projectDirectory))
         {
             warnings.Add("Projekt leży w folderze synchronizowanym (OneDrive lub Dropbox). Synchronizacja może tworzyć kopie konfliktowe.");
         }
@@ -127,35 +123,5 @@ public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetect
         return File.Exists(version) && File.ReadAllText(version).Trim() == "23";
     }
 
-    internal static bool SamePath(string a, string b) => string.Equals(a, b, PathComparison);
-
-    private static bool IsSynchronized(string path) =>
-        path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            .Any(s => s.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase) || s.StartsWith("Dropbox", StringComparison.OrdinalIgnoreCase))
-        || OneDriveVariables
-            .Select(Environment.GetEnvironmentVariable)
-            .Any(root => !string.IsNullOrEmpty(root) && IsInside(path, Path.GetFullPath(root)));
-
-    internal static bool IsInside(string path, string root)
-    {
-        root = Path.TrimEndingDirectorySeparator(root);
-        return path.Equals(root, PathComparison)
-            || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, PathComparison);
-    }
-
-    private static string ResolveLinks(string path)
-    {
-        var root = Path.GetPathRoot(path) ?? "";
-        var resolved = root;
-        foreach (var segment in path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
-        {
-            resolved = Path.Combine(resolved, segment);
-            if (new DirectoryInfo(resolved) is { Exists: true, LinkTarget: not null } link)
-            {
-                resolved = link.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? resolved;
-            }
-        }
-
-        return Path.TrimEndingDirectorySeparator(resolved);
-    }
+    internal static bool SamePath(string a, string b) => string.Equals(a, b, PathGuard.Comparison);
 }

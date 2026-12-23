@@ -22,7 +22,8 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [
         "compare_snapshot", "export_outline", "find_mentions", "find_projects", "get_binder", "get_metadata", "list_metadata_definitions",
         "list_snapshots", "open_project", "project_overview", "query_by_metadata", "read_document", "read_folder", "read_snapshot", "search",
-        "server_status", "verify_integrity", "word_counts",
+        "server_status", "verify_integrity", "wiki_list", "wiki_read", "wiki_search",
+        "word_counts",
     ];
 
     private readonly TestProject files = new();
@@ -39,6 +40,8 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
                 ["SCRIVENERMCP_ProjectRoots__0"] = files.Root,
                 ["SCRIVENERMCP_AllowWrites"] = "true",
                 ["SCRIVENERMCP_BackupDirectory"] = Path.Combine(files.Root, "kopie"),
+                ["SCRIVENERMCP_WikiRoot"] = Path.Combine(TestProject.FixturesDirectory, "wiki", "wikilinks"),
+                ["SCRIVENERMCP_WikiDialect"] = "wikilinks",
             },
         }),
         cancellationToken: TestContext.Current.CancellationToken);
@@ -87,6 +90,10 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [InlineData("read_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-05+0100", "Przypis ąę: zmyślony.")]
     [InlineData("compare_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-25+0100", "Tekst jest identyczny")]
     [InlineData("compare_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-05+0100", "Snapshot „Wersja ąę 1” → bieżąca wersja")]
+    [InlineData("wiki_list", "tag", "rzeka", "Artykułów: 1\n\n- Postacie/Ala.md — Ala; tagi: postać, rzeka/przewoźnicy, żółty")]
+    [InlineData("wiki_list", "folder", "Archiwum", "- Archiwum/Stare/Borys.md — Borys")]
+    [InlineData("wiki_read", "path", "Postacie/Ala", "Linki: Postacie/Borys.md; Miejsca/Gród Żmijowy.md; Nieistniejący (nie ma takiego artykułu)")]
+    [InlineData("wiki_search", "query", "callout", "Trafień „callout”: 2")]
     [InlineData("verify_integrity", null, null, "Błędów: 0")]
     [InlineData("word_counts", null, null, "Razem: 119 słów (z włączoną kompilacją: 107)")]
     public async Task ReadTools_ReturnFixtureContent(string tool, string? name, string? value, string expected)
