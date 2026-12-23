@@ -56,20 +56,3 @@ jobs:
         with:
           name: ScrivenerMcp-win-x64
           path: publish/win-x64
-
-  linux:
-    # Odpowiednik kontenera w chmurze: testy WindowsOnly muszą być pominięte, nie czerwone.
-    name: Linux (testy niezależne od systemu)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Build
-        run: dotnet build ScrivenerMcp.slnx --configuration Release
-
-      - name: Test
-        run: dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release

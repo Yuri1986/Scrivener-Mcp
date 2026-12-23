@@ -1,5 +1,6 @@
 using System.Text;
 using Scrivener.Core.Rtf;
+using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
 
@@ -23,6 +24,34 @@ public class RtfDocumentTests
     [InlineData(@"{\*\nieznane tajne}widoczne", "widoczne")]
     [InlineData(@"a{ }\par b\tab c", "a\nb\tc")]
     public void Parse_DecodesText(string body, string expected) => Assert.Equal(expected, Parse(body).PlainText);
+
+    /// <summary>Dokument ze Scrivenera 3.1.6 z nagłówkiem, listami i cytatem.</summary>
+    [Fact]
+    public void ToMarkdown_ReadsHeadingsAndListsFromScrivener()
+    {
+        var document = RtfDocument.Parse(File.ReadAllBytes(Path.Combine(TestProject.FixturesDirectory, "style", "content.rtf")));
+
+        Assert.Equal(
+            """
+            # **Świt na przystani**
+
+            Borys rozłożył na pomoście wszystko, co zabrał z domu.
+
+            - latarnia z żółtym szkłem
+            - zwój liny
+
+            Plan był prosty i miał dwa kroki.
+
+            1. odcumować łódź
+            2. płynąć w stronę świateł
+
+            Kto płynie nocą, ten słyszy własne myśli.
+
+            Ala uśmiechnęła się i schowała mapę.
+            """.ReplaceLineEndings("\n"),
+            document.ToMarkdown());
+        Assert.Contains("domu.\nlatarnia", document.PlainText, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void ToMarkdown_KeepsSpacesOutsideEmphasisAndMergesRuns() =>

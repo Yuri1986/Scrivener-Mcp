@@ -11,7 +11,7 @@ Używaj projektu testowego skopiowanego z `tests/fixtures/Przykład Testowy.scri
 1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
 2. Skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw `"ProjectRoots": [ "C:\\Pisanie\\Test" ]`.
 3. Dodaj serwer do konfiguracji Claude Desktop (patrz README) i uruchom Claude Desktop ponownie.
-   Oczekiwane: serwer `scrivener` ma 14 narzędzi.
+   Oczekiwane: serwer `scrivener` ma 22 narzędzia, w tym 8 zapisujących.
 4. Scrivener zamknięty. Zapytaj: „Jaki jest stan serwera Scrivenera i jakie widzisz projekty?”.
    Oczekiwane: jeden projekt, stan „zamknięty”, brak ostrzeżeń.
 5. „Pokaż przegląd projektu i liczbę słów w szkicu”. Oczekiwane: razem 119 słów, 107 bez Sceny 3a.
@@ -26,3 +26,18 @@ Dopiero potem dodaj do `ProjectRoots` katalog z prawdziwym projektem i sprawdź:
 
 11. Czy `project_overview` pokazuje całą strukturę i czy trwa to akceptowalnie długo.
 12. Czy tekst kilku scen wygląda poprawnie, zwłaszcza listy, nagłówki, cytaty i tabele. Projekt testowy ich nie zawiera.
+
+## Etap 4: zapis synops i metadanych
+
+Tylko na kopii projektu testowego. Ustaw `"AllowWrites": true` i uruchom Claude Desktop ponownie. Scrivener zamknięty.
+
+1. Poproś o kolejne zmiany w Scenie 2: dwuwierszowa synopsa z polskimi znakami, notatka „sprawdzić mapę” z nagłówkiem „Do zrobienia”,
+   etykieta „POV: Borys”, status „Gotowe”, nowy keyword „test ż”, pole „Pora dnia” = „zmierzch”.
+2. Dopisz też notatkę do Sceny 3a, która dotąd notatek nie miała.
+3. Otwórz projekt w Scrivenerze. Oczekiwane: żadnego komunikatu o odzyskiwaniu ani uszkodzeniu.
+4. Sprawdź w Scenie 2 synopsę (także na tablicy korkowej), notatki, etykietę, status, keyword i pole własne. Dawne notatki mają
+   zachować formatowanie. Sprawdź notatkę w Scenie 3a.
+5. Sprawdź, że treść scen i kolejność w binderze się nie zmieniły.
+6. Przy otwartym projekcie poproś o zmianę synopsy. Oczekiwane: odmowa.
+7. Dopisz coś w Scenie 2, zamknij Scrivenera normalnie i otwórz go ponownie. Zmiany z kroku 1 mają zostać.
+8. Zamknij Scrivenera, poproś o nową synopsę Sceny 4 i o cofnięcie ostatniej zmiany. Otwórz projekt. Oczekiwane: poprzednia synopsa.

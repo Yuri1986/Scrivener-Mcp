@@ -10,7 +10,7 @@ To reguła egzekwowana w kodzie (`WritePolicy`), nie tylko w opisach narzędzi.
 
 Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 
-> Status: **etap 3.** Mechanizm bezpiecznego zapisu jest gotowy, ale żadne narzędzie jeszcze z niego nie korzysta poza `undo_last_change`.
+> Status: **etap 4.** Serwer czyta projekt i zapisuje synopsy, notatki oraz metadane. Nowe strony i wiki dojdą w kolejnych etapach.
 > Format projektu Scrivenera na Windows opisuje [docs/FORMAT.md](docs/FORMAT.md).
 
 ## Narzędzia
@@ -24,6 +24,8 @@ Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 | `word_counts` | liczba słów jak pod edytorem Scrivenera |
 | `get_metadata`, `list_metadata_definitions`, `query_by_metadata` | etykiety, statusy, keywordy, pola własne |
 | `export_outline` | konspekt jako tabela Markdown lub CSV |
+| `set_synopsis`, `append_note` | nowa synopsa; dopisanie sekcji z datą do notatek |
+| `set_label`, `set_status`, `add_keywords`, `remove_keywords`, `set_custom_metadata` | metadane; tylko nowe keywordy mogą powstać automatycznie |
 | `undo_last_change` | cofa ostatnią zmianę zapisaną przez serwer |
 
 Dokument można wskazać przez UUID, tytuł albo ścieżkę w binderze. Długie wyniki są dzielone na strony (`MaxResultChars`).
