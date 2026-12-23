@@ -8,10 +8,19 @@ namespace Scrivener.Tests.Mcp;
 /// <summary>Uruchamia prawdziwy proces serwera i rozmawia z nim po stdio, tak jak Claude Desktop.</summary>
 public sealed class ServerEndToEndTests : IAsyncLifetime
 {
-    private static readonly string[] ExpectedTools =
+    private static readonly string[] WritingTools =
+    [
+        "add_keywords", "append_note", "remove_keywords", "set_custom_metadata", "set_label", "set_status", "set_synopsis", "undo_last_change",
+    ];
+
+    private static readonly string[] NewKeywords = ["świeży trop"];
+
+    private static readonly string[] AdditiveTools = ["add_keywords", "append_note"];
+
+    private static readonly string[] ReadingTools =
     [
         "export_outline", "find_mentions", "find_projects", "get_binder", "get_metadata", "list_metadata_definitions", "open_project",
-        "project_overview", "query_by_metadata", "read_document", "read_folder", "search", "server_status", "undo_last_change", "word_counts",
+        "project_overview", "query_by_metadata", "read_document", "read_folder", "search", "server_status", "word_counts",
     ];
 
     private readonly TestProject files = new();
@@ -23,7 +32,12 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
             Name = "scrivener",
             Command = "dotnet",
             Arguments = [Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll")],
-            EnvironmentVariables = new Dictionary<string, string?> { ["SCRIVENERMCP_ProjectRoots__0"] = files.Root },
+            EnvironmentVariables = new Dictionary<string, string?>
+            {
+                ["SCRIVENERMCP_ProjectRoots__0"] = files.Root,
+                ["SCRIVENERMCP_AllowWrites"] = "true",
+                ["SCRIVENERMCP_BackupDirectory"] = Path.Combine(files.Root, "kopie"),
+            },
         }),
         cancellationToken: TestContext.Current.CancellationToken);
 
@@ -44,11 +58,11 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     {
         var tools = await client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(ExpectedTools, tools.Select(t => t.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(ReadingTools.Concat(WritingTools).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         Assert.All(tools, t =>
         {
-            Assert.Equal(t.Name != "undo_last_change", t.ProtocolTool.Annotations?.ReadOnlyHint);
-            Assert.Equal(t.Name == "undo_last_change", t.ProtocolTool.Annotations?.DestructiveHint);
+            Assert.Equal(!WritingTools.Contains(t.Name), t.ProtocolTool.Annotations?.ReadOnlyHint);
+            Assert.Equal(WritingTools.Except(AdditiveTools).Contains(t.Name), t.ProtocolTool.Annotations?.DestructiveHint);
             Assert.False(t.ProtocolTool.Annotations?.OpenWorldHint);
         });
     }
@@ -86,16 +100,33 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         Assert.True(isError);
         Assert.Contains("poza ProjectRoots", text, StringComparison.Ordinal);
 
-        (text, isError) = await Call("undo_last_change");
-        Assert.True(isError);
-        Assert.Contains("AllowWrites", text, StringComparison.Ordinal);
-
         (text, isError) = await Call("server_status");
         Assert.False(isError, text);
 
         (text, isError) = await Call("query_by_metadata", new() { ["label"] = "POV: Nikt" });
         Assert.True(isError);
         Assert.Contains("POV: Borys", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WritingTools_ChangeProjectAndUndo()
+    {
+        var (text, isError) = await Call("set_synopsis", new() { ["document"] = TestProject.Scene2, ["text"] = "Nowa źrenica" });
+        Assert.False(isError, text);
+        (text, isError) = await Call("add_keywords", new() { ["document"] = TestProject.Scene2, ["keywords"] = NewKeywords });
+        Assert.False(isError, text);
+        Assert.Contains("\"createdKeywords\":[\"świeży trop\"]", text, StringComparison.Ordinal);
+
+        (text, _) = await Call("get_metadata", new() { ["document"] = TestProject.Scene2 });
+        Assert.Contains("Nowa źrenica", text, StringComparison.Ordinal);
+        Assert.Contains("świeży trop", text, StringComparison.Ordinal);
+        (text, _) = await Call("server_status");
+        Assert.Contains("add_keywords", text, StringComparison.Ordinal);
+
+        (text, isError) = await Call("undo_last_change");
+        Assert.False(isError, text);
+        (text, _) = await Call("get_metadata", new() { ["document"] = TestProject.Scene2 });
+        Assert.DoesNotContain("świeży trop", text, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -16,6 +16,7 @@ internal sealed class RtfReader
         Skip,
         FontTable,
         FieldInstruction,
+        ListMarker,
     }
 
     private sealed class Field
@@ -42,7 +43,9 @@ internal sealed class RtfReader
     private readonly Dictionary<int, int> fontCodePages = [];
     private readonly List<RtfParagraph> paragraphs = [];
     private readonly RunBuilder runs = new();
+    private readonly StringBuilder listMarker = new();
     private readonly List<byte> pendingBytes = [];
+    private int listLevel;
     private State state = new(Destination.Body, false, false, 0, 1, null, false);
     private int ansiCodePage = 1252;
     private int toSkip;
@@ -247,6 +250,12 @@ internal sealed class RtfReader
             case "fldrslt":
                 state.InResult = true;
                 break;
+            case "listtext":
+                state.Destination = Destination.ListMarker;
+                break;
+            case "ilvl":
+                listLevel = parameter ?? 0;
+                break;
             case "fonttbl":
                 state.Destination = Destination.FontTable;
                 break;
@@ -308,6 +317,10 @@ internal sealed class RtfReader
         {
             state.Field?.Instruction.Append(value);
         }
+        else if (state.Destination == Destination.ListMarker)
+        {
+            listMarker.Append(value);
+        }
         else if (state.Destination == Destination.Body)
         {
             var link = state.InResult ? state.Field?.Target : null;
@@ -315,7 +328,12 @@ internal sealed class RtfReader
         }
     }
 
-    private void EndParagraph() => paragraphs.Add(new RtfParagraph(runs.Build()));
+    private void EndParagraph()
+    {
+        var marker = listMarker.ToString().Trim();
+        listMarker.Clear();
+        paragraphs.Add(new RtfParagraph(runs.Build()) { ListMarker = marker.Length > 0 ? marker : null, ListLevel = listLevel });
+    }
 
     private int CodePageOf(int charset) => charset switch
     {

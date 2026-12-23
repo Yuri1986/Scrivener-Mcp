@@ -46,6 +46,7 @@ builder.Services.AddSingleton(sp => new WritePolicy(
     sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<ProjectAccess>()));
 builder.Services.AddSingleton(sp => new ProjectWriter(
     sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<WritePolicy>(), sp.GetRequiredService<IFileWriter>()));
+builder.Services.AddSingleton(sp => new ProjectEditor(sp.GetRequiredService<ProjectWriter>(), TimeProvider.System));
 
 // Wyniki narzędzi bez escapowania polskich znaków (\u0105 itd.), żeby Claude widział czysty tekst.
 var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)

@@ -15,7 +15,7 @@ public sealed class TestProject : IDisposable
     {
         Root = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Źródła żółte " + Guid.NewGuid().ToString("N"));
         DirectoryPath = Path.Combine(Root, "Przykład Testowy.scriv");
-        var source = Path.Combine(RepositoryRoot(), "tests", "fixtures", "Przykład Testowy.scriv");
+        var source = Path.Combine(FixturesDirectory, "Przykład Testowy.scriv");
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
             var target = Path.Combine(DirectoryPath, Path.GetRelativePath(source, file));
@@ -23,6 +23,8 @@ public sealed class TestProject : IDisposable
             File.Copy(file, target);
         }
     }
+
+    public static string FixturesDirectory => Path.Combine(RepositoryRoot(), "tests", "fixtures");
 
     public string Root { get; }
 

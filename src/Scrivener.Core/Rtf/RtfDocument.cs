@@ -11,6 +11,14 @@ public sealed record RtfRun(string Text, RtfStyle Style);
 public sealed record RtfParagraph(IReadOnlyList<RtfRun> Runs)
 {
     public string Text => string.Concat(Runs.Select(r => r.Text)).TrimEnd();
+
+    /// <summary>Znak punktora albo numer wyświetlany przed elementem listy; <c>null</c> poza listą.</summary>
+    public string? ListMarker { get; init; }
+
+    public int ListLevel { get; init; }
+
+    /// <summary>Poziom nagłówka ze stylu Scrivenera, od 1; 0 = zwykły akapit.</summary>
+    public int HeadingLevel { get; init; }
 }
 
 /// <summary>Komentarz lub przypis z <c>content.comments</c>.</summary>
@@ -27,7 +35,7 @@ public sealed partial class RtfDocument
 
     public IReadOnlyList<RtfParagraph> Paragraphs { get; }
 
-    /// <summary>Czysty tekst: jeden akapit w wierszu, z adnotacjami, bez komentarzy i przypisów.</summary>
+    /// <summary>Czysty tekst: jeden akapit w wierszu, z adnotacjami, bez komentarzy, przypisów i znaków list.</summary>
     public string PlainText => string.Join('\n', Paragraphs.Select(p => p.Text)).TrimEnd();
 
     public static RtfDocument Parse(ReadOnlySpan<byte> rtf) => new(ResolveMarkers(RtfReader.Read(rtf)));
@@ -36,6 +44,7 @@ public sealed partial class RtfDocument
     {
         var body = new StringBuilder();
         var notes = new List<string>();
+        var previousInList = false;
         foreach (var paragraph in Paragraphs)
         {
             var line = new StringBuilder();
@@ -48,7 +57,9 @@ public sealed partial class RtfDocument
             var text = line.ToString().Trim();
             if (text.Length > 0)
             {
-                body.Append(body.Length > 0 ? "\n\n" : "").Append(text);
+                var inList = paragraph.ListMarker is not null;
+                body.Append(body.Length == 0 ? "" : inList && previousInList ? "\n" : "\n\n").Append(Prefix(paragraph)).Append(text);
+                previousInList = inList;
             }
         }
 
@@ -59,6 +70,13 @@ public sealed partial class RtfDocument
 
         return body.ToString();
     }
+
+    private static string Prefix(RtfParagraph paragraph) => paragraph switch
+    {
+        { ListMarker: { } marker } => new string(' ', paragraph.ListLevel * 4) + (char.IsAsciiDigit(marker[0]) ? marker : "-") + " ",
+        { HeadingLevel: > 0 } => new string('#', Math.Min(paragraph.HeadingLevel, 6)) + " ",
+        _ => "",
+    };
 
     private static void AppendRun(
         StringBuilder line, RtfRun run, IReadOnlyDictionary<string, DocumentComment>? comments, List<string> notes)
@@ -109,15 +127,21 @@ public sealed partial class RtfDocument
             var styles = paragraph.Runs.SelectMany(r => Enumerable.Repeat(r.Style, r.Text.Length)).ToArray();
             var runs = new RunBuilder();
             var position = 0;
+            var heading = 0;
             foreach (Match marker in Markers().Matches(text))
             {
                 Copy(position, marker.Index);
                 position = marker.Index + marker.Length;
+                if (marker.Groups["heading"].Success)
+                {
+                    heading = int.Parse(marker.Groups["heading"].ValueSpan, CultureInfo.InvariantCulture);
+                }
+
                 inAnnotation = marker.Groups["start"].Success || (!marker.Groups["end"].Success && inAnnotation);
             }
 
             Copy(position, text.Length);
-            result.Add(new RtfParagraph(runs.Build()));
+            result.Add(paragraph with { Runs = runs.Build(), HeadingLevel = heading });
 
             void Copy(int from, int to)
             {
@@ -136,8 +160,8 @@ public sealed partial class RtfDocument
         return result;
     }
 
-    // Znaczniki stylów <$Scr_H::1> są znane tylko ze styles.xml; usuwamy je, nie interpretując.
-    [GeneratedRegex(@"(?<start>\{\\Scrv_annot(?:\s*\\color=\{[^}]*\})?\s*\\text=)|(?<end>\s?\\end_Scrv_annot\})|<!?\$Scr_\w+::\d+>")]
+    // Scr_H to poziom nagłówka, a Scr_Ps numer stylu z content.styles (docs/FORMAT.md, 3.2). Pozostałe style są pomijane.
+    [GeneratedRegex(@"(?<start>\{\\Scrv_annot(?:\s*\\color=\{[^}]*\})?\s*\\text=)|(?<end>\s?\\end_Scrv_annot\})|<\$Scr_H::(?<heading>\d{1,2})>|<!?\$Scr_\w+::\d+>")]
     private static partial Regex Markers();
 }
 
