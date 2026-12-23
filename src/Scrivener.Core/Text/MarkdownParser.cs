@@ -17,7 +17,14 @@ internal enum BlockKind
 /// Akapit Markdown. <c>Level</c> to poziom nagłówka od 1 albo zagnieżdżenia listy od 0, <c>List</c> numer listy
 /// (zagnieżdżona ma własny), a <c>Number</c> numer elementu listy numerowanej.
 /// </summary>
-internal sealed record MarkdownBlock(BlockKind Kind, string Source, IReadOnlyList<RtfRun> Runs, int Level = 0, int List = 0, int Number = 0);
+internal sealed record MarkdownBlock(BlockKind Kind, string Source, IReadOnlyList<RtfRun> Runs, int Level = 0, int List = 0, int Number = 0)
+{
+    /// <summary>Pierwszy wiersz źródła, od 0.</summary>
+    public int FirstLine { get; init; }
+
+    /// <summary>Ostatni wiersz źródła; dalszy ciąg elementu listy może zajmować kilka.</summary>
+    public int LastLine { get; init; }
+}
 
 /// <summary>
 /// Podzbiór Markdown: akapity, nagłówki, listy, cytaty, pogrubienie, kursywa i linki. Każdy niepusty wiersz to osobny akapit,
@@ -45,7 +52,21 @@ internal static partial class MarkdownParser
         var lists = new Stack<OpenList>();
         var listCount = 0;
         string? fence = null;
+        var number = 0;
         foreach (var raw in markdown.ReplaceLineEndings("\n").Split('\n'))
+        {
+            var count = blocks.Count;
+            var source = number++;
+            ParseLine(raw);
+            if (blocks.Count > count)
+            {
+                blocks[^1] = blocks[^1] with { FirstLine = source, LastLine = source };
+            }
+        }
+
+        return blocks;
+
+        void ParseLine(string raw)
         {
             var line = raw.TrimEnd();
             var text = line.TrimStart();
@@ -53,12 +74,12 @@ internal static partial class MarkdownParser
             {
                 fence = text == fence ? null : fence;
                 blocks.Add(Literal(line));
-                continue;
+                return;
             }
 
             if (text.Length == 0)
             {
-                continue;
+                return;
             }
 
             if (Fence().Match(text) is { Success: true } opening)
@@ -79,7 +100,7 @@ internal static partial class MarkdownParser
             else if (lists.Count > 0 && line.Length > text.Length && blocks[^1].Kind is BlockKind.Bullet or BlockKind.Number)
             {
                 // Wcięty wiersz pod elementem listy to jego dalszy ciąg.
-                blocks[^1] = blocks[^1] with { Runs = [.. blocks[^1].Runs, new RtfRun(" ", default), .. Inline(text)] };
+                blocks[^1] = blocks[^1] with { Runs = [.. blocks[^1].Runs, new RtfRun(" ", default), .. Inline(text)], LastLine = number - 1 };
             }
             else
             {
@@ -91,8 +112,6 @@ internal static partial class MarkdownParser
                         : new MarkdownBlock(BlockKind.Paragraph, text, Inline(text)));
             }
         }
-
-        return blocks;
 
         void AddListItem(Match item)
         {

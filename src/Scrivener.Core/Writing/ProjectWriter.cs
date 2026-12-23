@@ -135,12 +135,21 @@ public sealed class ProjectWriter(ServerOptions options, WritePolicy policy, IFi
     internal string? LastPageContent(ScrivenerProject project, string id)
     {
         var store = OpenStore(project);
-        var entries = store.Journal.Read();
-        var undone = entries.Select(e => e.Undoes).OfType<string>().ToHashSet();
-        return store.IsServerPage(id)
-            ? entries.LastOrDefault(e => e.DocumentId == id && e.Undoes is null && !undone.Contains(e.Id)
-                && e.Operation is WriteOperation.CreatePage or WriteOperation.UpdatePage)?.After
+        return store.IsServerPage(WriteOperation.UpdatePage, id)
+            ? Effective(store.Journal.Read())
+                .LastOrDefault(e => e.DocumentId == id && e.Operation is WriteOperation.CreatePage or WriteOperation.UpdatePage)?.After
             : null;
+    }
+
+    /// <summary>Stan po ostatniej wymianie dokumentu z wiki; <c>null</c>, gdy dziennik go nie zna.</summary>
+    public WikiState? LastExchange(ScrivenerProject project, string id) =>
+        Effective(History(project)).LastOrDefault(e => e.DocumentId == id && e.Wiki is not null)?.Wiki;
+
+    /// <summary>Zmiany, które nadal obowiązują: bez cofnięć i bez cofniętych.</summary>
+    private static IEnumerable<ChangeEntry> Effective(IReadOnlyList<ChangeEntry> entries)
+    {
+        var undone = entries.Select(e => e.Undoes).OfType<string>().ToHashSet();
+        return entries.Where(e => e.Undoes is null && !undone.Contains(e.Id));
     }
 
     private ChangeEntry Commit(ScrivenerProject project, ChangeStore store, IReadOnlyList<FileChange> changes, ChangeEntry entry)
@@ -380,13 +389,11 @@ public sealed class ProjectWriter(ServerOptions options, WritePolicy policy, IFi
             }
         }
 
-        public bool IsServerPage(string id)
-        {
-            var entries = Journal.Read();
-            var undone = entries.Select(e => e.Undoes).OfType<string>().ToHashSet();
-            return entries.Any(e => e.DocumentId == id && e.Undoes is null && !undone.Contains(e.Id)
-                && e.Operation is WriteOperation.CreatePage or WriteOperation.ImportFromWiki);
-        }
+        /// <summary>Strony zmienia tylko ten, kto je utworzył, a pull także dokumenty, z których powstał artykuł.</summary>
+        public bool IsServerPage(WriteOperation operation, string id) => Effective(Journal.Read()).Any(e => e.DocumentId == id
+            && (operation == WriteOperation.PullFromWiki
+                ? e.Operation is WriteOperation.ImportFromWiki or WriteOperation.ExportToWiki
+                : e.Operation == WriteOperation.CreatePage));
 
         public void SaveBackup(ChangeEntry entry, IReadOnlyList<FileChange> changes, string scrivxName, byte[] scrivx)
         {

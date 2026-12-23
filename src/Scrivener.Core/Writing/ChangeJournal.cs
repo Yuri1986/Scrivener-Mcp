@@ -15,7 +15,8 @@ public sealed record ChangedFile(string Path, string? Before, string? After);
 /// <param name="Body">Treść dokumentu jako Markdown.</param>
 /// <param name="Synopsis">Synopsa dokumentu.</param>
 /// <param name="Keywords">Keywordy dokumentu.</param>
-public sealed record WikiState(string Path, string Article, string Body, string Synopsis, IReadOnlyList<string> Keywords);
+/// <param name="Title">Tytuł dokumentu.</param>
+public sealed record WikiState(string Path, string Article, string Body, string Synopsis, IReadOnlyList<string> Keywords, string? Title = null);
 
 /// <summary>Jeden zapis w dzienniku zmian.</summary>
 public sealed record ChangeEntry

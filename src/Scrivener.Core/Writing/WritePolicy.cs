@@ -15,6 +15,9 @@ namespace Scrivener.Core.Writing;
 /// </summary>
 public sealed partial class WritePolicy(ServerOptions options, ProjectAccess access)
 {
+    /// <summary>Część nazwy pliku, po której poznaje się kopię konfliktową.</summary>
+    public const string ConflictMark = ".conflict-";
+
     /// <summary>Warunki wstępne każdego zapisu: włączone zapisy, znany format, zamknięty projekt w dozwolonym katalogu.</summary>
     public void DemandWritable(string projectDirectory)
     {
@@ -39,7 +42,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         }
     }
 
-    /// <summary>Sprawdza cały zestaw zmian. O tym, czy dokument utworzył serwer, mówi <paramref name="isServerPage"/>.</summary>
+    /// <summary>Sprawdza cały zestaw zmian. O tym, czy operacja może zmienić treść dokumentu z tej historii, mówi <paramref name="isServerPage"/>.</summary>
     internal void Demand(
         WriteOperation operation,
         string documentId,
@@ -47,7 +50,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         IReadOnlyList<FileChange> changes,
         ScrivxContent before,
         ScrivxContent after,
-        Func<string, bool> isServerPage)
+        Func<WriteOperation, string, bool> isServerPage)
     {
         foreach (var change in changes)
         {
@@ -88,6 +91,8 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         switch (operation)
         {
             case WriteOperation.ExportToWiki when change.Before is null:
+            case WriteOperation.PushToWiki when change.Before is not null:
+            case WriteOperation.SaveWikiConflict when change.Before is null && change.Path.Contains(ConflictMark, StringComparison.Ordinal):
             case WriteOperation.ImportFromWiki or WriteOperation.PullFromWiki or WriteOperation.UnlinkFromWiki
                 when change.Before is not null && WithoutLink(change.Before) == WithoutLink(change.After):
                 return;
@@ -99,7 +104,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
     }
 
     private void DemandDocumentFile(
-        WriteOperation operation, FileChange change, ScrivxContent before, ScrivxContent after, Func<string, bool> isServerPage)
+        WriteOperation operation, FileChange change, ScrivxContent before, ScrivxContent after, Func<WriteOperation, string, bool> isServerPage)
     {
         var match = DocumentFile().Match(change.Path);
         if (!match.Success)
@@ -188,7 +193,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                     WriteOperation.SetMetadata => true,
                     WriteOperation.ExportToWiki or WriteOperation.UnlinkFromWiki when o.Id == documentId =>
                         SameMetadata(o, c, after.Definitions.CustomFields.Where(f => f.Title == ProjectDefinitions.WikiPathTitle).Select(f => f.Id)),
-                    WriteOperation.PullFromWiki when o.Id == documentId => true,
+                    WriteOperation.PullFromWiki when o.Id == documentId => SameMetadata(o, c, [], ignoreKeywords: true),
                     _ => SameMetadata(o, c, []),
                 };
                 if (!allowed)
@@ -232,9 +237,9 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         }
     }
 
-    private static bool SameMetadata(BinderItem a, BinderItem b, IEnumerable<string> ignoredFields) =>
+    private static bool SameMetadata(BinderItem a, BinderItem b, IEnumerable<string> ignoredFields, bool ignoreKeywords = false) =>
         (a.LabelId, a.StatusId) == (b.LabelId, b.StatusId)
-        && a.KeywordIds.SequenceEqual(b.KeywordIds)
+        && (ignoreKeywords || a.KeywordIds.SequenceEqual(b.KeywordIds))
         && a.CustomMetadata.Keys.Union(b.CustomMetadata.Keys).Except(ignoredFields)
             .All(id => a.CustomMetadata.GetValueOrDefault(id) == b.CustomMetadata.GetValueOrDefault(id));
 
@@ -242,8 +247,8 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         change.Before is null
         || RtfDocument.Parse(change.After!).PlainText.StartsWith(RtfDocument.Parse(change.Before).PlainText, StringComparison.Ordinal);
 
-    private static bool IsUpdatable(WriteOperation operation, string id, Func<string, bool> isServerPage) =>
-        operation is WriteOperation.UpdatePage or WriteOperation.PullFromWiki && isServerPage(id);
+    private static bool IsUpdatable(WriteOperation operation, string id, Func<WriteOperation, string, bool> isServerPage) =>
+        operation is WriteOperation.UpdatePage or WriteOperation.PullFromWiki && isServerPage(operation, id);
 
     private string? TargetFolder(WriteOperation operation) => operation switch
     {

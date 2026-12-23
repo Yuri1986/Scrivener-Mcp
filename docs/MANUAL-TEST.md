@@ -11,7 +11,7 @@ Używaj projektu testowego skopiowanego z `tests/fixtures/Przykład Testowy.scri
 1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
 2. Skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw `"ProjectRoots": [ "C:\\Pisanie\\Test" ]`.
 3. Dodaj serwer do konfiguracji Claude Desktop (patrz README) i uruchom Claude Desktop ponownie.
-   Oczekiwane: serwer `scrivener` ma 34 narzędzia, w tym 13 zapisujących.
+   Oczekiwane: serwer `scrivener` ma 37 narzędzi, w tym 15 zapisujących.
 4. Scrivener zamknięty. Zapytaj: „Jaki jest stan serwera Scrivenera i jakie widzisz projekty?”.
    Oczekiwane: jeden projekt, stan „zamknięty”, brak ostrzeżeń.
 5. „Pokaż przegląd projektu i liczbę słów w szkicu”. Oczekiwane: razem 119 słów, 107 bez Sceny 3a.
@@ -91,3 +91,17 @@ Na kopii projektu testowego i kopii wiki z części 1, z `"AllowWrites": true` i
 4. Zamknij Scrivenera. „Wyeksportuj do wiki dokument »Miejsce: Gród Żmijowy« jako Miejsca/Gród nowy”. Sprawdź artykuł.
 5. Poproś o eksport Sceny 1. Oczekiwane: odmowa.
 6. Cofnij ostatnią zmianę. Oczekiwane: artykuł z kroku 4 znika, a dokument traci `WikiPath`.
+
+## Etap 7, część 3: synchronizacja
+
+Po imporcie z części 2 (krok 1). Przed każdym poleceniem zapisu zamknij Scrivenera.
+
+1. „Jaki jest stan powiązań z wiki?”. Oczekiwane: dokument zsynchronizowany, także po otwarciu i zamknięciu go w Scrivenerze bez zmian.
+2. Zmień zdanie w artykule w programie do wiki i poproś o pobranie zmian. Oczekiwane: nowe zdanie widać w Scrivenerze.
+3. Zmień jedno słowo w Scrivenerze i poproś o przeniesienie do wiki. Oczekiwane: najpierw podgląd z tym słowem, zapis po Twojej zgodzie.
+   W pliku artykułu zmienił się tylko ten akapit i blok `scrivener:`.
+4. Zmień ten sam akapit inaczej po obu stronach i poproś o pobranie z wiki. Oczekiwane: konflikt, obie strony bez zmian,
+   obok artykułu plik `.conflict-…`. Wybierz jedną wersję i sprawdź wynik.
+5. Zmień coś w artykule, a w nowej rozmowie zapytaj o stan serwera. Oczekiwane: Claude sam mówi, że jest zmiana do pobrania z wiki.
+6. Poproś o nową synopsę powiązanego dokumentu. Oczekiwane: Claude przypomina o wiki i proponuje przeniesienie.
+7. Zrób próbną kompilację manuskryptu. Oczekiwane: nie ma w niej dokumentów z folderu „Wiki”.

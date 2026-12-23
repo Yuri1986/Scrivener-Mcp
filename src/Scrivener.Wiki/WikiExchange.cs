@@ -1,7 +1,4 @@
 using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using Scrivener.Core;
 using Scrivener.Core.IO;
 using Scrivener.Core.Model;
@@ -15,8 +12,6 @@ public sealed record ExportResult(string Document, string WikiPath);
 /// <summary>Wymiana artykułów między wiki a projektem. Każda operacja zmienia obie strony w jednym zapisie, który można cofnąć.</summary>
 public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider clock)
 {
-    private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
     /// <summary>Tworzy dokument z artykułu i wiąże go z nim.</summary>
     public PageResult Import(ScrivenerProject project, IWikiStore store, string path, string? parent)
     {
@@ -86,15 +81,15 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
 
     private static string NewArticle(ScrivenerProject project, BinderItem item)
     {
-        var text = new StringBuilder("---\n").Append("title: ").Append(Yaml(item.Title)).Append('\n');
+        var text = new StringBuilder("---\n").Append("title: ").Append(YamlText.Scalar(item.Title)).Append('\n');
         if (project.ReadSynopsis(item) is { Length: > 0 } synopsis)
         {
-            text.Append("summary: ").Append(Yaml(synopsis)).Append('\n');
+            text.Append("summary: ").Append(YamlText.Scalar(synopsis)).Append('\n');
         }
 
         if (project.Definitions.KeywordsOf(item) is { Count: > 0 } keywords)
         {
-            text.Append("tags:\n").AppendJoin("", keywords.Select(k => $"  - {Yaml(k)}\n"));
+            text.Append("tags:\n").AppendJoin("", keywords.Select(k => $"  - {YamlText.Scalar(k)}\n"));
         }
 
         text.Append("---\n");
@@ -102,15 +97,5 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
         return body.Length > 0 ? text.Append('\n').Append(body).Append('\n').ToString() : text.ToString();
     }
 
-    /// <summary>Tekst w cudzysłowach JSON jest też poprawnym YAML. Zwykłe słowa zostają bez nich.</summary>
-    private static string Yaml(string value) =>
-        PlainScalar().IsMatch(value) && !ReservedScalar().IsMatch(value) ? value : JsonSerializer.Serialize(value, Json);
-
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-
-    [GeneratedRegex(@"\A\p{L}[\p{L}\p{M}\p{N}_/-]*(?: [\p{L}\p{M}\p{N}_/-]+)*\z")]
-    private static partial Regex PlainScalar();
-
-    [GeneratedRegex(@"\A(?:true|false|null|yes|no|on|off|y|n)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex ReservedScalar();
 }

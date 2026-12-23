@@ -10,7 +10,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 {
     private static readonly string[] WritingTools =
     [
-        "add_keywords", "append_note", "create_page", "export_to_wiki", "import_from_wiki", "remove_keywords", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
+        "add_keywords", "append_note", "create_page", "export_to_wiki", "import_from_wiki", "pull_from_wiki", "push_to_wiki", "remove_keywords", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
         "undo_last_change", "unlink", "update_page",
     ];
 
@@ -20,7 +20,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 
     private static readonly string[] ReadingTools =
     [
-        "compare_snapshot", "export_outline", "find_mentions", "find_projects", "get_binder", "get_metadata", "list_metadata_definitions",
+        "compare_snapshot", "export_outline", "find_mentions", "find_projects", "get_binder", "get_metadata", "link_status", "list_metadata_definitions",
         "list_snapshots", "open_project", "project_overview", "query_by_metadata", "read_document", "read_folder", "read_snapshot", "search",
         "server_status", "verify_integrity", "wiki_list", "wiki_read", "wiki_search",
         "word_counts",
@@ -94,6 +94,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [InlineData("wiki_list", "folder", "Archiwum", "- Archiwum/Stare/Borys.md — Borys")]
     [InlineData("wiki_read", "path", "Postacie/Ala", "Linki: Postacie/Borys.md; Miejsca/Gród Żmijowy.md; Nieistniejący (nie ma takiego artykułu)")]
     [InlineData("wiki_search", "query", "callout", "Trafień „callout”: 2")]
+    [InlineData("link_status", null, null, "Powiązań: 0")]
     [InlineData("verify_integrity", null, null, "Błędów: 0")]
     [InlineData("word_counts", null, null, "Razem: 119 słów (z włączoną kompilacją: 107)")]
     public async Task ReadTools_ReturnFixtureContent(string tool, string? name, string? value, string expected)
@@ -117,6 +118,10 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 
         (text, isError) = await Call("server_status");
         Assert.False(isError, text);
+
+        (text, isError) = await Call("pull_from_wiki", new() { ["all"] = true });
+        Assert.False(isError, text);
+        Assert.Contains("Nie ma nic do pobrania", text, StringComparison.Ordinal);
 
         (text, isError) = await Call("unlink", new() { ["document"] = TestProject.Scene1 });
         Assert.True(isError);

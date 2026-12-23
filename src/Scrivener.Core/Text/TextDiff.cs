@@ -3,6 +3,15 @@ using System.Text.RegularExpressions;
 
 namespace Scrivener.Core.Text;
 
+internal enum DiffKind
+{
+    Same,
+    Removed,
+    Added,
+}
+
+internal readonly record struct DiffPiece(DiffKind Kind, string Text);
+
 /// <summary>
 /// Różnica dwóch tekstów: najpierw akapit po akapicie, a w zmienionym miejscu słowo po słowie.
 /// Akapit prozy bywa długi, więc samo wskazanie zmienionego akapitu nie pokazałoby zmiany.
@@ -14,15 +23,6 @@ public static partial class TextDiff
 
     /// <summary>Przy mniejszym podobieństwie zmiany słowo po słowie są nieczytelne.</summary>
     private const double MinSimilarity = 0.4;
-
-    private enum Kind
-    {
-        Same,
-        Removed,
-        Added,
-    }
-
-    private readonly record struct Piece(Kind Kind, string Text);
 
     /// <summary>
     /// Pusty wynik oznacza identyczne teksty. Wiersze: <c>- </c> usunięty, <c>+ </c> dodany,
@@ -41,8 +41,8 @@ public static partial class TextDiff
         while (index < pieces.Count)
         {
             var end = index;
-            var same = pieces[index].Kind == Kind.Same;
-            while (end < pieces.Count && (pieces[end].Kind == Kind.Same) == same)
+            var same = pieces[index].Kind == DiffKind.Same;
+            while (end < pieces.Count && (pieces[end].Kind == DiffKind.Same) == same)
             {
                 end++;
             }
@@ -54,7 +54,7 @@ public static partial class TextDiff
             }
             else
             {
-                AppendChange(output, Texts(block, Kind.Removed), Texts(block, Kind.Added));
+                AppendChange(output, Texts(block, DiffKind.Removed), Texts(block, DiffKind.Added));
             }
 
             index = end;
@@ -65,10 +65,10 @@ public static partial class TextDiff
 
     private static string[] Lines(string text) => text.Length == 0 ? [] : text.Split('\n');
 
-    private static List<string> Texts(List<Piece> pieces, Kind kind) => [.. pieces.Where(p => p.Kind == kind).Select(p => p.Text)];
+    private static List<string> Texts(List<DiffPiece> pieces, DiffKind kind) => [.. pieces.Where(p => p.Kind == kind).Select(p => p.Text)];
 
     /// <summary>Po jednym akapicie bez zmian przy każdej różnicy, reszta tylko policzona.</summary>
-    private static void AppendContext(StringBuilder output, List<Piece> block, bool changeBefore, bool changeAfter)
+    private static void AppendContext(StringBuilder output, List<DiffPiece> block, bool changeBefore, bool changeAfter)
     {
         var head = changeBefore ? 1 : 0;
         var tail = changeAfter ? 1 : 0;
@@ -105,27 +105,27 @@ public static partial class TextDiff
         }
     }
 
-    private static List<Piece>? CompareWords(List<string> removed, List<string> added)
+    private static List<DiffPiece>? CompareWords(List<string> removed, List<string> added)
     {
         string[] before = [.. Tokens().Matches(string.Join('\n', removed)).Select(m => m.Value)];
         string[] after = [.. Tokens().Matches(string.Join('\n', added)).Select(m => m.Value)];
         var pieces = Compare(before, after);
-        var common = 2.0 * pieces.Where(p => p.Kind == Kind.Same && !string.IsNullOrWhiteSpace(p.Text)).Sum(p => p.Text.Length);
+        var common = 2.0 * pieces.Where(p => p.Kind == DiffKind.Same && !string.IsNullOrWhiteSpace(p.Text)).Sum(p => p.Text.Length);
         var total = before.Concat(after).Where(t => !string.IsNullOrWhiteSpace(t)).Sum(t => t.Length);
         return total > 0 && common / total >= MinSimilarity ? Smooth(pieces) : null;
     }
 
     /// <summary>Spacja między dwoma zmienionymi słowami należy do zmiany, żeby zmienione zdanie było jedną wstawką.</summary>
-    private static List<Piece> Smooth(List<Piece> pieces)
+    private static List<DiffPiece> Smooth(List<DiffPiece> pieces)
     {
-        var result = new List<Piece>();
+        var result = new List<DiffPiece>();
         for (var i = 0; i < pieces.Count; i++)
         {
-            if (i > 0 && i < pieces.Count - 1 && pieces[i] is { Kind: Kind.Same, Text: " " }
-                && pieces[i - 1].Kind != Kind.Same && pieces[i + 1].Kind != Kind.Same)
+            if (i > 0 && i < pieces.Count - 1 && pieces[i] is { Kind: DiffKind.Same, Text: " " }
+                && pieces[i - 1].Kind != DiffKind.Same && pieces[i + 1].Kind != DiffKind.Same)
             {
-                result.Add(new Piece(Kind.Removed, " "));
-                result.Add(new Piece(Kind.Added, " "));
+                result.Add(new DiffPiece(DiffKind.Removed, " "));
+                result.Add(new DiffPiece(DiffKind.Added, " "));
             }
             else
             {
@@ -136,13 +136,13 @@ public static partial class TextDiff
         return result;
     }
 
-    private static void AppendWords(StringBuilder output, List<Piece> pieces)
+    private static void AppendWords(StringBuilder output, List<DiffPiece> pieces)
     {
         output.Append("~ ");
         var index = 0;
         while (index < pieces.Count)
         {
-            if (pieces[index].Kind == Kind.Same)
+            if (pieces[index].Kind == DiffKind.Same)
             {
                 output.Append(pieces[index].Text == "\n" ? "\n~ " : pieces[index].Text);
                 index++;
@@ -150,14 +150,14 @@ public static partial class TextDiff
             }
 
             var end = index;
-            while (end < pieces.Count && pieces[end].Kind != Kind.Same)
+            while (end < pieces.Count && pieces[end].Kind != DiffKind.Same)
             {
                 end++;
             }
 
             var block = pieces[index..end];
-            AppendMarked("[-", string.Concat(Texts(block, Kind.Removed)), "-]");
-            AppendMarked("{+", string.Concat(Texts(block, Kind.Added)), "+}");
+            AppendMarked("[-", string.Concat(Texts(block, DiffKind.Removed)), "-]");
+            AppendMarked("{+", string.Concat(Texts(block, DiffKind.Added)), "+}");
             index = end;
         }
 
@@ -173,7 +173,7 @@ public static partial class TextDiff
     }
 
     /// <summary>Najdłuższy wspólny podciąg, po odcięciu wspólnego początku i końca.</summary>
-    private static List<Piece> Compare(string[] before, string[] after)
+    internal static List<DiffPiece> Compare(string[] before, string[] after)
     {
         var start = 0;
         while (start < before.Length && start < after.Length && before[start] == after[start])
@@ -187,13 +187,13 @@ public static partial class TextDiff
             end++;
         }
 
-        var result = before[..start].Select(t => new Piece(Kind.Same, t)).ToList();
+        var result = before[..start].Select(t => new DiffPiece(DiffKind.Same, t)).ToList();
         CompareMiddle(result, before.AsSpan(start..^end), after.AsSpan(start..^end));
-        result.AddRange(before[^end..].Select(t => new Piece(Kind.Same, t)));
+        result.AddRange(before[^end..].Select(t => new DiffPiece(DiffKind.Same, t)));
         return result;
     }
 
-    private static void CompareMiddle(List<Piece> result, ReadOnlySpan<string> before, ReadOnlySpan<string> after)
+    private static void CompareMiddle(List<DiffPiece> result, ReadOnlySpan<string> before, ReadOnlySpan<string> after)
     {
         int i = 0, j = 0;
         if ((before.Length + 1L) * (after.Length + 1L) <= MaxCells)
@@ -211,28 +211,28 @@ public static partial class TextDiff
             {
                 if (before[i] == after[j])
                 {
-                    result.Add(new Piece(Kind.Same, before[i++]));
+                    result.Add(new DiffPiece(DiffKind.Same, before[i++]));
                     j++;
                 }
                 else if (common[i + 1, j] >= common[i, j + 1])
                 {
-                    result.Add(new Piece(Kind.Removed, before[i++]));
+                    result.Add(new DiffPiece(DiffKind.Removed, before[i++]));
                 }
                 else
                 {
-                    result.Add(new Piece(Kind.Added, after[j++]));
+                    result.Add(new DiffPiece(DiffKind.Added, after[j++]));
                 }
             }
         }
 
         while (i < before.Length)
         {
-            result.Add(new Piece(Kind.Removed, before[i++]));
+            result.Add(new DiffPiece(DiffKind.Removed, before[i++]));
         }
 
         while (j < after.Length)
         {
-            result.Add(new Piece(Kind.Added, after[j++]));
+            result.Add(new DiffPiece(DiffKind.Added, after[j++]));
         }
     }
 

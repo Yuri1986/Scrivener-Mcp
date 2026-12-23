@@ -26,6 +26,25 @@ public sealed record RtfParagraph(IReadOnlyList<RtfRun> Runs)
 /// <summary>Komentarz lub przypis z <c>content.comments</c>.</summary>
 public sealed record DocumentComment(string Id, bool IsFootnote, string Text);
 
+internal enum MarkdownLineKind
+{
+    Paragraph,
+    ListItem,
+    Quote,
+    Note,
+}
+
+/// <summary>Akapit zapisany w Markdown. <c>Index</c> to jego numer w <see cref="RtfDocument.Paragraphs"/>; -1 dla przypisu.</summary>
+internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind, int Index)
+{
+    public static string Separator(MarkdownLine previous, MarkdownLine next) => (previous.Kind, next.Kind) switch
+    {
+        (MarkdownLineKind.ListItem, MarkdownLineKind.ListItem) or (MarkdownLineKind.Note, MarkdownLineKind.Note) => "\n",
+        (MarkdownLineKind.Quote, MarkdownLineKind.Quote) => "\n>\n",
+        _ => "\n\n",
+    };
+}
+
 /// <summary>Treść dokumentu RTF Scrivenera jako akapity z formatowaniem.</summary>
 public sealed partial class RtfDocument
 {
@@ -48,10 +67,24 @@ public sealed partial class RtfDocument
     public string ToMarkdown(IReadOnlyDictionary<string, DocumentComment>? comments = null)
     {
         var body = new StringBuilder();
-        var notes = new List<string>();
-        RtfParagraph? previous = null;
-        foreach (var paragraph in Paragraphs)
+        MarkdownLine? previous = null;
+        foreach (var line in MarkdownLines(comments))
         {
+            body.Append(previous is { } last ? MarkdownLine.Separator(last, line) : "").Append(line.Text);
+            previous = line;
+        }
+
+        return body.ToString();
+    }
+
+    /// <summary>Niepuste akapity w Markdown, a po nich przypisy i komentarze.</summary>
+    internal List<MarkdownLine> MarkdownLines(IReadOnlyDictionary<string, DocumentComment>? comments = null)
+    {
+        var lines = new List<MarkdownLine>();
+        var notes = new List<string>();
+        for (var i = 0; i < Paragraphs.Count; i++)
+        {
+            var paragraph = Paragraphs[i];
             var line = new StringBuilder();
             // Pogrubienie całego nagłówka pochodzi z jego stylu.
             var plainHeading = paragraph.HeadingLevel > 0 && paragraph.Runs.All(r => r.Style.Bold || string.IsNullOrWhiteSpace(r.Text));
@@ -64,24 +97,18 @@ public sealed partial class RtfDocument
             var text = line.ToString().Trim();
             if (text.Length > 0)
             {
-                var separator = (previous, paragraph) switch
+                var kind = paragraph switch
                 {
-                    (null, _) => "",
-                    ({ ListMarker: not null }, { ListMarker: not null }) => "\n",
-                    ({ IsQuote: true }, { IsQuote: true }) => "\n>\n",
-                    _ => "\n\n",
+                    { ListMarker: not null } => MarkdownLineKind.ListItem,
+                    { IsQuote: true } => MarkdownLineKind.Quote,
+                    _ => MarkdownLineKind.Paragraph,
                 };
-                body.Append(separator).Append(Prefix(paragraph)).Append(text);
-                previous = paragraph;
+                lines.Add(new MarkdownLine(Prefix(paragraph) + text, kind, i));
             }
         }
 
-        for (var i = 0; i < notes.Count; i++)
-        {
-            body.Append(i == 0 ? "\n\n" : "\n").Append(CultureInfo.InvariantCulture, $"[^{i + 1}]: {notes[i]}");
-        }
-
-        return body.ToString();
+        lines.AddRange(notes.Select((note, i) => new MarkdownLine($"[^{i + 1}]: {note}", MarkdownLineKind.Note, -1)));
+        return lines;
     }
 
     private static string Prefix(RtfParagraph paragraph) => paragraph switch
