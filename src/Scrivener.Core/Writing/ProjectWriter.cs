@@ -107,6 +107,18 @@ public sealed class ProjectWriter(ServerOptions options, WritePolicy policy, IFi
     public IReadOnlyList<ChangeEntry> History(ScrivenerProject project) =>
         [.. OpenStore(project).Journal.Read().Where(e => ProjectAccess.SamePath(e.Project, project.DirectoryPath))];
 
+    /// <summary>Markdown z ostatniego niecofniętego zapisu strony; <c>null</c>, gdy serwer jej nie utworzył.</summary>
+    internal string? LastPageContent(ScrivenerProject project, string id)
+    {
+        var store = OpenStore(project);
+        var entries = store.Journal.Read();
+        var undone = entries.Select(e => e.Undoes).OfType<string>().ToHashSet();
+        return store.IsServerPage(id)
+            ? entries.LastOrDefault(e => e.DocumentId == id && e.Undoes is null && !undone.Contains(e.Id)
+                && e.Operation is WriteOperation.CreatePage or WriteOperation.UpdatePage)?.After
+            : null;
+    }
+
     private ChangeEntry Commit(ScrivenerProject project, ChangeStore store, IReadOnlyList<FileChange> changes, ChangeEntry entry)
     {
         var missingBefore = MissingDirectories(project);

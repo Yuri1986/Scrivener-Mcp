@@ -79,14 +79,16 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         switch (match.Groups["file"].Value)
         {
             // Ta reguła jest pierwsza i nie zależy od operacji ani ustawień.
-            case "content.rtf" when items.Exists(i => i.IsInDraft):
+            case "content.rtf" or "content.styles" when items.Exists(i => i.IsInDraft):
                 throw Denied($"„{item.Title}” leży w manuskrypcie, a jego treści serwer nigdy nie zmienia");
 
-            case "content.rtf" when change.After is not null && TargetFolder(operation) is { } folder
+            // Styli dokument może już nie używać, ale treści serwer nigdy nie usuwa.
+            case "content.rtf" or "content.styles" when (change.After is not null || match.Groups["file"].Value == "content.styles")
+                && TargetFolder(operation) is { } folder
                 && items.TrueForAll(i => IsInside(i, folder)) && (isNew || IsUpdatable(operation, id, isServerPage)):
                 return;
 
-            case "content.rtf":
+            case "content.rtf" or "content.styles":
                 throw Denied($"treść dokumentu „{item.Title}” nie należy do stron, które ta operacja może zmieniać");
 
             case "synopsis.txt" when operation == WriteOperation.SetSynopsis
@@ -141,7 +143,8 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                     throw Denied($"serwer nie zmienia tytułu, typu ani udziału w kompilacji („{o.Title}”)");
                 }
 
-                if (operation is WriteOperation.SetSynopsis or WriteOperation.AppendNote or WriteOperation.UpdatePage && !SameMetadata(o, c))
+                if (operation is WriteOperation.SetSynopsis or WriteOperation.AppendNote or WriteOperation.CreatePage or WriteOperation.UpdatePage
+                    && !SameMetadata(o, c))
                 {
                     throw Denied($"operacja {operation} nie może zmieniać metadanych („{o.Title}”)");
                 }

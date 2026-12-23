@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Xml;
+using Scrivener.Core.Configuration;
 using Scrivener.Core.Model;
 using Scrivener.Core.Project;
 using Scrivener.Core.Rtf;
@@ -10,10 +11,14 @@ namespace Scrivener.Core.Writing;
 /// <summary>Wynik operacji. <see cref="Entry"/> jest <c>null</c>, gdy projekt już miał żądany stan.</summary>
 public sealed record EditResult(string Document, string Field, string Before, string After, ChangeEntry? Entry, IReadOnlyList<string> CreatedKeywords);
 
-/// <summary>Zmiany synops, notatek i metadanych. Każda idzie przez <see cref="ProjectWriter"/>.</summary>
-public sealed class ProjectEditor(ProjectWriter writer, TimeProvider clock)
+/// <summary>Wynik zapisu strony. <see cref="Entry"/> jest <c>null</c>, gdy strona już miała tę treść.</summary>
+public sealed record PageResult(string Id, string Document, ChangeEntry? Entry, IReadOnlyList<string> CreatedFolders);
+
+/// <summary>Zmiany synops, notatek, metadanych i stron serwera. Każda idzie przez <see cref="ProjectWriter"/>.</summary>
+public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock)
 {
-    private static readonly string[] TemplateFiles = ["notes.rtf", "content.rtf"];
+    private static readonly string[] NoteTemplates = ["notes.rtf", "content.rtf"];
+    private static readonly string[] PageTemplates = ["content.rtf"];
     private static readonly string[] Yes = ["tak", "yes", "true", "1"];
     private static readonly string[] No = ["nie", "no", "false", "0"];
 
@@ -36,7 +41,7 @@ public sealed class ProjectEditor(ProjectWriter writer, TimeProvider clock)
         }
 
         var title = $"[{clock.GetLocalNow().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}] {(heading is null ? "" : SingleLine(heading, "heading"))}".TrimEnd();
-        return Apply(project, item, "append_note", WriteOperation.AppendNote, "notatki", "", $"{title}\n{body}", plan =>
+        return Apply(project, item, "append_note", WriteOperation.AppendNote, "dopisana sekcja notatek", "", $"{title}\n{body}", plan =>
         {
             var path = DataFile(item, "notes.rtf");
             var current = plan.Read(path);
@@ -46,7 +51,7 @@ public sealed class ProjectEditor(ProjectWriter writer, TimeProvider clock)
                 paragraphs = paragraphs.Prepend(new RtfWriter.Paragraph(""));
             }
 
-            plan.Write(path, RtfWriter.Append(current, current ?? Template(project, plan, item), paragraphs));
+            plan.Write(path, RtfWriter.Append(current, current ?? Template(project, plan, item, NoteTemplates), paragraphs));
         });
     }
 
@@ -126,6 +131,146 @@ public sealed class ProjectEditor(ProjectWriter writer, TimeProvider clock)
             editor => editor.SetCustomMetadata(item.Id, definition.Id, raw));
     }
 
+    /// <summary>Tworzy stronę w folderze serwera. Brakujący folder powstaje razem z nią.</summary>
+    /// <param name="project">Projekt.</param>
+    /// <param name="title">Tytuł strony.</param>
+    /// <param name="content">Treść w Markdown.</param>
+    /// <param name="parent">UUID, tytuł albo ścieżka w folderze serwera; nieznany tytuł tworzy podfolder.</param>
+    public PageResult CreatePage(ScrivenerProject project, string title, string content, string? parent)
+    {
+        var name = Title(title, "title");
+        var body = Content(content);
+        var inbox = project.Roots.FirstOrDefault(r => r.Type == BinderItemTypes.Folder && r.Title == options.InboxFolderTitle);
+        var (folder, newFolder) = Parent(inbox, parent);
+        if (folder?.Children.FirstOrDefault(c => Same(c.Title, name)) is { } existing)
+        {
+            throw new ScrivenerException($"W tym folderze jest już „{existing.Title}” ({existing.Id}). Użyj update_page albo innego tytułu.");
+        }
+
+        var id = NewId();
+        var folderPath = folder?.Path ?? options.InboxFolderTitle;
+        var path = $"{(newFolder is null ? folderPath : $"{folderPath}/{newFolder}")}/{name}";
+        List<string> created = [];
+        var entry = Write(project, new ChangeRequest("create_page", WriteOperation.CreatePage, id, path, "treść", "", body), plan =>
+        {
+            var scrivx = Path.GetFileName(project.ScrivxPath);
+            var editor = new ScrivxEditor(plan.Read(scrivx)!);
+            var now = clock.GetLocalNow();
+            var parentId = folder?.Id;
+            if (parentId is null)
+            {
+                parentId = AddFolder(null, options.InboxFolderTitle);
+            }
+
+            if (newFolder is not null)
+            {
+                parentId = AddFolder(parentId, newFolder);
+            }
+
+            editor.AddItem(parentId, id, BinderItemTypes.Text, name, now);
+            editor.Touch(id, now);
+            plan.Write(scrivx, editor.ToBytes());
+            WritePage(project, plan, id, body, Template(project, plan, null, PageTemplates));
+
+            string AddFolder(string? under, string folderTitle)
+            {
+                var folderId = NewId();
+                editor.AddItem(under, folderId, BinderItemTypes.Folder, folderTitle, now);
+                created.Add(folderTitle);
+                return folderId;
+            }
+        });
+        return new PageResult(id, path, entry, created);
+    }
+
+    /// <summary>Zastępuje treść strony utworzonej przez serwer. Zmiany autora nadpisuje tylko na wyraźne życzenie.</summary>
+    public PageResult UpdatePage(ScrivenerProject project, string document, string content, bool overwrite)
+    {
+        var item = Item(project, document);
+        var body = Content(content);
+        var comments = project.ReadComments(item);
+        var before = project.ReadContent(item).ToMarkdown(comments);
+        // Po tym wpisie WritePolicy rozpoznaje stronę serwera, a tu służy do wykrycia późniejszych zmian autora.
+        if (writer.LastPageContent(project, item.Id) is { } last)
+        {
+            if (comments.Count > 0)
+            {
+                throw new ScrivenerException($"Strona „{item.Title}” ma komentarze lub przypisy, a zastąpienie treści by je usunęło. Utwórz nową stronę.");
+            }
+
+            if (!overwrite && Rendered(last) != before)
+            {
+                throw new ScrivenerException(
+                    $"Strona „{item.Title}” zmieniła się od ostatniego zapisu serwera, prawdopodobnie edytował ją autor. " +
+                    "Przeczytaj ją przez read_document i uwzględnij te zmiany. Po zgodzie autora użyj overwrite=true.");
+            }
+
+            if (Rendered(body) == before)
+            {
+                return new PageResult(item.Id, item.Path, null, []);
+            }
+        }
+
+        var entry = Write(project, new ChangeRequest("update_page", WriteOperation.UpdatePage, item.Id, item.Path, "treść", before, body), plan =>
+        {
+            var scrivx = Path.GetFileName(project.ScrivxPath);
+            var editor = new ScrivxEditor(plan.Read(scrivx)!);
+            editor.Touch(item.Id, clock.GetLocalNow());
+            plan.Write(scrivx, editor.ToBytes());
+            WritePage(project, plan, item.Id, body, plan.Read(DataFile(item, "content.rtf")) ?? Template(project, plan, null, PageTemplates));
+        });
+        return new PageResult(item.Id, item.Path, entry, []);
+
+        string Rendered(string markdown)
+        {
+            var (rtf, styles) = RtfWriter.FromMarkdown(markdown, null, project.Styles);
+            var ids = styles is null ? [] : StyleSheet.ParseIds(styles);
+            return RtfDocument.Parse(rtf, n => n < ids.Length && project.Styles.IsBlockQuote(ids[n])).ToMarkdown();
+        }
+    }
+
+    private static void WritePage(ScrivenerProject project, ChangePlan plan, string id, string content, byte[]? template)
+    {
+        var (rtf, styles) = RtfWriter.FromMarkdown(content, template, project.Styles);
+        plan.Write($"Files/Data/{id}/content.rtf", rtf);
+        plan.Write($"Files/Data/{id}/content.styles", styles);
+    }
+
+    private static (BinderItem? Folder, string? NewFolder) Parent(BinderItem? inbox, string? reference)
+    {
+        if (string.IsNullOrWhiteSpace(reference))
+        {
+            return (inbox, null);
+        }
+
+        var key = reference.Trim().Trim('/');
+        List<BinderItem> matches = [.. (inbox?.SelfAndDescendants() ?? [])
+            .Where(i => Same(i.Id, key) || Same(i.Title, key) || Same(i.Path, key) || Same(i.Path, $"{inbox!.Title}/{key}"))];
+        return matches.Count switch
+        {
+            1 => (matches[0], null),
+            0 when key.Contains('/', StringComparison.Ordinal) || Guid.TryParse(key, out _) =>
+                throw new ScrivenerException($"W folderze serwera nie ma „{reference}”. Strony powstają tylko w nim. Podaj tytuł nowego podfolderu bez ukośnika."),
+            0 => (inbox, Title(key, "parent")),
+            _ => throw new ScrivenerException(
+                $"„{reference}” pasuje do {matches.Count} elementów. Podaj UUID:\n" + string.Join('\n', matches.Select(m => $"- {m.Id}  {m.Path}"))),
+        };
+    }
+
+    private static string NewId() => Guid.NewGuid().ToString("D").ToUpperInvariant();
+
+    private static string Title(string value, string name)
+    {
+        var title = SingleLine(value, name);
+        return title.Length > 0 ? VerifyCharacters(title) : throw new ScrivenerException($"Wartość „{name}” nie może być pusta.");
+    }
+
+    private static string Content(string text)
+    {
+        var body = Lines(text).Trim('\n');
+        return string.IsNullOrWhiteSpace(body) ? throw new ScrivenerException("Treść strony nie może być pusta.") : body;
+    }
+
     private static string? Raw(CustomFieldDefinition field, string value)
     {
         if (value.Length == 0)
@@ -174,24 +319,33 @@ public sealed class ProjectEditor(ProjectWriter writer, TimeProvider clock)
     private EditResult Apply(
         ScrivenerProject project, BinderItem item, string tool, WriteOperation operation, string field, string before, string after, Action<ChangePlan> plan)
     {
+        var entry = Write(project, new ChangeRequest(tool, operation, item.Id, item.Path, field, before, after), plan);
+        return new EditResult(item.Path, field, before, after, entry, []);
+    }
+
+    private ChangeEntry? Write(ScrivenerProject project, ChangeRequest request, Action<ChangePlan> plan)
+    {
+        VerifyCharacters(request.After ?? "");
+        return writer.Apply(project, request, plan);
+    }
+
+    private static string VerifyCharacters(string text)
+    {
         try
         {
-            XmlConvert.VerifyXmlChars(after);
+            return XmlConvert.VerifyXmlChars(text);
         }
         catch (XmlException e)
         {
             throw new ScrivenerException("Tekst zawiera niedozwolone znaki sterujące.", e);
         }
-
-        var entry = writer.Apply(project, new ChangeRequest(tool, operation, item.Id, item.Path, field, before, after), plan);
-        return new EditResult(item.Path, field, before, after, entry, []);
     }
 
-    /// <summary>Dokument, z którego nowa notatka przejmie czcionkę: najpierw czyjeś notatki, potem dowolna treść.</summary>
-    private static byte[]? Template(ScrivenerProject project, ChangePlan plan, BinderItem item)
+    /// <summary>Plik, z którego nowy RTF przejmie czcionkę i stronę: pierwszy istniejący, w kolejności nazw, a potem bindera.</summary>
+    private static byte[]? Template(ScrivenerProject project, ChangePlan plan, BinderItem? item, string[] fileNames)
     {
-        var candidates = project.Items().Prepend(item).Where(i => Guid.TryParseExact(i.Id, "D", out _)).ToList();
-        return TemplateFiles
+        var candidates = (item is null ? project.Items() : project.Items().Prepend(item)).Where(i => Guid.TryParseExact(i.Id, "D", out _)).ToList();
+        return fileNames
             .SelectMany(name => candidates.Select(i => DataFile(i, name)))
             .Where(path => File.Exists(Path.Combine([project.DirectoryPath, .. path.Split('/')])))
             .Select(plan.Read)

@@ -11,7 +11,7 @@ Używaj projektu testowego skopiowanego z `tests/fixtures/Przykład Testowy.scri
 1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
 2. Skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw `"ProjectRoots": [ "C:\\Pisanie\\Test" ]`.
 3. Dodaj serwer do konfiguracji Claude Desktop (patrz README) i uruchom Claude Desktop ponownie.
-   Oczekiwane: serwer `scrivener` ma 22 narzędzia, w tym 8 zapisujących.
+   Oczekiwane: serwer `scrivener` ma 24 narzędzia, w tym 10 zapisujących.
 4. Scrivener zamknięty. Zapytaj: „Jaki jest stan serwera Scrivenera i jakie widzisz projekty?”.
    Oczekiwane: jeden projekt, stan „zamknięty”, brak ostrzeżeń.
 5. „Pokaż przegląd projektu i liczbę słów w szkicu”. Oczekiwane: razem 119 słów, 107 bez Sceny 3a.
@@ -41,3 +41,18 @@ Tylko na kopii projektu testowego. Ustaw `"AllowWrites": true` i uruchom Claude 
 6. Przy otwartym projekcie poproś o zmianę synopsy. Oczekiwane: odmowa.
 7. Dopisz coś w Scenie 2, zamknij Scrivenera normalnie i otwórz go ponownie. Zmiany z kroku 1 mają zostać.
 8. Zamknij Scrivenera, poproś o nową synopsę Sceny 4 i o cofnięcie ostatniej zmiany. Otwórz projekt. Oczekiwane: poprzednia synopsa.
+
+## Etap 5: strony
+
+Tylko na kopii projektu testowego, z `"AllowWrites": true` i zamkniętym Scrivenerem.
+
+1. Poproś: „Utwórz w Scrivenerze stronę »Postać: Żaneta« w podfolderze »Postacie«: nagłówek 1 i 2, akapit z pogrubieniem, kursywą i linkiem,
+   lista punktowana z zagnieżdżoną, lista numerowana, cytat”.
+2. Otwórz projekt. Oczekiwane: brak komunikatów, folder „Od Claude” przed koszem, w nim „Postacie” i strona.
+3. Sprawdź formatowanie: czcionka jak w reszcie projektu, style „Heading 1”, „Heading 2” i „Block Quote” rozpoznane na liście stylów,
+   polskie znaki poprawne.
+4. W obu listach dodaj element klawiszem Enter. Oczekiwane: kolejny punktor i kolejny numer. Sprawdź wcięcie listy zagnieżdżonej.
+5. Wyszukaj w projekcie słowo, które jest tylko na nowej stronie.
+6. Dopisz na stronie zdanie, zamknij Scrivenera i poproś o zastąpienie treści strony. Oczekiwane: odmowa z informacją o zmianach autora.
+7. Zgódź się na nadpisanie. Otwórz projekt i sprawdź nową treść, a potem próbną kompilację manuskryptu: strona nie może się w niej pojawić.
+8. Zamknij Scrivenera, poproś o utworzenie drugiej strony i o cofnięcie ostatniej zmiany. Otwórz projekt. Oczekiwane: drugiej strony nie ma.

@@ -126,6 +126,33 @@ internal sealed class ScrivxEditor
         return added;
     }
 
+    /// <summary>
+    /// Dodaje element na końcu rodzica. Bez rodzica trafia na najwyższy poziom, przed kosz.
+    /// Udział w kompilacji jest włączony, jak w nowym dokumencie Scrivenera; poza Draft nie ma to skutku.
+    /// </summary>
+    public void AddItem(string? parentId, string id, string type, string title, DateTimeOffset time)
+    {
+        var date = FormatDate(time);
+        var added = new XElement(
+            "BinderItem", new XAttribute("UUID", id), new XAttribute("Type", type), new XAttribute("Created", date), new XAttribute("Modified", date),
+            new XElement("Title", title), new XElement("MetaData", new XElement("IncludeInCompile", "Yes")));
+        if (parentId is null)
+        {
+            var binder = Project.Element("Binder")!;
+            InsertBefore(binder, binder.Elements("BinderItem").FirstOrDefault(i => (string?)i.Attribute("Type") == BinderItemTypes.Trash), added);
+            return;
+        }
+
+        var parent = Item(parentId);
+        var children = parent.Element("Children");
+        if (children is null)
+        {
+            parent.Add(children = new XElement("Children"));
+        }
+
+        children.Add(added);
+    }
+
     /// <summary>Oznacza element i projekt jako zmienione, jak przy zapisie w Scrivenerze.</summary>
     public void Touch(string id, DateTimeOffset time)
     {

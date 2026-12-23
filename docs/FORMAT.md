@@ -152,7 +152,9 @@ Przykład Testowy.scriv/
 - **[Z]** `content.styles` istnieje tylko, gdy dokument używa stylów, i **nie ma wpisu** w `docs.checksum`.
 - **[Z] Listy:** definicje w `{\*\listtable}` i `{\*\listoverridetable}` w nagłówku. Pierwszy element ma `\lsN\ilvl0`, następne `\par\plain \ilvl0`
   bez `\pard`. Znak punktora lub numer jest w grupie `{\listtext …}` i nie należy do treści.
-- **[?]** Listy zagnieżdżone, tabele, wyróżnienia i obrazy w tekście nie wystąpiły.
+- **[W]** Lista zagnieżdżona zapisywana przez serwer ma własne `\lsN` z definicją poziomów aż do swojego (`\ilvl1` i dalej) i wcięciem 720 na poziom.
+  To poprawny RTF, ale nie wzorowany na pliku ze Scrivenera.
+- **[?]** Tabele, wyróżnienia i obrazy w tekście nie wystąpiły.
 
 ### 3.3. Linki, komentarze, przypisy, adnotacje
 
@@ -196,8 +198,8 @@ Przykład Testowy.scriv/
 | Plik | Ustalenie | Zasada dla serwera |
 | --- | --- | --- |
 | `Data/docs.checksum` | **[Z]** linie `<UUID>/<plik>=<sha1>`, SHA-1 bajtów pliku, sortowane, LF; bez `content.png`. Zgodne we wszystkich 13 zrzutach | przy zmianie pliku w `Data` zaktualizować wpis. **[Z]** Nieaktualny wpis nie wywołuje komunikatu, a Scrivener sam go nie poprawia |
-| `search.indexes` | **[Z]** zapisywany dopiero przy zamknięciu; przy otwartym projekcie nieaktualny (krok 11) | nigdy nie czytać jako źródła treści |
-| `binder.autosave` | **[Z]** zip z kopią identyczną z bieżącym `.scrivx` | **[?]** nie wiadomo, czy różnica po zapisie serwera wywoła ostrzeżenie |
+| `search.indexes` | **[Z]** zapisywany dopiero przy zamknięciu; przy otwartym projekcie nieaktualny (krok 11) | nigdy nie czytać jako źródła treści. **[W]** Tablica korkowa po otwarciu pokazuje stąd synopsy: po zmianie `synopsis.txt` z zewnątrz karta miała stary tekst do chwili jej wskazania |
+| `binder.autosave` | **[Z]** zip z kopią identyczną z bieżącym `.scrivx` | **[Z]** różnica po zapisie serwera nie wywołuje komunikatu; nie ruszać |
 | `binder.backup` | **[Z]** zip z `.scrivx` z chwili ostatniego otwarcia | nie ruszać |
 | `writing.history`, `Settings/*` | statystyki i stan okien | nie ruszać |
 | `styles.xml`, `version.txt` | **[Z]** bez zmian we wszystkich krokach | nie ruszać; nieznana wersja = tylko odczyt |
@@ -239,8 +241,10 @@ Nie blokują etapu 2 (odczyt):
 
 Do sprawdzenia przed zapisem (etapy 3–5):
 
-2. Jak Scrivener reaguje na `.scrivx` i `notes.rtf` zmienione z zewnątrz i czy nie ostrzega o różnicy z `binder.autosave`.
-   Dla `synopsis.txt` sprawdzone 2026-12-23: **[Z]** przyjmuje zmianę bez komunikatu, a wyszukiwanie ją znajduje.
+2. Jak Scrivener reaguje na pliki zmienione z zewnątrz i czy nie ostrzega o różnicy z `binder.autosave`.
+   Sprawdzone 2026-12-23: **[Z]** zmiany `synopsis.txt`, `notes.rtf` i `.scrivx` przyjmuje bez komunikatu. Etykieta na karcie jest od razu nowa,
+   a synopsa dopiero po wskazaniu karty. **[?]** Czy Scrivener sam naprawia `search.indexes` przy zamknięciu.
+3. Czy nowy element dodany z zewnątrz do `.scrivx` pojawia się w binderze i w wyszukiwaniu bez dodatkowych kroków.
 
 ## 9. Różnice materiałów względem instrukcji
 

@@ -20,7 +20,7 @@ public sealed class ProjectEditorTests : IDisposable
     {
         var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "kopie") };
         writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter());
-        editor = new ProjectEditor(writer, new FixedClock());
+        editor = new ProjectEditor(writer, options, new FixedClock());
         project = files.Open();
     }
 

@@ -24,7 +24,9 @@ internal static class DocsChecksum
             entries[line[..separator]] = line[(separator + 1)..];
         }
 
-        foreach (var change in changes.Where(c => c.Path.StartsWith(DataPrefix, StringComparison.Ordinal)))
+        foreach (var change in changes.Where(c => c.Path.StartsWith(DataPrefix, StringComparison.Ordinal)
+            // Tego pliku Scrivener nie obejmuje sumą kontrolną.
+            && !c.Path.EndsWith("/content.styles", StringComparison.Ordinal)))
         {
             var key = change.Path[DataPrefix.Length..];
             if (change.After is null)

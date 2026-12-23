@@ -10,6 +10,8 @@ namespace Scrivener.Mcp.Tools;
 public sealed class WritingTools(ProjectSession session, ProjectWriter writer, ProjectEditor editor)
 {
     private const string Requirements = " Wymaga AllowWrites=true i projektu zamkniętego w Scrivenerze. Można cofnąć przez undo_last_change.";
+    private const string Markdown = "Markdown: akapity, nagłówki # i ##, listy, cytaty >, **pogrubienie**, *kursywa* i linki http(s). " +
+        "Każdy wiersz to osobny akapit. Inna składnia zostaje w tekście dosłownie";
     private const string DocumentDescription = "UUID, tytuł albo ścieżka w binderze";
 
     [McpServerTool(Name = "set_synopsis", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -54,6 +56,24 @@ public sealed class WritingTools(ProjectSession session, ProjectWriter writer, P
         [Description("Tekst, nazwa opcji listy, data rrrr-mm-dd albo tak/nie")] string value) =>
         session.Use(project => WriteResult.From(editor.SetCustomMetadata(project, document, field, value)));
 
+    [McpServerTool(Name = "create_page", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Tworzy nowy dokument w folderze serwera (InboxFolderTitle, domyślnie „Od Claude”), nigdy w manuskrypcie. " +
+        "Folder powstaje przy pierwszym użyciu." + Requirements)]
+    public PageWriteResult CreatePage(
+        [Description("Tytuł strony")] string title,
+        [Description(Markdown)] string content,
+        [Description("Podfolder w folderze serwera: UUID, tytuł albo ścieżka. Nieznany tytuł tworzy podfolder")] string? parent = null) =>
+        session.Use(project => PageWriteResult.From(editor.CreatePage(project, title, content, parent)));
+
+    [McpServerTool(Name = "update_page", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("Zastępuje całą treść strony utworzonej przez create_page. Innych dokumentów nie zmienia. " +
+        "Odmawia, gdy autor zmienił stronę po ostatnim zapisie serwera." + Requirements)]
+    public PageWriteResult UpdatePage(
+        [Description(DocumentDescription)] string document,
+        [Description("Cała nowa treść. " + Markdown)] string content,
+        [Description("true nadpisuje zmiany autora; tylko za jego zgodą")] bool overwrite = false) =>
+        session.Use(project => PageWriteResult.From(editor.UpdatePage(project, document, content, overwrite)));
+
     [McpServerTool(Name = "undo_last_change", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Cofa ostatnią zmianę zapisaną w projekcie przez ten serwer. Nie cofa zmian autora w Scrivenerze i odmawia, " +
         "gdy zmienione pliki są już nowsze. Kolejne wywołania cofają wcześniejsze zmiany.")]
@@ -65,6 +85,12 @@ public sealed record WriteResult(string Status, string Document, string Field, s
     public static WriteResult From(EditResult r) => new(
         r.Entry is null ? "bez zmian: dokument już miał tę wartość" : "zapisano",
         r.Document, r.Field, r.Before, r.After, r.CreatedKeywords.Count > 0 ? r.CreatedKeywords : null);
+}
+
+public sealed record PageWriteResult(string Status, string Id, string Document, IReadOnlyList<string>? CreatedFolders)
+{
+    public static PageWriteResult From(PageResult r) => new(
+        r.Entry is null ? "bez zmian: strona już miała tę treść" : "zapisano", r.Id, r.Document, r.CreatedFolders.Count > 0 ? r.CreatedFolders : null);
 }
 
 public sealed record ChangeSummary(DateTimeOffset Time, string Tool, string Document, string Field, string? Before, string? After)
