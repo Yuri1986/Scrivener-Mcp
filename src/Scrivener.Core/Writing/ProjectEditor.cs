@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 using Scrivener.Core.Configuration;
+using Scrivener.Core.IO;
 using Scrivener.Core.Model;
 using Scrivener.Core.Project;
 using Scrivener.Core.Rtf;
@@ -12,7 +13,23 @@ namespace Scrivener.Core.Writing;
 public sealed record EditResult(string Document, string Field, string Before, string After, ChangeEntry? Entry, IReadOnlyList<string> CreatedKeywords);
 
 /// <summary>Wynik zapisu strony. <see cref="Entry"/> jest <c>null</c>, gdy strona już miała tę treść.</summary>
-public sealed record PageResult(string Id, string Document, ChangeEntry? Entry, IReadOnlyList<string> CreatedFolders);
+public sealed record PageResult(string Id, string Document, ChangeEntry? Entry, IReadOnlyList<string> CreatedFolders)
+{
+    public IReadOnlyList<string> CreatedKeywords { get; init; } = [];
+}
+
+/// <summary>Artykuł wiki do utworzenia w projekcie.</summary>
+/// <param name="DocumentId">UUID nowego dokumentu, już wpisany w <paramref name="Content"/>.</param>
+/// <param name="WikiPath">Ścieżka artykułu względem katalogu wiki.</param>
+/// <param name="Title">Tytuł dokumentu.</param>
+/// <param name="Body">Treść w Markdown.</param>
+/// <param name="Summary">Synopsa.</param>
+/// <param name="Tags">Keywordy; nieznane powstaną w projekcie.</param>
+/// <param name="Parent">Podfolder w folderze wiki.</param>
+/// <param name="Base">Artykuł bez bloku <c>scrivener:</c>.</param>
+/// <param name="Content">Plik artykułu z zapisanym powiązaniem.</param>
+public sealed record ArticleImport(
+    string DocumentId, string WikiPath, string Title, string Body, string Summary, IReadOnlyList<string> Tags, string? Parent, string Base, byte[] Content);
 
 /// <summary>Zmiany synops, notatek, metadanych i stron serwera. Każda idzie przez <see cref="ProjectWriter"/>.</summary>
 public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock)
@@ -140,47 +157,92 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     {
         var name = Title(title, "title");
         var body = Content(content);
-        var inbox = project.Roots.FirstOrDefault(r => r.Type == BinderItemTypes.Folder && r.Title == options.InboxFolderTitle);
-        var (folder, newFolder) = Parent(inbox, parent);
-        if (folder?.Children.FirstOrDefault(c => Same(c.Title, name)) is { } existing)
-        {
-            throw new ScrivenerException($"W tym folderze jest już „{existing.Title}” ({existing.Id}). Użyj update_page albo innego tytułu.");
-        }
-
+        var (folder, newFolder) = Parent(project, options.InboxFolderTitle, parent, name);
         var id = NewId();
-        var folderPath = folder?.Path ?? options.InboxFolderTitle;
-        var path = $"{(newFolder is null ? folderPath : $"{folderPath}/{newFolder}")}/{name}";
+        var path = PathOf(options.InboxFolderTitle, folder, newFolder, name);
         List<string> created = [];
         var entry = Write(project, new ChangeRequest("create_page", WriteOperation.CreatePage, id, path, "treść", "", body), plan =>
+            created = AddPage(project, plan, options.InboxFolderTitle, folder, newFolder, id, name, body, _ => { }));
+        return new PageResult(id, path, entry, created);
+    }
+
+    /// <summary>Tworzy w folderze wiki dokument z artykułu i zapisuje powiązanie po obu stronach.</summary>
+    public PageResult ImportArticle(ScrivenerProject project, ArticleImport article)
+    {
+        var name = Title(article.Title, "title");
+        var body = Lines(article.Body).Trim('\n');
+        var synopsis = Lines(article.Summary).Trim();
+        var names = article.Tags.Count == 0 ? [] : Names(article.Tags);
+        VerifyCharacters(synopsis);
+        names.ForEach(n => VerifyCharacters(n));
+        var (folder, newFolder) = Parent(project, options.WikiFolderTitle, article.Parent, name);
+        var path = PathOf(options.WikiFolderTitle, folder, newFolder, name);
+        var known = project.Definitions.Keywords;
+        List<string> keywords = [.. names.Select(n => known.FirstOrDefault(k => Same(k.Title, n))?.Title ?? n)];
+        List<string> created = [];
+        var state = new WikiState(article.WikiPath, article.Base, Rendered(project, body), synopsis, keywords);
+        var request = new ChangeRequest("import_from_wiki", WriteOperation.ImportFromWiki, article.DocumentId, path, "artykuł wiki", "", body, state);
+        var entry = Write(project, request, plan =>
+        {
+            created = AddPage(project, plan, options.WikiFolderTitle, folder, newFolder, article.DocumentId, name, body, editor =>
+            {
+                editor.SetKeywords(article.DocumentId, [.. keywords.Select(k => known.FirstOrDefault(d => d.Title == k)?.Id ?? editor.AddKeywordDefinition(k))]);
+                SetWikiPath(project, editor, article.DocumentId, article.WikiPath);
+            });
+            if (synopsis.Length > 0)
+            {
+                plan.Write($"Files/Data/{article.DocumentId}/synopsis.txt", Encoding.UTF8.GetBytes(synopsis));
+            }
+
+            plan.Write(WikiPaths.Prefix + article.WikiPath, article.Content);
+        });
+        return new PageResult(article.DocumentId, path, entry, created) { CreatedKeywords = [.. names.Where(n => !known.Any(k => Same(k.Title, n)))] };
+    }
+
+    /// <summary>Zapisuje nowy artykuł wiki utworzony z dokumentu i powiązanie w projekcie.</summary>
+    public ChangeEntry? ExportArticle(ScrivenerProject project, BinderItem item, string wikiPath, byte[] content, string article)
+    {
+        var state = new WikiState(
+            wikiPath, article, project.ReadContent(item).ToMarkdown(project.ReadComments(item)), project.ReadSynopsis(item), project.Definitions.KeywordsOf(item));
+        return EditLink(project, item, "export_to_wiki", WriteOperation.ExportToWiki, wikiPath, wikiPath, content, state);
+    }
+
+    /// <summary>Usuwa powiązanie z wiki. Treść zostaje po obu stronach.</summary>
+    /// <param name="project">Projekt.</param>
+    /// <param name="item">Powiązany dokument.</param>
+    /// <param name="wikiPath">Ścieżka artykułu.</param>
+    /// <param name="content">Artykuł bez powiązania; <c>null</c> = nie zmieniaj go.</param>
+    public ChangeEntry? Unlink(ScrivenerProject project, BinderItem item, string wikiPath, byte[]? content) =>
+        EditLink(project, item, "unlink", WriteOperation.UnlinkFromWiki, null, wikiPath, content, null);
+
+    private ChangeEntry? EditLink(
+        ScrivenerProject project, BinderItem item, string tool, WriteOperation operation, string? link, string wikiPath, byte[]? content, WikiState? state)
+    {
+        var request = new ChangeRequest(
+            tool, operation, item.Id, item.Path, "powiązanie z wiki", project.Definitions.WikiPath(item) ?? "", link ?? "", state);
+        return Write(project, request, plan =>
         {
             var scrivx = Path.GetFileName(project.ScrivxPath);
             var editor = new ScrivxEditor(plan.Read(scrivx)!);
-            var now = clock.GetLocalNow();
-            var parentId = folder?.Id;
-            if (parentId is null)
-            {
-                parentId = AddFolder(null, options.InboxFolderTitle);
-            }
-
-            if (newFolder is not null)
-            {
-                parentId = AddFolder(parentId, newFolder);
-            }
-
-            editor.AddItem(parentId, id, BinderItemTypes.Text, name, now);
-            editor.Touch(id, now);
+            SetWikiPath(project, editor, item.Id, link);
+            editor.Touch(item.Id, clock.GetLocalNow());
             plan.Write(scrivx, editor.ToBytes());
-            WritePage(project, plan, id, body, Template(project, plan, null, PageTemplates));
-
-            string AddFolder(string? under, string folderTitle)
+            if (content is not null)
             {
-                var folderId = NewId();
-                editor.AddItem(under, folderId, BinderItemTypes.Folder, folderTitle, now);
-                created.Add(folderTitle);
-                return folderId;
+                plan.Write(WikiPaths.Prefix + wikiPath, content);
             }
         });
-        return new PageResult(id, path, entry, created);
+    }
+
+    private static void SetWikiPath(ScrivenerProject project, ScrivxEditor editor, string id, string? path)
+    {
+        var field = project.Definitions.CustomFields.FirstOrDefault(f => f.Title == ProjectDefinitions.WikiPathTitle);
+        if (field is not null and not { Type: "Text" })
+        {
+            throw new ScrivenerException($"Pole własne „{field.Title}” ma typ {field.Type}, a powiązanie z wiki wymaga pola tekstowego.");
+        }
+
+        editor.SetCustomMetadata(id, field?.Id ?? editor.AddTextField(ProjectDefinitions.WikiPathTitle), path);
     }
 
     /// <summary>Zastępuje treść strony utworzonej przez serwer. Zmiany autora nadpisuje tylko na wyraźne życzenie.</summary>
@@ -198,14 +260,14 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
                 throw new ScrivenerException($"Strona „{item.Title}” ma komentarze lub przypisy, a zastąpienie treści by je usunęło. Utwórz nową stronę.");
             }
 
-            if (!overwrite && Rendered(last) != before)
+            if (!overwrite && Rendered(project, last) != before)
             {
                 throw new ScrivenerException(
                     $"Strona „{item.Title}” zmieniła się od ostatniego zapisu serwera, prawdopodobnie edytował ją autor. " +
                     "Przeczytaj ją przez read_document i uwzględnij te zmiany. Po zgodzie autora użyj overwrite=true.");
             }
 
-            if (Rendered(body) == before)
+            if (Rendered(project, body) == before)
             {
                 return new PageResult(item.Id, item.Path, null, []);
             }
@@ -220,14 +282,53 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
             WritePage(project, plan, item.Id, body, plan.Read(DataFile(item, "content.rtf")) ?? Template(project, plan, null, PageTemplates));
         });
         return new PageResult(item.Id, item.Path, entry, []);
+    }
 
-        string Rendered(string markdown)
+    /// <summary>Markdown, jaki serwer odczyta z dokumentu zapisanego z <paramref name="markdown"/>.</summary>
+    private static string Rendered(ScrivenerProject project, string markdown)
+    {
+        var (rtf, styles) = RtfWriter.FromMarkdown(markdown, null, project.Styles);
+        var ids = styles is null ? [] : StyleSheet.ParseIds(styles);
+        return RtfDocument.Parse(rtf, n => n < ids.Length && project.Styles.IsBlockQuote(ids[n])).ToMarkdown();
+    }
+
+    /// <summary>Dodaje dokument i brakujące foldery nad nim. Zwraca tytuły utworzonych folderów.</summary>
+    private List<string> AddPage(
+        ScrivenerProject project, ChangePlan plan, string rootTitle, BinderItem? folder, string? newFolder, string id, string name, string body,
+        Action<ScrivxEditor> edit)
+    {
+        var scrivx = Path.GetFileName(project.ScrivxPath);
+        var editor = new ScrivxEditor(plan.Read(scrivx)!);
+        var now = clock.GetLocalNow();
+        List<string> created = [];
+        var parentId = folder?.Id ?? AddFolder(null, rootTitle);
+        if (newFolder is not null)
         {
-            var (rtf, styles) = RtfWriter.FromMarkdown(markdown, null, project.Styles);
-            var ids = styles is null ? [] : StyleSheet.ParseIds(styles);
-            return RtfDocument.Parse(rtf, n => n < ids.Length && project.Styles.IsBlockQuote(ids[n])).ToMarkdown();
+            parentId = AddFolder(parentId, newFolder);
+        }
+
+        editor.AddItem(parentId, id, BinderItemTypes.Text, name, now);
+        edit(editor);
+        editor.Touch(id, now);
+        plan.Write(scrivx, editor.ToBytes());
+        if (body.Length > 0)
+        {
+            WritePage(project, plan, id, body, Template(project, plan, null, PageTemplates));
+        }
+
+        return created;
+
+        string AddFolder(string? under, string folderTitle)
+        {
+            var folderId = NewId();
+            editor.AddItem(under, folderId, BinderItemTypes.Folder, folderTitle, now);
+            created.Add(folderTitle);
+            return folderId;
         }
     }
+
+    private static string PathOf(string rootTitle, BinderItem? folder, string? newFolder, string name) =>
+        string.Join('/', new[] { folder?.Path ?? rootTitle, newFolder, name }.OfType<string>());
 
     private static void WritePage(ScrivenerProject project, ChangePlan plan, string id, string content, byte[]? template)
     {
@@ -236,25 +337,35 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         plan.Write($"Files/Data/{id}/content.styles", styles);
     }
 
-    private static (BinderItem? Folder, string? NewFolder) Parent(BinderItem? inbox, string? reference)
+    /// <summary>Miejsce nowego dokumentu w folderze serwera. Odmawia, gdy jest tam już taki tytuł.</summary>
+    private static (BinderItem? Folder, string? NewFolder) Parent(ScrivenerProject project, string rootTitle, string? reference, string name)
     {
-        if (string.IsNullOrWhiteSpace(reference))
-        {
-            return (inbox, null);
-        }
+        var root = project.Roots.FirstOrDefault(r => r.Type == BinderItemTypes.Folder && r.Title == rootTitle);
+        var (folder, newFolder) = Find();
+        return newFolder is null && folder?.Children.FirstOrDefault(c => Same(c.Title, name)) is { } existing
+            ? throw new ScrivenerException($"W folderze „{folder.Path}” jest już „{existing.Title}” ({existing.Id}). Zmień istniejący dokument albo wybierz inny tytuł lub podfolder.")
+            : (folder, newFolder);
 
-        var key = reference.Trim().Trim('/');
-        List<BinderItem> matches = [.. (inbox?.SelfAndDescendants() ?? [])
-            .Where(i => Same(i.Id, key) || Same(i.Title, key) || Same(i.Path, key) || Same(i.Path, $"{inbox!.Title}/{key}"))];
-        return matches.Count switch
+        (BinderItem? Folder, string? NewFolder) Find()
         {
-            1 => (matches[0], null),
-            0 when key.Contains('/', StringComparison.Ordinal) || Guid.TryParse(key, out _) =>
-                throw new ScrivenerException($"W folderze serwera nie ma „{reference}”. Strony powstają tylko w nim. Podaj tytuł nowego podfolderu bez ukośnika."),
-            0 => (inbox, Title(key, "parent")),
-            _ => throw new ScrivenerException(
-                $"„{reference}” pasuje do {matches.Count} elementów. Podaj UUID:\n" + string.Join('\n', matches.Select(m => $"- {m.Id}  {m.Path}"))),
-        };
+            if (string.IsNullOrWhiteSpace(reference))
+            {
+                return (root, null);
+            }
+
+            var key = reference.Trim().Trim('/');
+            List<BinderItem> matches = [.. (root?.SelfAndDescendants() ?? [])
+                .Where(i => Same(i.Id, key) || Same(i.Title, key) || Same(i.Path, key) || Same(i.Path, $"{rootTitle}/{key}"))];
+            return matches.Count switch
+            {
+                1 => (matches[0], null),
+                0 when key.Contains('/', StringComparison.Ordinal) || Guid.TryParse(key, out _) => throw new ScrivenerException(
+                    $"W folderze „{rootTitle}” nie ma „{reference}”. Dokumenty powstają tylko w nim. Podaj tytuł nowego podfolderu bez ukośnika."),
+                0 => (root, Title(key, "parent")),
+                _ => throw new ScrivenerException(
+                    $"„{reference}” pasuje do {matches.Count} elementów. Podaj UUID:\n" + string.Join('\n', matches.Select(m => $"- {m.Id}  {m.Path}"))),
+            };
+        }
     }
 
     private static string NewId() => Guid.NewGuid().ToString("D").ToUpperInvariant();

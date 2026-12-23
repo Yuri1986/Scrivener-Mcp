@@ -1,8 +1,11 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using Scrivener.Core.Configuration;
+using Scrivener.Core.IO;
 using Scrivener.Core.Model;
 using Scrivener.Core.Project;
 using Scrivener.Core.Rtf;
+using Scrivener.Core.Text;
 
 namespace Scrivener.Core.Writing;
 
@@ -39,6 +42,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
     /// <summary>Sprawdza cały zestaw zmian. O tym, czy dokument utworzył serwer, mówi <paramref name="isServerPage"/>.</summary>
     internal void Demand(
         WriteOperation operation,
+        string documentId,
         string scrivxName,
         IReadOnlyList<FileChange> changes,
         ScrivxContent before,
@@ -49,13 +53,49 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         {
             if (change.Path == scrivxName)
             {
-                DemandBinder(operation, before, after);
+                DemandBinder(operation, documentId, before, after);
+            }
+            else if (change.Path.StartsWith(WikiPaths.Prefix, StringComparison.Ordinal))
+            {
+                DemandArticle(operation, documentId, change, after);
             }
             else if (change.Path != DocsChecksum.Path)
             {
                 DemandDocumentFile(operation, change, before, after, isServerPage);
             }
         }
+    }
+
+    /// <summary>Artykuły zmieniają tylko operacje wymiany, a manuskrypt nigdy nie trafia do wiki.</summary>
+    private void DemandArticle(WriteOperation operation, string documentId, FileChange change, ScrivxContent after)
+    {
+        if (string.IsNullOrWhiteSpace(options.WikiRoot))
+        {
+            throw Denied("nie skonfigurowano WikiRoot");
+        }
+
+        WikiPaths.Locate(options.WikiRoot, change.Path[WikiPaths.Prefix.Length..]);
+        if (change.After is null)
+        {
+            throw Denied("serwer nie usuwa artykułów wiki");
+        }
+
+        if (after.Items.FirstOrDefault(i => i.Id == documentId) is not { IsInDraft: false, IsInTrash: false })
+        {
+            throw Denied("do wiki trafiają tylko dokumenty spoza manuskryptu i kosza");
+        }
+
+        switch (operation)
+        {
+            case WriteOperation.ExportToWiki when change.Before is null:
+            case WriteOperation.ImportFromWiki or WriteOperation.PullFromWiki or WriteOperation.UnlinkFromWiki
+                when change.Before is not null && WithoutLink(change.Before) == WithoutLink(change.After):
+                return;
+            default:
+                throw Denied($"operacja {operation} nie może tak zmienić artykułu {change.Path}");
+        }
+
+        static string WithoutLink(byte[] article) => FrontMatter.RemoveLink(Encoding.UTF8.GetString(article).TrimStart('\uFEFF'));
     }
 
     private void DemandDocumentFile(
@@ -106,7 +146,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         }
     }
 
-    private void DemandBinder(WriteOperation operation, ScrivxContent before, ScrivxContent after)
+    private void DemandBinder(WriteOperation operation, string documentId, ScrivxContent before, ScrivxContent after)
     {
         if (before.Identifier != after.Identifier)
         {
@@ -143,8 +183,15 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                     throw Denied($"serwer nie zmienia tytułu, typu ani udziału w kompilacji („{o.Title}”)");
                 }
 
-                if (operation is WriteOperation.SetSynopsis or WriteOperation.AppendNote or WriteOperation.CreatePage or WriteOperation.UpdatePage
-                    && !SameMetadata(o, c))
+                var allowed = operation switch
+                {
+                    WriteOperation.SetMetadata => true,
+                    WriteOperation.ExportToWiki or WriteOperation.UnlinkFromWiki when o.Id == documentId =>
+                        SameMetadata(o, c, after.Definitions.CustomFields.Where(f => f.Title == ProjectDefinitions.WikiPathTitle).Select(f => f.Id)),
+                    WriteOperation.PullFromWiki when o.Id == documentId => true,
+                    _ => SameMetadata(o, c, []),
+                };
+                if (!allowed)
                 {
                     throw Denied($"operacja {operation} nie może zmieniać metadanych („{o.Title}”)");
                 }
@@ -185,11 +232,11 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         }
     }
 
-    private static bool SameMetadata(BinderItem a, BinderItem b) =>
+    private static bool SameMetadata(BinderItem a, BinderItem b, IEnumerable<string> ignoredFields) =>
         (a.LabelId, a.StatusId) == (b.LabelId, b.StatusId)
         && a.KeywordIds.SequenceEqual(b.KeywordIds)
-        && a.CustomMetadata.Count == b.CustomMetadata.Count
-        && a.CustomMetadata.All(m => b.CustomMetadata.TryGetValue(m.Key, out var value) && value == m.Value);
+        && a.CustomMetadata.Keys.Union(b.CustomMetadata.Keys).Except(ignoredFields)
+            .All(id => a.CustomMetadata.GetValueOrDefault(id) == b.CustomMetadata.GetValueOrDefault(id));
 
     private static bool KeepsNotes(FileChange change) =>
         change.Before is null

@@ -10,13 +10,13 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 {
     private static readonly string[] WritingTools =
     [
-        "add_keywords", "append_note", "create_page", "remove_keywords", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
-        "undo_last_change", "update_page",
+        "add_keywords", "append_note", "create_page", "export_to_wiki", "import_from_wiki", "remove_keywords", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
+        "undo_last_change", "unlink", "update_page",
     ];
 
     private static readonly string[] NewKeywords = ["świeży trop"];
 
-    private static readonly string[] AdditiveTools = ["add_keywords", "append_note", "create_page"];
+    private static readonly string[] AdditiveTools = ["add_keywords", "append_note", "create_page", "export_to_wiki", "import_from_wiki"];
 
     private static readonly string[] ReadingTools =
     [
@@ -117,6 +117,10 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 
         (text, isError) = await Call("server_status");
         Assert.False(isError, text);
+
+        (text, isError) = await Call("unlink", new() { ["document"] = TestProject.Scene1 });
+        Assert.True(isError);
+        Assert.Contains("nie jest powiązany", text, StringComparison.Ordinal);
 
         (text, isError) = await Call("query_by_metadata", new() { ["label"] = "POV: Nikt" });
         Assert.True(isError);

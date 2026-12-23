@@ -9,6 +9,14 @@ namespace Scrivener.Core.Writing;
 /// <summary>Plik objęty zmianą i skróty SHA-256 jego stanów; <c>null</c> = pliku nie było.</summary>
 public sealed record ChangedFile(string Path, string? Before, string? After);
 
+/// <summary>Stan obu stron po wymianie z wiki. Do niego porównuje się późniejsze zmiany.</summary>
+/// <param name="Path">Ścieżka artykułu względem katalogu wiki.</param>
+/// <param name="Article">Artykuł bez bloku <c>scrivener:</c>.</param>
+/// <param name="Body">Treść dokumentu jako Markdown.</param>
+/// <param name="Synopsis">Synopsa dokumentu.</param>
+/// <param name="Keywords">Keywordy dokumentu.</param>
+public sealed record WikiState(string Path, string Article, string Body, string Synopsis, IReadOnlyList<string> Keywords);
+
 /// <summary>Jeden zapis w dzienniku zmian.</summary>
 public sealed record ChangeEntry
 {
@@ -41,6 +49,8 @@ public sealed record ChangeEntry
     public IReadOnlyList<string> CreatedDirectories { get; init; } = [];
 
     public IReadOnlyList<string> RemovedDirectories { get; init; } = [];
+
+    public WikiState? Wiki { get; init; }
 
     /// <summary>ID cofniętej zmiany, jeśli ten wpis jest cofnięciem.</summary>
     public string? Undoes { get; init; }
