@@ -39,6 +39,7 @@ także po awarii Scrivenera: wtedy otwórz projekt i zamknij go normalnie.
 
 Każda zmiana najpierw powstaje w pamięci i przechodzi przez `WritePolicy`. Potem serwer kopiuje `.scrivx` i zmieniane pliki,
 zapisuje je atomowo, sprawdza wynik i dopisuje wpis do dziennika. Gdy coś się nie uda, przywraca stan sprzed zmiany.
+Razem ze zmianą aktualizuje indeks `Files\search.indexes`, żeby tablica korkowa i wyszukiwanie w Scrivenerze pokazywały nowy stan.
 Zapis przerwany zamknięciem serwera jest wycofywany przed następną zmianą.
 
 Kopie i `changelog.jsonl` leżą w `BackupDirectory\<projekt>-<identyfikator>\`, domyślnie w `%LOCALAPPDATA%\ScrivenerMcp\backups`.

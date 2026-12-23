@@ -1,0 +1,154 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+using Scrivener.Core.Model;
+using Scrivener.Core.Project;
+using Scrivener.Core.Rtf;
+
+namespace Scrivener.Core.Writing;
+
+/// <summary>
+/// Plik <c>Files/search.indexes</c>. Scrivener po otwarciu projektu bierze stąd synopsy na tablicę korkową i tekst do wyszukiwania,
+/// więc bez aktualizacji pokazuje stan sprzed zapisu serwera (docs/FORMAT.md, 6). To dane pochodne: nigdy nie są źródłem treści.
+/// </summary>
+internal static partial class SearchIndex
+{
+    public const string Path = "Files/search.indexes";
+
+    // Kolejność elementów taka jak w Scrivenerze.
+    private static readonly string[] Fields = ["Title", "Synopsis", "Text", "CustomMetaData", "Notes", "Comments"];
+
+    /// <summary>
+    /// Uwzględnia w indeksie podane zmiany plików i bindera, a wpisów innych dokumentów nie rusza.
+    /// Zwraca <c>null</c>, gdy indeksu nie da się odczytać: nie może on blokować zapisu właściwych danych.
+    /// </summary>
+    /// <param name="current">Bieżący indeks.</param>
+    /// <param name="changes">Zmiany plików projektu.</param>
+    /// <param name="before">Binder przed zmianą.</param>
+    /// <param name="after">Binder po zmianie.</param>
+    /// <param name="read">Czyta plik w stanie po zmianie.</param>
+    public static byte[]? Update(
+        byte[] current, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after, Func<string, byte[]?> read)
+    {
+        try
+        {
+            var xml = ScrivenerXml.Load(current);
+            if (xml.Root?.Name.LocalName != "SearchIndexes" || xml.Root.Element("Documents") is not { } documents)
+            {
+                return null;
+            }
+
+            Update(documents, changes, before, after, read);
+            return ScrivenerXml.ToBytes(xml);
+        }
+        catch (Exception e) when (e is XmlException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private static void Update(
+        XElement documents, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after, Func<string, byte[]?> read)
+    {
+        var old = before.Items.DistinctBy(i => i.Id).ToDictionary(i => i.Id);
+        var changed = changes.Select(c => DataFile().Match(c.Path)).Where(m => m.Success)
+            .ToLookup(m => m.Groups["id"].Value, m => m.Groups["file"].Value);
+        foreach (var item in after.Items)
+        {
+            var isNew = !old.Remove(item.Id, out var previous);
+            var fields = changed[item.Id].Select(FieldOf).OfType<string>().ToHashSet();
+            if (!isNew && !Custom(previous!).Equals(Custom(item), StringComparison.Ordinal))
+            {
+                fields.Add("CustomMetaData");
+            }
+
+            if (isNew || fields.Count > 0)
+            {
+                Refresh(documents, item, fields, read);
+            }
+        }
+
+        foreach (var removed in old.Keys)
+        {
+            Find(documents, removed)?.Remove();
+        }
+    }
+
+    private static void Refresh(XElement documents, BinderItem item, HashSet<string> fields, Func<string, byte[]?> read)
+    {
+        var document = Find(documents, item.Id);
+        if (document is null)
+        {
+            document = new XElement("Document", new XAttribute("ID", item.Id));
+            var next = documents.Elements("Document").FirstOrDefault(d => string.CompareOrdinal((string?)d.Attribute("ID"), item.Id) > 0);
+            if (next is null)
+            {
+                documents.Add(document);
+            }
+            else
+            {
+                next.AddBeforeSelf(document);
+            }
+
+            // Bez wpisu nie ma czego uzupełniać, więc powstaje cały.
+            fields = ["Title", "Synopsis", "Text", "CustomMetaData", "Notes"];
+        }
+
+        foreach (var field in Fields.Where(fields.Contains))
+        {
+            var value = Printable(field switch
+            {
+                "Title" => item.Title,
+                "Synopsis" => read($"Files/Data/{item.Id}/synopsis.txt") is { } synopsis ? Encoding.UTF8.GetString(synopsis) : "",
+                "Text" => Rtf("content.rtf"),
+                "Notes" => Rtf("notes.rtf"),
+                _ => Custom(item),
+            });
+            var element = document.Element(field);
+            if (value.Length == 0)
+            {
+                element?.Remove();
+            }
+            else if (element is not null)
+            {
+                element.Value = value;
+            }
+            else
+            {
+                var following = Fields.SkipWhile(f => f != field).Skip(1).Select(f => document.Element(f)).OfType<XElement>().FirstOrDefault();
+                var added = new XElement(field, value);
+                if (following is null)
+                {
+                    document.Add(added);
+                }
+                else
+                {
+                    following.AddBeforeSelf(added);
+                }
+            }
+        }
+
+        string Rtf(string file) => read($"Files/Data/{item.Id}/{file}") is { } rtf ? RtfDocument.Parse(rtf).PlainText : "";
+    }
+
+    private static XElement? Find(XElement documents, string id) =>
+        documents.Elements("Document").FirstOrDefault(d => (string?)d.Attribute("ID") == id);
+
+    /// <summary>Surowe wartości pól własnych w kolejności ID pola, tak jak zapisuje je Scrivener.</summary>
+    private static string Custom(BinderItem item) =>
+        string.Join(' ', item.CustomMetadata.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => m.Value));
+
+    private static string? FieldOf(string file) => file switch
+    {
+        "synopsis.txt" => "Synopsis",
+        "content.rtf" => "Text",
+        "notes.rtf" => "Notes",
+        _ => null,
+    };
+
+    private static string Printable(string text) => string.Concat(text.Where(c => c >= ' ' || c is '\n' or '\t'));
+
+    [GeneratedRegex(@"^Files/Data/(?<id>[^/]+)/(?<file>[^/]+)\z")]
+    private static partial Regex DataFile();
+}

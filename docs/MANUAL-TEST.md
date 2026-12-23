@@ -53,6 +53,8 @@ Tylko na kopii projektu testowego, z `"AllowWrites": true` i zamkniętym Scriven
    polskie znaki poprawne.
 4. W obu listach dodaj element klawiszem Enter. Oczekiwane: kolejny punktor i kolejny numer. Sprawdź wcięcie listy zagnieżdżonej.
 5. Wyszukaj w projekcie słowo, które jest tylko na nowej stronie.
+   Potem zamknij Scrivenera, poproś o nową synopsę Sceny 1 i otwórz Rozdział 1 na tablicy korkowej.
+   Oczekiwane: karta pokazuje nową synopsę od razu, bez klikania.
 6. Dopisz na stronie zdanie, zamknij Scrivenera i poproś o zastąpienie treści strony. Oczekiwane: odmowa z informacją o zmianach autora.
 7. Zgódź się na nadpisanie. Otwórz projekt i sprawdź nową treść, a potem próbną kompilację manuskryptu: strona nie może się w niej pojawić.
 8. Zamknij Scrivenera, poproś o utworzenie drugiej strony i o cofnięcie ostatniej zmiany. Otwórz projekt. Oczekiwane: drugiej strony nie ma.

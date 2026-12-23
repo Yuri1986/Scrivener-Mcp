@@ -1,14 +1,11 @@
 using System.Globalization;
-using System.Text;
-using System.Xml;
 using System.Xml.Linq;
 using Scrivener.Core.Model;
 
 namespace Scrivener.Core.Writing;
 
 /// <summary>
-/// Edycja <c>.scrivx</c> z zapisem w układzie Scrivenera: 4 spacje, LF, bez BOM, <c>&amp;quot;</c> w tekście.
-/// Dzięki temu w pliku zmieniają się tylko wiersze, których dotyczy operacja.
+/// Edycja <c>.scrivx</c>. Zapis przez <see cref="ScrivenerXml"/> sprawia, że w pliku zmieniają się tylko wiersze, których dotyczy operacja.
 /// </summary>
 internal sealed class ScrivxEditor
 {
@@ -20,12 +17,7 @@ internal sealed class ScrivxEditor
 
     private readonly XDocument xml;
 
-    public ScrivxEditor(byte[] content)
-    {
-        using var stream = new MemoryStream(content);
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-        xml = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
-    }
+    public ScrivxEditor(byte[] content) => xml = ScrivenerXml.Load(content);
 
     private XElement Project => xml.Root!;
 
@@ -162,69 +154,7 @@ internal sealed class ScrivxEditor
         Project.SetAttributeValue("ModID", Guid.NewGuid().ToString("D").ToUpperInvariant());
     }
 
-    public byte[] ToBytes()
-    {
-        var text = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-        Write(text, Project, 0);
-        return Encoding.UTF8.GetBytes(text.Append('\n').ToString());
-    }
-
-    private static void Write(StringBuilder text, XElement element, int depth)
-    {
-        text.Append('<').Append(element.Name.LocalName);
-        foreach (var attribute in element.Attributes())
-        {
-            text.Append(' ').Append(attribute.Name.LocalName).Append("=\"").Append(Escape(attribute.Value)
-                .Replace("\n", "&#xA;", StringComparison.Ordinal).Replace("\t", "&#x9;", StringComparison.Ordinal)).Append('"');
-        }
-
-        if (element.IsEmpty)
-        {
-            text.Append("/>");
-            return;
-        }
-
-        text.Append('>');
-        // Białe znaki między elementami to tylko wcięcia. W elemencie z samym tekstem są treścią.
-        var indented = element.HasElements && element.Nodes().OfType<XText>().All(t => string.IsNullOrWhiteSpace(t.Value));
-        foreach (var node in element.Nodes().Where(n => !indented || n is not XText))
-        {
-            if (indented)
-            {
-                NewLine(depth + 1);
-            }
-
-            switch (node)
-            {
-                case XElement child:
-                    Write(text, child, depth + 1);
-                    break;
-                case XCData data:
-                    text.Append(data);
-                    break;
-                case XText value:
-                    text.Append(Escape(value.Value));
-                    break;
-                default:
-                    text.Append(node);
-                    break;
-            }
-        }
-
-        if (indented)
-        {
-            NewLine(depth);
-        }
-
-        text.Append("</").Append(element.Name.LocalName).Append('>');
-
-        void NewLine(int level) => text.Append('\n').Append(' ', level * 4);
-    }
-
-    private static string Escape(string value) => value
-        .Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
-        .Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal)
-        .Replace("\r", "&#xD;", StringComparison.Ordinal);
+    public byte[] ToBytes() => ScrivenerXml.ToBytes(xml);
 
     private XElement Item(string id) => Project.Element("Binder")!.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == id);
 

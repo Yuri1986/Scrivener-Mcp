@@ -198,7 +198,7 @@ Przykład Testowy.scriv/
 | Plik | Ustalenie | Zasada dla serwera |
 | --- | --- | --- |
 | `Data/docs.checksum` | **[Z]** linie `<UUID>/<plik>=<sha1>`, SHA-1 bajtów pliku, sortowane, LF; bez `content.png`. Zgodne we wszystkich 13 zrzutach | przy zmianie pliku w `Data` zaktualizować wpis. **[Z]** Nieaktualny wpis nie wywołuje komunikatu, a Scrivener sam go nie poprawia |
-| `search.indexes` | **[Z]** zapisywany dopiero przy zamknięciu; przy otwartym projekcie nieaktualny (krok 11) | nigdy nie czytać jako źródła treści. **[W]** Tablica korkowa po otwarciu pokazuje stąd synopsy: po zmianie `synopsis.txt` z zewnątrz karta miała stary tekst do chwili jej wskazania |
+| `search.indexes` | **[Z]** zapisywany dopiero przy zamknięciu; przy otwartym projekcie nieaktualny (krok 11). **[W]** Tablica korkowa po otwarciu bierze stąd synopsy: po zmianie samego `synopsis.txt` karta miała stary tekst do chwili jej wskazania | nigdy nie czytać jako źródła treści; przy zapisie zaktualizować wpis zmienionego dokumentu. Brakujący lub nieczytelny plik zostawić bez zmian |
 | `binder.autosave` | **[Z]** zip z kopią identyczną z bieżącym `.scrivx` | **[Z]** różnica po zapisie serwera nie wywołuje komunikatu; nie ruszać |
 | `binder.backup` | **[Z]** zip z `.scrivx` z chwili ostatniego otwarcia | nie ruszać |
 | `writing.history`, `Settings/*` | statystyki i stan okien | nie ruszać |
@@ -216,6 +216,9 @@ Przykład Testowy.scriv/
 | label i status (08) | `.scrivx`: `LabelID`, `StatusID` |
 | własne metadane (09) | `.scrivx`: `CustomMetaData` |
 | snapshot (10) | tylko katalog `Snapshots/` |
+
+**Układ `search.indexes` [Z]:** `Document` posortowane po `ID` (foldery główne pominięte, kosz uwzględniony), w nim kolejno `Title`, `Synopsis`, `Text`,
+`CustomMetaData` (surowe wartości pól po spacji, w kolejności ID pola), `Notes`, `Comments`. Puste elementy są pomijane.
 
 ## 7. Liczby słów
 
@@ -243,7 +246,7 @@ Do sprawdzenia przed zapisem (etapy 3–5):
 
 2. Jak Scrivener reaguje na pliki zmienione z zewnątrz i czy nie ostrzega o różnicy z `binder.autosave`.
    Sprawdzone 2026-12-23: **[Z]** zmiany `synopsis.txt`, `notes.rtf` i `.scrivx` przyjmuje bez komunikatu. Etykieta na karcie jest od razu nowa,
-   a synopsa dopiero po wskazaniu karty. **[?]** Czy Scrivener sam naprawia `search.indexes` przy zamknięciu.
+   a synopsa dopiero po wskazaniu karty, dlatego serwer aktualizuje też `search.indexes`. **[?]** Czy to wystarcza (test ręczny, etap 5).
 3. Czy nowy element dodany z zewnątrz do `.scrivx` pojawia się w binderze i w wyszukiwaniu bez dodatkowych kroków.
 
 ## 9. Różnice materiałów względem instrukcji
