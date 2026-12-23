@@ -11,7 +11,7 @@ Używaj projektu testowego skopiowanego z `tests/fixtures/Przykład Testowy.scri
 1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
 2. Skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw `"ProjectRoots": [ "C:\\Pisanie\\Test" ]`.
 3. Dodaj serwer do konfiguracji Claude Desktop (patrz README) i uruchom Claude Desktop ponownie.
-   Oczekiwane: serwer `scrivener` ma 24 narzędzia, w tym 10 zapisujących.
+   Oczekiwane: serwer `scrivener` ma 28 narzędzi, w tym 10 zapisujących.
 4. Scrivener zamknięty. Zapytaj: „Jaki jest stan serwera Scrivenera i jakie widzisz projekty?”.
    Oczekiwane: jeden projekt, stan „zamknięty”, brak ostrzeżeń.
 5. „Pokaż przegląd projektu i liczbę słów w szkicu”. Oczekiwane: razem 119 słów, 107 bez Sceny 3a.
@@ -58,3 +58,16 @@ Tylko na kopii projektu testowego, z `"AllowWrites": true` i zamkniętym Scriven
 6. Dopisz na stronie zdanie, zamknij Scrivenera i poproś o zastąpienie treści strony. Oczekiwane: odmowa z informacją o zmianach autora.
 7. Zgódź się na nadpisanie. Otwórz projekt i sprawdź nową treść, a potem próbną kompilację manuskryptu: strona nie może się w niej pojawić.
 8. Zamknij Scrivenera, poproś o utworzenie drugiej strony i o cofnięcie ostatniej zmiany. Otwórz projekt. Oczekiwane: drugiej strony nie ma.
+
+## Etap 6: snapshoty i kontrola spójności
+
+Tylko odczyt, więc `AllowWrites` nie ma znaczenia. Kroki 1–4 na kopii projektu testowego.
+
+1. W Scrivenerze zrób snapshot Sceny 2 z tytułem „Przed zmianą”. Potem zmień w niej jedno słowo, dopisz akapit i usuń jedno zdanie.
+2. Odczekaj 5 sekund i poproś: „Pokaż snapshoty Sceny 2 i porównaj »Przed zmianą« z bieżącą wersją”.
+   Oczekiwane: dokładnie trzy zmiany z kroku 1 i nic więcej.
+3. Porównaj wynik z porównaniem w panelu snapshotów w Scrivenerze (*Compare*).
+4. Zamknij Scrivenera i poproś o sprawdzenie spójności projektu. Oczekiwane: 0 błędów. Uwagi o sumach kontrolnych lub brakujących
+   katalogach przyślij, jeśli projekt zmieniał tylko Scrivener i serwer.
+5. Poproś o sprawdzenie spójności prawdziwego projektu. Serwer niczego w nim nie zmieni. Oczekiwane: 0 błędów i akceptowalny czas.
+   Wynik zawiera tytuły i UUID, więc usuń je przed wklejeniem do zgłoszenia.

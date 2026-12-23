@@ -1,0 +1,154 @@
+using System.Xml.Linq;
+using Scrivener.Core.Model;
+using Scrivener.Core.Project;
+using Scrivener.Tests.Infrastructure;
+
+namespace Scrivener.Tests.Core;
+
+public sealed class IntegrityCheckTests : IDisposable
+{
+    private const string Orphan = "0B6A8C1E-7F5B-4C67-9B0E-6B1C0D7F3A11";
+
+    private readonly TestProject files = new();
+
+    public IntegrityCheckTests()
+    {
+        // Git nie przechowuje pustych katalogów, które Scrivener tworzy dla pustych dokumentów.
+        foreach (var item in files.Open().Items(includeTrash: true).Where(i => i.Parent is not null))
+        {
+            Directory.CreateDirectory(files.DataFile(item.Id, ""));
+        }
+    }
+
+    public void Dispose() => files.Dispose();
+
+    private IReadOnlyList<IntegrityProblem> Check() => IntegrityCheck.Run(files.Open());
+
+    private void AssertProblem(ProblemSeverity severity, params string[] fragments)
+    {
+        var problem = Assert.Single(Check());
+        Assert.Equal(severity, problem.Severity);
+        Assert.All(fragments, f => Assert.Contains(f, problem.Message, StringComparison.Ordinal));
+    }
+
+    private void EditBinder(Action<XDocument> edit)
+    {
+        var xml = XDocument.Load(files.ScrivxPath);
+        edit(xml);
+        xml.Save(files.ScrivxPath);
+    }
+
+    private static XElement Element(XDocument xml, string id) => xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == id);
+
+    [Fact]
+    public void ProjectFromScrivener_HasNoProblems() => Assert.Empty(Check());
+
+    [Fact]
+    public void DuplicateUuid()
+    {
+        // Scena 2 i 3a wskazują to samo; po Scenie 3a zostaje osierocony katalog.
+        EditBinder(xml => Element(xml, TestProject.Scene3A).SetAttributeValue("UUID", TestProject.Scene2));
+
+        var problems = Check();
+
+        Assert.Equal(2, problems.Count);
+        Assert.Equal(ProblemSeverity.Error, problems[0].Severity);
+        Assert.Contains("Scena 3a: Wspomnienie", problems[0].Message, StringComparison.Ordinal);
+        Assert.Contains($"Osierocony katalog Files/Data/{TestProject.Scene3A}", problems[1].Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, "nie ma UUID")]
+    [InlineData("../../x", "nieprawidłowy UUID")]
+    public void MissingOrInvalidUuid(string? value, string expected)
+    {
+        EditBinder(xml => Element(xml, TestProject.Scene3A).SetAttributeValue("UUID", value));
+
+        Assert.Contains(Check(), p => p.Severity == ProblemSeverity.Error && p.Message.Contains(expected, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MissingDraftFolder()
+    {
+        EditBinder(xml => xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("Type") == "DraftFolder").SetAttributeValue("Type", "Folder"));
+
+        // Zwykły folder musi mieć katalog danych, więc jest też druga uwaga.
+        Assert.Contains(Check(), p => p.Severity == ProblemSeverity.Error && p.Message.Contains("DraftFolder", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MissingFile()
+    {
+        File.Delete(files.DataFile(TestProject.Scene2, "notes.rtf"));
+
+        AssertProblem(ProblemSeverity.Error, "Scena 2", "brakuje pliku notes.rtf");
+    }
+
+    [Theory]
+    [InlineData("content.rtf", "")]
+    [InlineData("notes.rtf", "{\\rtf1 ucięty")]
+    [InlineData("content.comments", "<Comments><Comment>")]
+    [InlineData("synopsis.txt", null)]
+    public void UnreadableFile(string name, string? content)
+    {
+        File.WriteAllBytes(files.DataFile(TestProject.Scene1, name), content is null ? [0xC5, 0x20] : System.Text.Encoding.UTF8.GetBytes(content));
+
+        var problems = Check();
+
+        // Drugi wpis to niezgodna suma kontrolna.
+        Assert.Equal([ProblemSeverity.Error, ProblemSeverity.Warning], problems.Select(p => p.Severity));
+        Assert.All(problems, p => Assert.Contains("Scena 1", p.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ChangedFile()
+    {
+        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "Zmiana spoza Scrivenera");
+
+        AssertProblem(ProblemSeverity.Warning, "Scena 1", "synopsis.txt", "sumę kontrolną");
+    }
+
+    [Fact]
+    public void MissingDataDirectory()
+    {
+        Directory.Delete(files.DataFile(files.Open().Find("Rozdział 1 - Początek").Id, ""));
+
+        AssertProblem(ProblemSeverity.Warning, "Rozdział 1", "nie ma katalogu danych");
+    }
+
+    [Fact]
+    public void OrphanedDataDirectory()
+    {
+        Directory.CreateDirectory(files.DataFile(Orphan, ""));
+        File.Copy(files.DataFile(TestProject.Scene2, "content.rtf"), files.DataFile(Orphan, "content.rtf"));
+
+        AssertProblem(ProblemSeverity.Warning, Orphan, "content.rtf", "Łąka pachniała macierzanką.");
+    }
+
+    [Fact]
+    public void Snapshots_OrphanedUnindexedAndMissing()
+    {
+        var folder = Path.Combine(files.DirectoryPath, "Snapshots", TestProject.Scene2 + ".snapshots");
+        var orphan = Path.Combine(files.DirectoryPath, "Snapshots", Orphan + ".snapshots");
+        Directory.CreateDirectory(orphan);
+        File.Move(Path.Combine(folder, "2026-12-22-12-09-34+0100.rtf"), Path.Combine(orphan, "2026-12-22-12-09-34+0100.rtf"));
+
+        var problems = Check();
+
+        Assert.Equal(3, problems.Count);
+        Assert.Contains("nie ma pliku z treścią", problems[0].Message, StringComparison.Ordinal);
+        Assert.Contains(problems, p => p.Message.Contains("Osierocone snapshoty (1)", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Message.Contains("nie ma wpisu w index.xml", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Check_ChangesNothing()
+    {
+        var before = State();
+        Check();
+        Assert.Equal(before, State());
+
+        Dictionary<string, DateTime> State() => Directory.EnumerateFileSystemEntries(files.DirectoryPath, "*", SearchOption.AllDirectories)
+            .ToDictionary(f => f, File.GetLastWriteTimeUtc);
+    }
+}

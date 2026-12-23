@@ -16,10 +16,11 @@ namespace Scrivener.Core.Project;
 public sealed class ScrivenerProject
 {
     private const int ReadAttempts = 5;
+    private const string SnapshotsSuffix = ".snapshots";
 
     private readonly Lock gate = new();
     private readonly ConcurrentDictionary<string, (FileStamp Stamp, object Value)> cache = new();
-        private (FileStamp Stamp, Snapshot Value)? current;
+    private (FileStamp Stamp, Snapshot Value)? current;
 
     private readonly record struct FileStamp(DateTime Modified, long Length);
 
@@ -123,16 +124,64 @@ public sealed class ScrivenerProject
         (Cached(item, "synopsis.txt", b => Encoding.UTF8.GetString(b).TrimStart('\uFEFF').ReplaceLineEndings("\n")) ?? "").Trim();
 
     public IReadOnlyDictionary<string, DocumentComment> ReadComments(BinderItem item) =>
-        Cached(item, "content.comments", ParseComments) ?? [];
+        Cached(item, "content.comments", b => ParseComments(LoadXml(b).Root)) ?? [];
 
     public int CountWords(BinderItem item) => TextTools.CountWords(ReadContent(item).PlainText);
 
-    private static Dictionary<string, DocumentComment> ParseComments(byte[] xml)
+    /// <summary>UUID dokumentów, które mają katalog snapshotów, także usuniętych z bindera.</summary>
+    public IReadOnlyList<string> SnapshotDocumentIds()
+    {
+        var directory = Path.Combine(DirectoryPath, "Snapshots");
+        return Directory.Exists(directory)
+            ? [.. Directory.EnumerateDirectories(directory, "*" + SnapshotsSuffix)
+                .Select(d => Path.GetFileName(d)[..^SnapshotsSuffix.Length]).Where(IsUuid).Order(StringComparer.OrdinalIgnoreCase)]
+            : [];
+    }
+
+    /// <summary>Snapshoty dokumentu od najstarszego: wpisy z indeksu i pliki bez wpisu.</summary>
+    public IReadOnlyList<DocumentSnapshot> Snapshots(string documentId)
+    {
+        if (!IsUuid(documentId) || !Directory.Exists(SnapshotsDirectory(documentId)))
+        {
+            return [];
+        }
+
+        var stamps = Directory.EnumerateFiles(SnapshotsDirectory(documentId), "*.rtf")
+            .Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var entries = SnapshotEntries(documentId);
+        return [.. entries.Select(e => new DocumentSnapshot(documentId, e.Stamp, e.Title, stamps.Contains(e.Stamp)))
+            .Concat(stamps.Except(entries.Select(e => e.Stamp), StringComparer.OrdinalIgnoreCase)
+                .Select(s => new DocumentSnapshot(documentId, s, null, true)))
+            .OrderBy(s => s.Stamp, StringComparer.Ordinal)];
+    }
+
+    /// <summary>Znajduje snapshot po identyfikatorze z <see cref="DocumentSnapshot.Id"/>.</summary>
+    public DocumentSnapshot FindSnapshot(string snapshotId)
+    {
+        var id = snapshotId.Trim();
+        return Snapshots(id.Split('/')[0]).FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ScrivenerException($"Nie znaleziono snapshotu „{snapshotId}”. Użyj list_snapshots, żeby zobaczyć identyfikatory.");
+    }
+
+    public RtfDocument ReadSnapshot(DocumentSnapshot snapshot) =>
+        Cached(Path.Combine(SnapshotsDirectory(snapshot.DocumentId), snapshot.Stamp + ".rtf"), b => RtfDocument.Parse(b), $"snapshot {snapshot.Id}")
+        ?? throw new ScrivenerException($"Snapshot {snapshot.Id} ma wpis w indeksie, ale nie ma pliku z treścią.");
+
+    public IReadOnlyDictionary<string, DocumentComment> ReadSnapshotComments(DocumentSnapshot snapshot) =>
+        SnapshotEntries(snapshot.DocumentId).FirstOrDefault(e => e.Stamp == snapshot.Stamp)?.Comments
+        ?? new Dictionary<string, DocumentComment>();
+
+    internal static XDocument LoadXml(byte[] xml)
     {
         using var stream = new MemoryStream(xml);
         using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+        return XDocument.Load(reader);
+    }
+
+    internal static Dictionary<string, DocumentComment> ParseComments(XElement? container)
+    {
         var result = new Dictionary<string, DocumentComment>();
-        foreach (var comment in XDocument.Load(reader).Root?.Elements("Comment") ?? [])
+        foreach (var comment in container?.Elements("Comment") ?? [])
         {
             var id = (string?)comment.Attribute("ID") ?? "";
             var text = RtfDocument.Parse(Encoding.Latin1.GetBytes(comment.Value.TrimStart())).PlainText;
@@ -142,11 +191,18 @@ public sealed class ScrivenerProject
         return result;
     }
 
+    /// <summary>UUID pochodzi z pliku i staje się nazwą katalogu, więc musi być prawdziwym GUID-em.</summary>
+    internal static bool IsUuid(string value) => Guid.TryParseExact(value, "D", out _);
+
+    private string SnapshotsDirectory(string documentId) => Path.Combine(DirectoryPath, "Snapshots", documentId + SnapshotsSuffix);
+
+    private SnapshotEntry[] SnapshotEntries(string documentId) =>
+        Cached(Path.Combine(SnapshotsDirectory(documentId), "index.xml"), SnapshotIndex.Parse, $"indeks snapshotów dokumentu {documentId}") ?? [];
+
     private T? Cached<T>(BinderItem item, string fileName, Func<byte[], T> parse)
         where T : class
     {
-        // UUID pochodzi z pliku i staje się nazwą katalogu, więc musi być prawdziwym GUID-em.
-        if (!Guid.TryParseExact(item.Id, "D", out _))
+        if (!IsUuid(item.Id))
         {
             return null;
         }

@@ -1,0 +1,241 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Scrivener.Core.Text;
+
+/// <summary>
+/// Różnica dwóch tekstów: najpierw akapit po akapicie, a w zmienionym miejscu słowo po słowie.
+/// Akapit prozy bywa długi, więc samo wskazanie zmienionego akapitu nie pokazałoby zmiany.
+/// </summary>
+public static partial class TextDiff
+{
+    /// <summary>Powyżej tylu porównań szczegółowe porównanie kosztowałoby za dużo pamięci; blok jest wtedy pokazany w całości.</summary>
+    private const long MaxCells = 16_000_000;
+
+    /// <summary>Przy mniejszym podobieństwie zmiany słowo po słowie są nieczytelne.</summary>
+    private const double MinSimilarity = 0.4;
+
+    private enum Kind
+    {
+        Same,
+        Removed,
+        Added,
+    }
+
+    private readonly record struct Piece(Kind Kind, string Text);
+
+    /// <summary>
+    /// Pusty wynik oznacza identyczne teksty. Wiersze: <c>- </c> usunięty, <c>+ </c> dodany,
+    /// <c>~ </c> zmieniony, z wstawkami <c>[-usunięte-]</c> i <c>{+dodane+}</c>; <c>¶</c> to granica akapitu.
+    /// </summary>
+    public static string Render(string before, string after)
+    {
+        if (before == after)
+        {
+            return "";
+        }
+
+        var output = new StringBuilder();
+        var pieces = Compare(Lines(before), Lines(after));
+        var index = 0;
+        while (index < pieces.Count)
+        {
+            var end = index;
+            var same = pieces[index].Kind == Kind.Same;
+            while (end < pieces.Count && (pieces[end].Kind == Kind.Same) == same)
+            {
+                end++;
+            }
+
+            var block = pieces[index..end];
+            if (same)
+            {
+                AppendContext(output, block, index > 0, end < pieces.Count);
+            }
+            else
+            {
+                AppendChange(output, Texts(block, Kind.Removed), Texts(block, Kind.Added));
+            }
+
+            index = end;
+        }
+
+        return output.ToString().TrimEnd('\n');
+    }
+
+    private static string[] Lines(string text) => text.Length == 0 ? [] : text.Split('\n');
+
+    private static List<string> Texts(List<Piece> pieces, Kind kind) => [.. pieces.Where(p => p.Kind == kind).Select(p => p.Text)];
+
+    /// <summary>Po jednym akapicie bez zmian przy każdej różnicy, reszta tylko policzona.</summary>
+    private static void AppendContext(StringBuilder output, List<Piece> block, bool changeBefore, bool changeAfter)
+    {
+        var head = changeBefore ? 1 : 0;
+        var tail = changeAfter ? 1 : 0;
+        var hidden = block.Count - head - tail;
+        for (var i = 0; i < block.Count; i++)
+        {
+            if (hidden <= 0 || i < head || i >= block.Count - tail)
+            {
+                output.Append("  ").Append(block[i].Text).Append('\n');
+            }
+            else if (i == head)
+            {
+                output.Append("  … bez zmian, akapitów: ").Append(hidden).Append('\n');
+            }
+        }
+    }
+
+    private static void AppendChange(StringBuilder output, List<string> removed, List<string> added)
+    {
+        if (removed.Count > 0 && added.Count > 0 && CompareWords(removed, added) is { } words)
+        {
+            AppendWords(output, words);
+            return;
+        }
+
+        foreach (var line in removed)
+        {
+            output.Append("- ").Append(line).Append('\n');
+        }
+
+        foreach (var line in added)
+        {
+            output.Append("+ ").Append(line).Append('\n');
+        }
+    }
+
+    private static List<Piece>? CompareWords(List<string> removed, List<string> added)
+    {
+        string[] before = [.. Tokens().Matches(string.Join('\n', removed)).Select(m => m.Value)];
+        string[] after = [.. Tokens().Matches(string.Join('\n', added)).Select(m => m.Value)];
+        var pieces = Compare(before, after);
+        var common = 2.0 * pieces.Where(p => p.Kind == Kind.Same && !string.IsNullOrWhiteSpace(p.Text)).Sum(p => p.Text.Length);
+        var total = before.Concat(after).Where(t => !string.IsNullOrWhiteSpace(t)).Sum(t => t.Length);
+        return total > 0 && common / total >= MinSimilarity ? Smooth(pieces) : null;
+    }
+
+    /// <summary>Spacja między dwoma zmienionymi słowami należy do zmiany, żeby zmienione zdanie było jedną wstawką.</summary>
+    private static List<Piece> Smooth(List<Piece> pieces)
+    {
+        var result = new List<Piece>();
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            if (i > 0 && i < pieces.Count - 1 && pieces[i] is { Kind: Kind.Same, Text: " " }
+                && pieces[i - 1].Kind != Kind.Same && pieces[i + 1].Kind != Kind.Same)
+            {
+                result.Add(new Piece(Kind.Removed, " "));
+                result.Add(new Piece(Kind.Added, " "));
+            }
+            else
+            {
+                result.Add(pieces[i]);
+            }
+        }
+
+        return result;
+    }
+
+    private static void AppendWords(StringBuilder output, List<Piece> pieces)
+    {
+        output.Append("~ ");
+        var index = 0;
+        while (index < pieces.Count)
+        {
+            if (pieces[index].Kind == Kind.Same)
+            {
+                output.Append(pieces[index].Text == "\n" ? "\n~ " : pieces[index].Text);
+                index++;
+                continue;
+            }
+
+            var end = index;
+            while (end < pieces.Count && pieces[end].Kind != Kind.Same)
+            {
+                end++;
+            }
+
+            var block = pieces[index..end];
+            AppendMarked("[-", string.Concat(Texts(block, Kind.Removed)), "-]");
+            AppendMarked("{+", string.Concat(Texts(block, Kind.Added)), "+}");
+            index = end;
+        }
+
+        output.Append('\n');
+
+        void AppendMarked(string open, string text, string close)
+        {
+            if (text.Length > 0)
+            {
+                output.Append(open).Append(text.Replace("\n", "¶", StringComparison.Ordinal)).Append(close);
+            }
+        }
+    }
+
+    /// <summary>Najdłuższy wspólny podciąg, po odcięciu wspólnego początku i końca.</summary>
+    private static List<Piece> Compare(string[] before, string[] after)
+    {
+        var start = 0;
+        while (start < before.Length && start < after.Length && before[start] == after[start])
+        {
+            start++;
+        }
+
+        var end = 0;
+        while (end < before.Length - start && end < after.Length - start && before[^(end + 1)] == after[^(end + 1)])
+        {
+            end++;
+        }
+
+        var result = before[..start].Select(t => new Piece(Kind.Same, t)).ToList();
+        CompareMiddle(result, before.AsSpan(start..^end), after.AsSpan(start..^end));
+        result.AddRange(before[^end..].Select(t => new Piece(Kind.Same, t)));
+        return result;
+    }
+
+    private static void CompareMiddle(List<Piece> result, ReadOnlySpan<string> before, ReadOnlySpan<string> after)
+    {
+        int i = 0, j = 0;
+        if ((before.Length + 1L) * (after.Length + 1L) <= MaxCells)
+        {
+            var common = new int[before.Length + 1, after.Length + 1];
+            for (var x = before.Length - 1; x >= 0; x--)
+            {
+                for (var y = after.Length - 1; y >= 0; y--)
+                {
+                    common[x, y] = before[x] == after[y] ? common[x + 1, y + 1] + 1 : Math.Max(common[x + 1, y], common[x, y + 1]);
+                }
+            }
+
+            while (i < before.Length && j < after.Length)
+            {
+                if (before[i] == after[j])
+                {
+                    result.Add(new Piece(Kind.Same, before[i++]));
+                    j++;
+                }
+                else if (common[i + 1, j] >= common[i, j + 1])
+                {
+                    result.Add(new Piece(Kind.Removed, before[i++]));
+                }
+                else
+                {
+                    result.Add(new Piece(Kind.Added, after[j++]));
+                }
+            }
+        }
+
+        while (i < before.Length)
+        {
+            result.Add(new Piece(Kind.Removed, before[i++]));
+        }
+
+        while (j < after.Length)
+        {
+            result.Add(new Piece(Kind.Added, after[j++]));
+        }
+    }
+
+    [GeneratedRegex(@"\n|[^\S\n]+|[\p{L}\p{M}\p{N}]+|[^\s\p{L}\p{M}\p{N}]")]
+    private static partial Regex Tokens();
+}
