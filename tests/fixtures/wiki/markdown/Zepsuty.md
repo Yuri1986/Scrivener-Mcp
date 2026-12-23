@@ -1,0 +1,4 @@
+---
+title: [niezamknięta
+---
+Treść ocalała.

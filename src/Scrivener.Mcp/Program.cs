@@ -41,6 +41,7 @@ builder.Services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetecto
 builder.Services.AddSingleton(sp => new ProjectAccess(
     sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<IScrivenerProcessDetector>()));
 builder.Services.AddSingleton<ProjectSession>();
+builder.Services.AddSingleton<WikiSession>();
 builder.Services.AddSingleton<IFileWriter, AtomicFileWriter>();
 builder.Services.AddSingleton(sp => new WritePolicy(
     sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<ProjectAccess>()));

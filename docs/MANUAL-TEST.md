@@ -11,7 +11,7 @@ Używaj projektu testowego skopiowanego z `tests/fixtures/Przykład Testowy.scri
 1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
 2. Skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw `"ProjectRoots": [ "C:\\Pisanie\\Test" ]`.
 3. Dodaj serwer do konfiguracji Claude Desktop (patrz README) i uruchom Claude Desktop ponownie.
-   Oczekiwane: serwer `scrivener` ma 28 narzędzi, w tym 10 zapisujących.
+   Oczekiwane: serwer `scrivener` ma 31 narzędzi, w tym 10 zapisujących.
 4. Scrivener zamknięty. Zapytaj: „Jaki jest stan serwera Scrivenera i jakie widzisz projekty?”.
    Oczekiwane: jeden projekt, stan „zamknięty”, brak ostrzeżeń.
 5. „Pokaż przegląd projektu i liczbę słów w szkicu”. Oczekiwane: razem 119 słów, 107 bez Sceny 3a.
@@ -71,3 +71,11 @@ Tylko odczyt, więc `AllowWrites` nie ma znaczenia. Kroki 1–4 na kopii projekt
    katalogach przyślij, jeśli projekt zmieniał tylko Scrivener i serwer.
 5. Poproś o sprawdzenie spójności prawdziwego projektu. Serwer niczego w nim nie zmieni. Oczekiwane: 0 błędów i akceptowalny czas.
    Wynik zawiera tytuły i UUID, więc usuń je przed wklejeniem do zgłoszenia.
+
+## Etap 7, część 1: odczyt wiki
+
+1. Skopiuj `tests/fixtures/wiki/wikilinks` do `C:\Pisanie\TestWiki`. W `appsettings.json` ustaw `"WikiRoot": "C:\\Pisanie\\TestWiki"`
+   i `"WikiDialect": "wikilinks"`. Uruchom Claude Desktop ponownie.
+2. „Jakie artykuły są w wiki?”. Oczekiwane: 4 artykuły, przy „Postacie/Ala.md” trzy tagi.
+3. „Przeczytaj z wiki artykuł o Ali”. Oczekiwane: treść dosłowna, a na liście linków jeden nieistniejący artykuł.
+4. Wskaż w `WikiRoot` prawdziwą wiki i wybierz dialekt. Sprawdź liczbę artykułów i linki w kilku z nich. Serwer niczego tam nie zapisuje.

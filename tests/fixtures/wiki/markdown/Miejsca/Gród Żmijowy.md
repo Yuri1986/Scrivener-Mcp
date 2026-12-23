@@ -1,0 +1,1 @@
+﻿Plik z BOM, bez front-matter i bez końcowej nowej linii
