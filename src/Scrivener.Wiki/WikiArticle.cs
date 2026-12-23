@@ -17,6 +17,8 @@ public sealed class WikiArticle
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
+    private YamlMappingNode? fields;
+
     private WikiArticle(string path, bool hasBom, string frontMatter, string body)
     {
         Path = path;
@@ -84,6 +86,7 @@ public sealed class WikiArticle
         var fields = root as YamlMappingNode;
         return new WikiArticle(path, hasBom, text[..length], text[length..])
         {
+            fields = fields,
             Title = Scalar(fields, "title") is { Length: > 0 } title ? title : name,
             Summary = Scalar(fields, "summary") ?? "",
             Tags = ReadTags(Field(fields, "tags")),
@@ -113,10 +116,43 @@ public sealed class WikiArticle
             ("last_sync", $"\"{time.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}\""), ("sync_hash", SyncHash),
         ]);
         var linked = Parse(Path, Bytes(text));
-        return linked.Link?.DocumentId == documentId && linked.Unlinked == Unlinked && linked.Title == Title && linked.Summary == Summary
-            && linked.Tags.SequenceEqual(Tags)
+        return linked.Link?.DocumentId == documentId && linked.Unlinked == Unlinked && SameFields(linked, "scrivener")
             ? linked
             : throw new ScrivenerException($"Front-matter artykułu {Path} ma układ, w którym nie da się bezpiecznie dopisać powiązania.");
+    }
+
+    /// <summary>Artykuł z nową treścią i polami. <c>null</c> zostawia pole bez zmian; pozostałe pola nie zmieniają się nigdy, co jest sprawdzane.</summary>
+    public WikiArticle With(string body, string? title, string? summary, IReadOnlyList<string>? tags)
+    {
+        var text = FrontMatter + body;
+        var changed = new List<string>();
+        Set("title", title, t => [$"title: {YamlText.Scalar(t)}"]);
+        Set("summary", summary, s => s.Length == 0 ? null : [$"summary: {YamlText.Scalar(s)}"]);
+        Set("tags", tags, t => t.Count == 0 ? null : ["tags:", .. t.Select(k => $"  - {YamlText.Scalar(k)}")]);
+        var result = Parse(Path, Bytes(text));
+        return result.FrontMatterError is null && result.Body == body && SameFields(result, [.. changed])
+            && (title is null || result.Title == title) && (summary is null || result.Summary == summary)
+            && (tags is null || result.Tags.SequenceEqual(tags))
+            ? result
+            : throw new ScrivenerException($"Front-matter artykułu {Path} ma układ, w którym nie da się bezpiecznie zmienić pól: {string.Join(", ", changed)}.");
+
+        void Set<T>(string name, T? value, Func<T, IReadOnlyList<string>?> lines)
+            where T : class
+        {
+            if (value is not null)
+            {
+                text = Core.Text.FrontMatter.SetField(text, text.Length > body.Length, name, lines(value));
+                changed.Add(name);
+            }
+        }
+    }
+
+    private bool SameFields(WikiArticle other, params string[] except)
+    {
+        return Others(fields).SequenceEqual(Others(other.fields));
+
+        IEnumerable<KeyValuePair<YamlNode, YamlNode>> Others(YamlMappingNode? node) =>
+            (node?.Children ?? Enumerable.Empty<KeyValuePair<YamlNode, YamlNode>>()).Where(f => f.Key is not YamlScalarNode { Value: { } key } || !except.Contains(key));
     }
 
     public WikiArticle WithoutLink() => Parse(Path, Bytes(Core.Text.FrontMatter.RemoveLink(Text)));

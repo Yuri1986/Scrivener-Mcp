@@ -10,7 +10,7 @@ To reguła egzekwowana w kodzie (`WritePolicy`), nie tylko w opisach narzędzi.
 
 Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 
-> Status: **etap 7, część 2.** Serwer czyta projekt, snapshoty i wiki, sprawdza spójność, zapisuje synopsy, notatki i metadane oraz tworzy własne strony. Artykuły wiki można zaimportować do projektu i odwrotnie; aktualizacja już powiązanych jest w przygotowaniu.
+> Status: **wszystkie etapy gotowe.** Serwer czyta projekt, snapshoty i wiki, sprawdza spójność, zapisuje synopsy, notatki i metadane oraz tworzy własne strony. Artykuły wiki wymienia z projektem w obie strony.
 > Format projektu Scrivenera na Windows opisuje [docs/FORMAT.md](docs/FORMAT.md).
 
 ## Narzędzia
@@ -31,6 +31,8 @@ Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 | `set_label`, `set_status`, `add_keywords`, `remove_keywords`, `set_custom_metadata` | metadane; tylko nowe keywordy mogą powstać automatycznie |
 | `create_page`, `update_page` | strony w Markdown w folderze „Od Claude” (`InboxFolderTitle`), zawsze poza manuskryptem |
 | `import_from_wiki`, `export_to_wiki`, `unlink` | dokument z artykułu, nowy artykuł z dokumentu spoza manuskryptu, usunięcie powiązania |
+| `link_status` | stan powiązań: zgodne, do pull, do push, konflikt, zerwane |
+| `pull_from_wiki`, `push_to_wiki` | aktualizacja powiązanej pary; push najpierw pokazuje podgląd, a konflikt niczego nie nadpisuje |
 | `undo_last_change` | cofa ostatnią zmianę zapisaną przez serwer |
 
 Dokument można wskazać przez UUID, tytuł albo ścieżkę w binderze. Długie wyniki są dzielone na strony (`MaxResultChars`).

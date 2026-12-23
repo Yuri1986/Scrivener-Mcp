@@ -3,7 +3,7 @@
 Wiki to katalog `WikiRoot` z plikami Markdown w UTF-8. Serwer nie zakłada żadnego konkretnego programu. Składnię, która zależy
 od narzędzia, opisuje dialekt (`WikiDialect`).
 
-Serwer czyta wiki, importuje artykuły do projektu i tworzy nowe z dokumentów. Aktualizacja powiązanych par dojdzie w ostatniej części etapu 7.
+Wiki jest źródłem prawdy: pull jest rutyną, a push do istniejącego artykułu wymaga potwierdzenia.
 
 ## Pliki
 
@@ -66,3 +66,25 @@ Przypisy i komentarze trafiają do artykułu jako przypisy Markdown `[^1]`. Impo
 - Import i eksport zmieniają obie strony w jednym zapisie z kopią i wpisem w dzienniku. `undo_last_change` cofa obie strony.
   Folder wiki utworzony przy eksporcie zostaje wtedy pusty.
 - Eksport nie nadpisuje istniejącego artykułu. Nazwy niedozwolone na Windows są odrzucane.
+
+## Aktualizacja powiązanych par
+
+Serwer porównuje obie strony ze stanem z ostatniej wymiany. Po stronie Scrivenera liczą się treść, synopsa, keywordy i tytuł,
+a po stronie wiki cały artykuł bez bloku `scrivener:`.
+
+| Zmieniło się | `link_status` | `pull_from_wiki` | `push_to_wiki` |
+| --- | --- | --- | --- |
+| nic | zsynchronizowane | nic nie robi | nic nie robi |
+| wiki | do pull | aktualizuje dokument | odmowa bez `force` |
+| Scrivener | do świadomego push | odmowa bez `force` | podgląd, zapis z `confirm=true` |
+| obie strony | konflikt | kopia konfliktowa i różnica | podgląd, a z `confirm=true` kopia konfliktowa |
+
+- Kopia konfliktowa `<nazwa>.conflict-<czas>.md` zawiera wersję ze Scrivenera. Po decyzji autora `pull_from_wiki` z `force=true`
+  zostawia wersję z wiki, a `push_to_wiki` z `confirm=true` i `force=true` wersję ze Scrivenera. Kopię autor usuwa sam.
+- Push zmienia tylko te akapity i pola, które zmieniły się w Scrivenerze. Pozostałe zachowują oryginalny zapis z odstępami.
+  Zmieniony akapit dostaje zapis serwera, np. `*kursywa*` zamiast `_kursywa_`, a wiersze dalszego ciągu punktu łączą się w jeden.
+- Pull zmienia treść, synopsę i keywordy. Tytułów w binderze serwer nie zmienia i tylko zgłasza różnicę.
+- Pull działa wyłącznie w folderze `WikiFolderTitle`. Dokument wyeksportowany z innego miejsca trzeba tam najpierw przenieść w Scrivenerze.
+- Pull odmawia, gdy dokument ma przypisy lub komentarze Scrivenera, bo zastąpienie treści by je usunęło.
+- Dokument przeniesiony do manuskryptu przestaje być wymieniany w obie strony.
+- Bez dziennika zmian artykuł, którego skrót zgadza się z `sync_hash`, jest stanem odniesienia. W przeciwnym razie powiązanie jest zerwane.

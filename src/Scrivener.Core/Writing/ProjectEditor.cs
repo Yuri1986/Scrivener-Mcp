@@ -6,6 +6,7 @@ using Scrivener.Core.IO;
 using Scrivener.Core.Model;
 using Scrivener.Core.Project;
 using Scrivener.Core.Rtf;
+using Scrivener.Core.Text;
 
 namespace Scrivener.Core.Writing;
 
@@ -17,6 +18,15 @@ public sealed record PageResult(string Id, string Document, ChangeEntry? Entry, 
 {
     public IReadOnlyList<string> CreatedKeywords { get; init; } = [];
 }
+
+/// <summary>Artykuł wiki do zapisania w powiązanym dokumencie.</summary>
+/// <param name="WikiPath">Ścieżka artykułu względem katalogu wiki.</param>
+/// <param name="Body">Treść w Markdown.</param>
+/// <param name="Summary">Synopsa.</param>
+/// <param name="Tags">Keywordy; nieznane powstaną w projekcie.</param>
+/// <param name="Base">Artykuł bez bloku <c>scrivener:</c>.</param>
+/// <param name="Content">Plik artykułu z zapisanym powiązaniem.</param>
+public sealed record ArticleContent(string WikiPath, string Body, string Summary, IReadOnlyList<string> Tags, string Base, byte[] Content);
 
 /// <summary>Artykuł wiki do utworzenia w projekcie.</summary>
 /// <param name="DocumentId">UUID nowego dokumentu, już wpisany w <paramref name="Content"/>.</param>
@@ -180,7 +190,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         var known = project.Definitions.Keywords;
         List<string> keywords = [.. names.Select(n => known.FirstOrDefault(k => Same(k.Title, n))?.Title ?? n)];
         List<string> created = [];
-        var state = new WikiState(article.WikiPath, article.Base, Rendered(project, body), synopsis, keywords);
+        var state = new WikiState(article.WikiPath, article.Base, Rendered(project, body), synopsis, keywords, name);
         var request = new ChangeRequest("import_from_wiki", WriteOperation.ImportFromWiki, article.DocumentId, path, "artykuł wiki", "", body, state);
         var entry = Write(project, request, plan =>
         {
@@ -202,8 +212,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     /// <summary>Zapisuje nowy artykuł wiki utworzony z dokumentu i powiązanie w projekcie.</summary>
     public ChangeEntry? ExportArticle(ScrivenerProject project, BinderItem item, string wikiPath, byte[] content, string article)
     {
-        var state = new WikiState(
-            wikiPath, article, project.ReadContent(item).ToMarkdown(project.ReadComments(item)), project.ReadSynopsis(item), project.Definitions.KeywordsOf(item));
+        var state = CurrentState(project, item, wikiPath, article);
         return EditLink(project, item, "export_to_wiki", WriteOperation.ExportToWiki, wikiPath, wikiPath, content, state);
     }
 
@@ -214,6 +223,72 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     /// <param name="content">Artykuł bez powiązania; <c>null</c> = nie zmieniaj go.</param>
     public ChangeEntry? Unlink(ScrivenerProject project, BinderItem item, string wikiPath, byte[]? content) =>
         EditLink(project, item, "unlink", WriteOperation.UnlinkFromWiki, null, wikiPath, content, null);
+
+    /// <summary>Stan dokumentu w tej chwili, razem z podanym stanem artykułu.</summary>
+    public static WikiState CurrentState(ScrivenerProject project, BinderItem item, string wikiPath, string article) => new(
+        wikiPath, article, project.ReadContent(item).ToMarkdown(project.ReadComments(item)), project.ReadSynopsis(item),
+        project.Definitions.KeywordsOf(item), item.Title);
+
+    /// <summary>Stan, jaki dokument ma po zapisaniu w nim artykułu.</summary>
+    public static WikiState StateFrom(ScrivenerProject project, string title, ArticleContent article)
+    {
+        var known = project.Definitions.Keywords;
+        return new WikiState(
+            article.WikiPath, article.Base, Rendered(project, Lines(article.Body).Trim('\n')), Lines(article.Summary).Trim(),
+            article.Tags.Count == 0 ? [] : [.. Names(article.Tags).Select(n => known.FirstOrDefault(k => Same(k.Title, n))?.Title ?? n)], title);
+    }
+
+    public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => writer.LastExchange(project, item.Id);
+
+    /// <summary>Zastępuje treść, synopsę i keywordy dokumentu tymi z artykułu. Tytułu serwer nie zmienia.</summary>
+    public PageResult PullArticle(ScrivenerProject project, BinderItem item, ArticleContent article)
+    {
+        if (project.ReadComments(item).Count > 0)
+        {
+            throw new ScrivenerException($"Dokument „{item.Title}” ma komentarze lub przypisy, a zastąpienie treści by je usunęło.");
+        }
+
+        var state = StateFrom(project, item.Title, article);
+        var body = Lines(article.Body).Trim('\n');
+        VerifyCharacters(state.Synopsis);
+        var known = project.Definitions.Keywords;
+        List<string> created = [.. state.Keywords.Where(n => !known.Any(k => k.Title == n))];
+        created.ForEach(n => VerifyCharacters(n));
+        var before = project.ReadContent(item).ToMarkdown();
+        var request = new ChangeRequest("pull_from_wiki", WriteOperation.PullFromWiki, item.Id, item.Path, "artykuł wiki", before, body, state);
+        var entry = Write(project, request, plan =>
+        {
+            var scrivx = Path.GetFileName(project.ScrivxPath);
+            var editor = new ScrivxEditor(plan.Read(scrivx)!);
+            editor.SetKeywords(item.Id, [.. state.Keywords.Select(k => known.FirstOrDefault(d => d.Title == k)?.Id ?? editor.AddKeywordDefinition(k))]);
+            editor.Touch(item.Id, clock.GetLocalNow());
+            plan.Write(scrivx, editor.ToBytes());
+            var content = plan.Read(DataFile(item, "content.rtf"));
+            if (body.Length > 0 || content is not null)
+            {
+                WritePage(project, plan, item.Id, body, content ?? Template(project, plan, null, PageTemplates));
+            }
+
+            if (state.Synopsis != project.ReadSynopsis(item))
+            {
+                plan.Write(DataFile(item, "synopsis.txt"), state.Synopsis.Length == 0 ? null : Encoding.UTF8.GetBytes(state.Synopsis));
+            }
+
+            plan.Write(WikiPaths.Prefix + article.WikiPath, article.Content);
+        });
+        return new PageResult(item.Id, item.Path, entry, []) { CreatedKeywords = created };
+    }
+
+    /// <summary>Zapisuje w istniejącym artykule zmiany z dokumentu. Projekt się nie zmienia.</summary>
+    public ChangeEntry? PushArticle(ScrivenerProject project, BinderItem item, string wikiPath, string before, string after, byte[] content) => Write(
+        project,
+        new ChangeRequest("push_to_wiki", WriteOperation.PushToWiki, item.Id, item.Path, "artykuł wiki", before, after, CurrentState(project, item, wikiPath, after)),
+        plan => plan.Write(WikiPaths.Prefix + wikiPath, content));
+
+    /// <summary>Zapisuje wersję ze Scrivenera obok artykułu. Żadnej ze stron nie zmienia.</summary>
+    public ChangeEntry? SaveConflict(ScrivenerProject project, BinderItem item, string tool, string path, string article) => Write(
+        project, new ChangeRequest(tool, WriteOperation.SaveWikiConflict, item.Id, item.Path, "kopia konfliktowa", "", article),
+        plan => plan.Write(WikiPaths.Prefix + path, Encoding.UTF8.GetBytes(article)));
 
     private ChangeEntry? EditLink(
         ScrivenerProject project, BinderItem item, string tool, WriteOperation operation, string? link, string wikiPath, byte[]? content, WikiState? state)
@@ -285,12 +360,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     }
 
     /// <summary>Markdown, jaki serwer odczyta z dokumentu zapisanego z <paramref name="markdown"/>.</summary>
-    private static string Rendered(ScrivenerProject project, string markdown)
-    {
-        var (rtf, styles) = RtfWriter.FromMarkdown(markdown, null, project.Styles);
-        var ids = styles is null ? [] : StyleSheet.ParseIds(styles);
-        return RtfDocument.Parse(rtf, n => n < ids.Length && project.Styles.IsBlockQuote(ids[n])).ToMarkdown();
-    }
+    private static string Rendered(ScrivenerProject project, string markdown) => MarkdownMerge.Render(markdown, project.Styles).ToMarkdown();
 
     /// <summary>Dodaje dokument i brakujące foldery nad nim. Zwraca tytuły utworzonych folderów.</summary>
     private List<string> AddPage(

@@ -52,6 +52,7 @@ builder.Services.AddSingleton(sp => new ProjectEditor(
     sp.GetRequiredService<ProjectWriter>(), sp.GetRequiredService<IOptions<ServerOptions>>().Value, TimeProvider.System));
 
 builder.Services.AddSingleton(sp => new WikiExchange(sp.GetRequiredService<ProjectEditor>(), TimeProvider.System));
+builder.Services.AddSingleton(sp => new WikiSync(sp.GetRequiredService<ProjectEditor>(), TimeProvider.System));
 
 // Wyniki narzędzi bez escapowania polskich znaków (\u0105 itd.), żeby Claude widział czysty tekst.
 var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)

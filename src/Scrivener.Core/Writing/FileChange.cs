@@ -18,5 +18,7 @@ public enum WriteOperation
     ImportFromWiki,
     PullFromWiki,
     ExportToWiki,
+    PushToWiki,
+    SaveWikiConflict,
     UnlinkFromWiki,
 }

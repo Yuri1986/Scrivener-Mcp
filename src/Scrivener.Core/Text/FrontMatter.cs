@@ -46,6 +46,32 @@ public static partial class FrontMatter
             : text.Insert(yaml.Index + yaml.Length, block);
     }
 
+    /// <summary>Zastępuje, dodaje albo (przy <c>null</c>) usuwa pole najwyższego poziomu. Pozostałe wiersze zostają bez zmian.</summary>
+    /// <param name="text">Cały artykuł.</param>
+    /// <param name="exists">Czy artykuł ma front-matter.</param>
+    /// <param name="name">Nazwa pola.</param>
+    /// <param name="lines">Wiersze YAML razem z nazwą pola.</param>
+    public static string SetField(string text, bool exists, string name, IReadOnlyList<string>? lines)
+    {
+        var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var field = string.Concat((lines ?? []).Select(l => l + newLine));
+        if (!exists)
+        {
+            return field.Length == 0 ? text : $"---{newLine}{field}---{newLine}{text}";
+        }
+
+        var yaml = Pattern().Match(text).Groups["yaml"];
+        // Lista może być bez wcięcia, a tekst wielowierszowy zawierać puste wiersze.
+        var old = Regex.Match(yaml.Value, $@"^{Regex.Escape(name)}[ \t]*:[^\n]*\n(?:(?:[ \t]+|-[ \t])[^\n]*\n|[ \t]*\r?\n(?=[ \t]+\S))*", RegexOptions.Multiline);
+        if (old.Success)
+        {
+            return text.Remove(yaml.Index + old.Index, old.Length).Insert(yaml.Index + old.Index, field);
+        }
+
+        var link = LinkBlock().Match(yaml.Value);
+        return text.Insert(yaml.Index + (link.Success ? link.Index : yaml.Length), field);
+    }
+
     [GeneratedRegex(@"\A---[ \t]*\r?\n(?<yaml>(?:.*?\n)??)(?:---|\.\.\.)[ \t]*(?:\r?\n|\z)", RegexOptions.Singleline)]
     private static partial Regex Pattern();
 
