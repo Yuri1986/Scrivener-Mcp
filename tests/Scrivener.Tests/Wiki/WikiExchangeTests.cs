@@ -5,6 +5,7 @@ using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
 using Scrivener.Core.Project;
 using Scrivener.Core.Writing;
+using Scrivener.Mcp.Hosting;
 using Scrivener.Tests.Infrastructure;
 using Scrivener.Wiki;
 
@@ -425,6 +426,32 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Contains(expected, store.Read(Ala).Body, StringComparison.Ordinal);
         Assert.Contains(expected, project.ReadContent(project.Find(id)).PlainText, StringComparison.Ordinal);
         Assert.Equal(LinkState.Synced, State(id));
+    }
+
+    [Fact]
+    public void Reminder_FollowsTheStateOfThePair()
+    {
+        var reminder = new WikiReminder(new WikiSession(Microsoft.Extensions.Options.Options.Create(Options)), Sync);
+        Assert.Null(reminder.Pending(project));
+        var id = Imported();
+        Assert.Null(reminder.For(project, id));
+        Assert.Null(reminder.Pending(project));
+        Assert.Null(reminder.For(project, TestProject.Scene1));
+
+        new ProjectEditor(writer, Options, TimeProvider.System).SetSynopsis(project, id, "Nowa synopsa");
+        Assert.Contains("push_to_wiki", reminder.For(project, id), StringComparison.Ordinal);
+        Assert.Contains("do przeniesienia do wiki: 1", reminder.Pending(project), StringComparison.Ordinal);
+
+        writer.UndoLast(project);
+        EditArticle("Drugi wiersz", "Wiersz z wiki");
+        Assert.Contains("pull_from_wiki", reminder.For(project, id), StringComparison.Ordinal);
+        Assert.Contains("do pobrania z wiki: 1", reminder.Pending(project), StringComparison.Ordinal);
+
+        EditDocument(id, "Drugi wiersz", "Wiersz ze Scrivenera");
+        Assert.Contains("różne zmiany", reminder.For(project, id), StringComparison.Ordinal);
+
+        Directory.Delete(root, recursive: true);
+        Assert.Contains("Nie udało się sprawdzić", reminder.For(project, id), StringComparison.Ordinal);
     }
 
     [Fact]

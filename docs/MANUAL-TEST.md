@@ -102,4 +102,6 @@ Po imporcie z części 2 (krok 1). Przed każdym poleceniem zapisu zamknij Scriv
    W pliku artykułu zmienił się tylko ten akapit i blok `scrivener:`.
 4. Zmień ten sam akapit inaczej po obu stronach i poproś o pobranie z wiki. Oczekiwane: konflikt, obie strony bez zmian,
    obok artykułu plik `.conflict-…`. Wybierz jedną wersję i sprawdź wynik.
-5. Zrób próbną kompilację manuskryptu. Oczekiwane: nie ma w niej dokumentów z folderu „Wiki”.
+5. Zmień coś w artykule, a w nowej rozmowie zapytaj o stan serwera. Oczekiwane: Claude sam mówi, że jest zmiana do pobrania z wiki.
+6. Poproś o nową synopsę powiązanego dokumentu. Oczekiwane: Claude przypomina o wiki i proponuje przeniesienie.
+7. Zrób próbną kompilację manuskryptu. Oczekiwane: nie ma w niej dokumentów z folderu „Wiki”.

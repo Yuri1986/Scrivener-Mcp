@@ -14,7 +14,7 @@ namespace Scrivener.Mcp.Tools;
 
 /// <summary>Projekt jako całość: wyszukiwanie, otwieranie, struktura, stan serwera.</summary>
 [McpServerToolType]
-public sealed class ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, IOptions<ServerOptions> options)
+public sealed class ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options)
 {
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Szuka projektów Scrivenera (.scriv) w skonfigurowanych katalogach ProjectRoots.")]
@@ -128,10 +128,11 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
             _ => "zamknięty",
         },
         project.Items().Count(),
-        ProjectAccess.GetWarnings(project.DirectoryPath));
+        ProjectAccess.GetWarnings(project.DirectoryPath),
+        reminder.Pending(project));
 }
 
-public sealed record ProjectInfo(string Name, string Path, string State, int ItemCount, IReadOnlyList<string> Warnings);
+public sealed record ProjectInfo(string Name, string Path, string State, int ItemCount, IReadOnlyList<string> Warnings, string? Reminder);
 
 public sealed record ServerStatus(
     string Version,

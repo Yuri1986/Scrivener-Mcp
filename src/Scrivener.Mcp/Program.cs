@@ -43,6 +43,7 @@ builder.Services.AddSingleton(sp => new ProjectAccess(
     sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<IScrivenerProcessDetector>()));
 builder.Services.AddSingleton<ProjectSession>();
 builder.Services.AddSingleton<WikiSession>();
+builder.Services.AddSingleton<WikiReminder>();
 builder.Services.AddSingleton<IFileWriter, AtomicFileWriter>();
 builder.Services.AddSingleton(sp => new WritePolicy(
     sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<ProjectAccess>()));
@@ -61,7 +62,10 @@ var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
 };
 
 builder.Services
-    .AddMcpServer()
+    .AddMcpServer(o => o.ServerInstructions =
+        "Wiki i projekt nie synchronizują się same. Po każdej zmianie powiązanego dokumentu lub artykułu, także zrobionej innym narzędziem, " +
+        "powiedz autorowi, że druga strona ma starą wersję, i zaproponuj przeniesienie zmiany: pull_from_wiki z wiki do projektu, push_to_wiki w odwrotną stronę. " +
+        "Gdy wynik narzędzia ma pole reminder, przekaż je autorowi.")
     .WithStdioServerTransport()
     .WithToolsFromAssembly(serializerOptions: toolJsonOptions);
 

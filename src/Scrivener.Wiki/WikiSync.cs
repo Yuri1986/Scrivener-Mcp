@@ -47,7 +47,7 @@ public sealed class WikiSync(ProjectEditor editor, TimeProvider clock)
         }
 
         var items = project.Items(includeTrash: true).Where(i => project.Definitions.WikiPath(i) is not null).ToList();
-        var result = items.Select(i => Check(project, store, i).Status).ToList();
+        var result = LinkedDocuments(project, store);
         foreach (var path in store.List())
         {
             WikiArticle article;
@@ -77,6 +77,10 @@ public sealed class WikiSync(ProjectEditor editor, TimeProvider clock)
         var matching = result.FindAll(s => Same(s.WikiPath, wanted));
         return matching.Count > 0 ? matching : throw new ScrivenerException($"Artykuł {wanted} nie jest powiązany z tym projektem.");
     }
+
+    /// <summary>Stan dokumentów z polem <c>WikiPath</c>, bez szukania osieroconych artykułów w całej wiki.</summary>
+    public List<LinkStatus> LinkedDocuments(ScrivenerProject project, IWikiStore store) =>
+        [.. project.Items(includeTrash: true).Where(i => project.Definitions.WikiPath(i) is not null).Select(i => Check(project, store, i).Status)];
 
     /// <summary>Aktualizuje dokument z artykułu. <paramref name="force"/> odrzuca zmiany zrobione w Scrivenerze.</summary>
     public SyncResult Pull(ScrivenerProject project, IWikiStore store, string document, bool force)

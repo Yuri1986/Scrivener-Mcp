@@ -88,3 +88,7 @@ a po stronie wiki cały artykuł bez bloku `scrivener:`.
 - Pull odmawia, gdy dokument ma przypisy lub komentarze Scrivenera, bo zastąpienie treści by je usunęło.
 - Dokument przeniesiony do manuskryptu przestaje być wymieniany w obie strony.
 - Bez dziennika zmian artykuł, którego skrót zgadza się z `sync_hash`, jest stanem odniesienia. W przeciwnym razie powiązanie jest zerwane.
+
+Nic nie synchronizuje się samo. Gdy zmiana synopsy lub keywordów albo cofnięcie zostawia obie strony różne, wynik narzędzia ma pole
+`reminder`, które Claude ma przekazać autorowi. `open_project` i `server_status` podają w nim liczbę par czekających na wymianę,
+także po zmianach zrobionych poza serwerem.
