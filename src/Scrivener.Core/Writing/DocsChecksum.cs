@@ -12,18 +12,7 @@ internal static class DocsChecksum
 
     public static byte[] Update(byte[] current, IEnumerable<FileChange> changes)
     {
-        var entries = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (var line in Encoding.UTF8.GetString(current).Split('\n', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var separator = line.LastIndexOf('=');
-            if (separator < 0)
-            {
-                throw new ScrivenerException("Plik docs.checksum ma nieznany format, więc zapis jest wstrzymany.");
-            }
-
-            entries[line[..separator]] = line[(separator + 1)..];
-        }
-
+        var entries = Parse(current) ?? throw new ScrivenerException("Plik docs.checksum ma nieznany format, więc zapis jest wstrzymany.");
         foreach (var change in changes.Where(c => c.Path.StartsWith(DataPrefix, StringComparison.Ordinal)
             // Tego pliku Scrivener nie obejmuje sumą kontrolną.
             && !c.Path.EndsWith("/content.styles", StringComparison.Ordinal)))
@@ -42,6 +31,24 @@ internal static class DocsChecksum
         return Encoding.UTF8.GetBytes(string.Concat(entries.Select(e => $"{e.Key}={e.Value}\n")));
     }
 
+    /// <summary>Wpisy <c>UUID/plik</c> → SHA-1; <c>null</c>, gdy format jest nieznany.</summary>
+    public static SortedDictionary<string, string>? Parse(byte[] content)
+    {
+        var entries = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var line in Encoding.UTF8.GetString(content).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separator = line.LastIndexOf('=');
+            if (separator < 0)
+            {
+                return null;
+            }
+
+            entries[line[..separator]] = line[(separator + 1)..];
+        }
+
+        return entries;
+    }
+
     [SuppressMessage("Security", "CA5350", Justification = "Format Scrivenera wymaga SHA-1; to suma kontrolna, nie zabezpieczenie.")]
-    private static string Sha1(byte[] content) => Convert.ToHexStringLower(SHA1.HashData(content));
+    public static string Sha1(byte[] content) => Convert.ToHexStringLower(SHA1.HashData(content));
 }

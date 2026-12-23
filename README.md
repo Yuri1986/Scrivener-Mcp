@@ -10,7 +10,7 @@ To reguła egzekwowana w kodzie (`WritePolicy`), nie tylko w opisach narzędzi.
 
 Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 
-> Status: **etap 5.** Serwer czyta projekt, zapisuje synopsy, notatki i metadane oraz tworzy własne strony. Snapshoty i wiki dojdą w kolejnych etapach.
+> Status: **etap 6.** Serwer czyta projekt i snapshoty, sprawdza spójność, zapisuje synopsy, notatki i metadane oraz tworzy własne strony. Wiki dojdzie w etapie 7.
 > Format projektu Scrivenera na Windows opisuje [docs/FORMAT.md](docs/FORMAT.md).
 
 ## Narzędzia
@@ -24,6 +24,8 @@ Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 | `word_counts` | liczba słów jak pod edytorem Scrivenera |
 | `get_metadata`, `list_metadata_definitions`, `query_by_metadata` | etykiety, statusy, keywordy, pola własne |
 | `export_outline` | konspekt jako tabela Markdown lub CSV |
+| `list_snapshots`, `read_snapshot`, `compare_snapshot` | snapshoty; różnica względem bieżącej wersji słowo po słowie, bez formatowania |
+| `verify_integrity` | brakujące i nieczytelne pliki, powtórzone UUID, osierocone katalogi; niczego nie naprawia |
 | `set_synopsis`, `append_note` | nowa synopsa; dopisanie sekcji z datą do notatek |
 | `set_label`, `set_status`, `add_keywords`, `remove_keywords`, `set_custom_metadata` | metadane; tylko nowe keywordy mogą powstać automatycznie |
 | `create_page`, `update_page` | strony w Markdown w folderze „Od Claude” (`InboxFolderTitle`), zawsze poza manuskryptem |

@@ -20,8 +20,9 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 
     private static readonly string[] ReadingTools =
     [
-        "export_outline", "find_mentions", "find_projects", "get_binder", "get_metadata", "list_metadata_definitions", "open_project",
-        "project_overview", "query_by_metadata", "read_document", "read_folder", "search", "server_status", "word_counts",
+        "compare_snapshot", "export_outline", "find_mentions", "find_projects", "get_binder", "get_metadata", "list_metadata_definitions",
+        "list_snapshots", "open_project", "project_overview", "query_by_metadata", "read_document", "read_folder", "read_snapshot", "search",
+        "server_status", "verify_integrity", "word_counts",
     ];
 
     private readonly TestProject files = new();
@@ -81,6 +82,12 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [InlineData("query_by_metadata", "keyword", "łódź ćma", "Scena 3a: Wspomnienie")]
     [InlineData("export_outline", "format", "csv", "Scena 3a: Wspomnienie\",\"Text\",\"12\"")]
     [InlineData("export_outline", "format", "markdown", "| --- |")]
+    [InlineData("list_snapshots", null, null, "/2026-12-21-22-22-05+0100` Wersja ąę 1 — ")]
+    [InlineData("list_snapshots", "document", "Scena 2: Łąka nad Wisłoką", "Snapshotów: 1")]
+    [InlineData("read_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-05+0100", "Przypis ąę: zmyślony.")]
+    [InlineData("compare_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-25+0100", "Tekst jest identyczny")]
+    [InlineData("compare_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-05+0100", "Snapshot „Wersja ąę 1” → bieżąca wersja")]
+    [InlineData("verify_integrity", null, null, "Błędów: 0")]
     [InlineData("word_counts", null, null, "Razem: 119 słów (z włączoną kompilacją: 107)")]
     public async Task ReadTools_ReturnFixtureContent(string tool, string? name, string? value, string expected)
     {
