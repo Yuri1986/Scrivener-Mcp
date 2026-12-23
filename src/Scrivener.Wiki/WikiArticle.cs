@@ -1,5 +1,6 @@
 using System.Text;
-using System.Text.RegularExpressions;
+using System.Globalization;
+using System.Security.Cryptography;
 using Scrivener.Core;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -12,7 +13,7 @@ public sealed record ScrivenerLink(string Project, string DocumentId, string? La
 /// <summary>
 /// Artykuł wiki: opcjonalny front-matter YAML i treść Markdown. Przechowuje oryginalny tekst, więc odczyt niczego nie normalizuje.
 /// </summary>
-public sealed partial class WikiArticle
+public sealed class WikiArticle
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
@@ -63,12 +64,11 @@ public sealed partial class WikiArticle
         }
 
         var name = System.IO.Path.GetFileNameWithoutExtension(path);
-        var match = FrontMatterPattern().Match(text);
-        var length = match.Length;
+        var (length, yaml) = Core.Text.FrontMatter.Find(text);
         YamlNode? root;
         try
         {
-            root = length > 0 ? LoadYaml(match.Groups["yaml"].Value) : null;
+            root = length > 0 ? LoadYaml(yaml) : null;
         }
         catch (YamlException e)
         {
@@ -92,7 +92,36 @@ public sealed partial class WikiArticle
     }
 
     /// <summary>Zawartość pliku. Bez zmian w artykule jest identyczna z odczytaną.</summary>
-    public byte[] ToBytes() => [.. HasBom ? Encoding.UTF8.Preamble : [], .. StrictUtf8.GetBytes(Text)];
+    public byte[] ToBytes() => Bytes(Text);
+
+    /// <summary>Artykuł bez bloku <c>scrivener:</c>, z końcami linii <c>\n</c>: podstawa skrótu i porównań.</summary>
+    public string Unlinked => Core.Text.FrontMatter.RemoveLink(Text).ReplaceLineEndings("\n");
+
+    public string SyncHash => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Unlinked)));
+
+    /// <summary>Ten sam artykuł z nowym powiązaniem. Reszta pliku zostaje bez zmian, co jest sprawdzane.</summary>
+    public WikiArticle WithLink(string project, string documentId, DateTimeOffset time)
+    {
+        if (FrontMatterError is not null)
+        {
+            throw new ScrivenerException($"Front-matter artykułu {Path} jest nieczytelny, więc nie można w nim zapisać powiązania. {FrontMatterError}");
+        }
+
+        var text = Core.Text.FrontMatter.SetLink(Text, FrontMatter.Length > 0,
+        [
+            ("project", project), ("uuid", documentId),
+            ("last_sync", $"\"{time.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}\""), ("sync_hash", SyncHash),
+        ]);
+        var linked = Parse(Path, Bytes(text));
+        return linked.Link?.DocumentId == documentId && linked.Unlinked == Unlinked && linked.Title == Title && linked.Summary == Summary
+            && linked.Tags.SequenceEqual(Tags)
+            ? linked
+            : throw new ScrivenerException($"Front-matter artykułu {Path} ma układ, w którym nie da się bezpiecznie dopisać powiązania.");
+    }
+
+    public WikiArticle WithoutLink() => Parse(Path, Bytes(Core.Text.FrontMatter.RemoveLink(Text)));
+
+    private byte[] Bytes(string text) => [.. HasBom ? Encoding.UTF8.Preamble : [], .. StrictUtf8.GetBytes(text)];
 
     private static YamlNode? LoadYaml(string yaml)
     {
@@ -123,7 +152,4 @@ public sealed partial class WikiArticle
         Scalar(fields, "uuid") is { Length: > 0 } id
             ? new ScrivenerLink(Scalar(fields, "project") ?? "", id, Scalar(fields, "last_sync"), Scalar(fields, "sync_hash"))
             : null;
-
-    [GeneratedRegex(@"\A---[ \t]*\r?\n(?<yaml>(?:.*?\n)??)(?:---|\.\.\.)[ \t]*(?:\r?\n|\z)", RegexOptions.Singleline)]
-    private static partial Regex FrontMatterPattern();
 }

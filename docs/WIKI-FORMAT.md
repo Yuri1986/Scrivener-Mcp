@@ -3,7 +3,7 @@
 Wiki to katalog `WikiRoot` z plikami Markdown w UTF-8. Serwer nie zakłada żadnego konkretnego programu. Składnię, która zależy
 od narzędzia, opisuje dialekt (`WikiDialect`).
 
-Na razie serwer wiki tylko czyta. Import, eksport i synchronizacja dojdą w dalszej części etapu 7.
+Serwer czyta wiki, importuje artykuły do projektu i tworzy nowe z dokumentów. Aktualizacja powiązanych par dojdzie w ostatniej części etapu 7.
 
 ## Pliki
 
@@ -36,3 +36,33 @@ Pozostałe pola serwer ignoruje. Nieczytelny YAML nie blokuje odczytu treści, a
 
 Osadzenia (`![[…]]`, `![…](…)`), kod i komentarze HTML nie są linkami ani tagami. Linki przez odwołanie (`[tekst][ref]`) nie są rozpoznawane;
 zostają w treści bez zmian.
+
+## Powiązanie z dokumentem
+
+- W artykule: blok `scrivener:` we front-matter z polami `project`, `uuid`, `last_sync` i `sync_hash`. Serwer zmienia tylko ten blok.
+  Jego usunięcie przywraca plik co do bajtu, a gdy artykuł nie miał front-matter, znika też dodany front-matter.
+- W dokumencie: pole własne `WikiPath` ze ścieżką artykułu. Definicję pola tworzy pierwszy import lub eksport.
+- `sync_hash` to SHA-256 artykułu bez bloku `scrivener:`, z końcami linii `\n`.
+- Stan obu stron z ostatniej wymiany leży w dzienniku zmian w `BackupDirectory`.
+
+| Dokument | Artykuł |
+| --- | --- |
+| tytuł | `title` |
+| synopsa | `summary` |
+| keywordy | `tags` z front-matter; tagi `#tag` z treści nie stają się keywordami |
+
+## Treść
+
+Akapity, nagłówki, listy, cytaty, pogrubienie, kursywa i linki `http(s)` są zamieniane na formatowanie Scrivenera i z powrotem.
+Każdy niepusty wiersz to osobny akapit. Linki między artykułami, tabele, osadzenia, callouty, bloki zapytań, komentarze i HTML
+zostają w dokumencie dosłownie jako tekst.
+
+Link wewnętrzny Scrivenera trafia do artykułu jako `[tekst](scrivlnk://UUID)`. Poza Scrivenerem nie działa, ale import odtworzy go bez strat.
+Przypisy i komentarze trafiają do artykułu jako przypisy Markdown `[^1]`. Import nie zamienia ich z powrotem na przypisy Scrivenera.
+
+## Zasady zapisu
+
+- Manuskrypt nigdy nie trafia do wiki. Odmawia tego zarówno `export_to_wiki`, jak i `WritePolicy`.
+- Import i eksport zmieniają obie strony w jednym zapisie z kopią i wpisem w dzienniku. `undo_last_change` cofa obie strony.
+  Folder wiki utworzony przy eksporcie zostaje wtedy pusty.
+- Eksport nie nadpisuje istniejącego artykułu. Nazwy niedozwolone na Windows są odrzucane.

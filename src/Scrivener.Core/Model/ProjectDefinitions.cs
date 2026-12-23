@@ -22,6 +22,13 @@ public sealed record ProjectDefinitions(
     /// <summary>ID oznaczające brak etykiety lub statusu.</summary>
     public const string NoneId = "-1";
 
+    /// <summary>Tytuł pola własnego ze ścieżką powiązanego artykułu wiki.</summary>
+    public const string WikiPathTitle = "WikiPath";
+
+    /// <summary>Ścieżka powiązanego artykułu wiki; <c>null</c>, gdy dokument nie jest powiązany.</summary>
+    public string? WikiPath(BinderItem item) =>
+        CustomFields.Where(f => f.Title == WikiPathTitle).Select(f => item.CustomMetadata.GetValueOrDefault(f.Id)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+
     public string? Label(BinderItem item) => Lookup(Labels, item.LabelId);
 
     public string? Status(BinderItem item) => Lookup(Statuses, item.StatusId);

@@ -6,8 +6,6 @@ namespace Scrivener.Wiki;
 /// <summary>Wiki jako katalog plików <c>.md</c>. Pliki i katalogi zaczynające się od kropki należą do narzędzia wiki i są pomijane.</summary>
 public sealed class FileWikiStore : IWikiStore
 {
-    private const string Extension = ".md";
-
     private readonly string root;
 
     public FileWikiStore(string root)
@@ -38,7 +36,7 @@ public sealed class FileWikiStore : IWikiStore
                 {
                     pending.Push(entry.FullName);
                 }
-                else if (entry.Name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
+                else if (entry.Name.EndsWith(WikiPaths.Extension, StringComparison.OrdinalIgnoreCase))
                 {
                     result.Add(Path.GetRelativePath(root, entry.FullName).Replace('\\', '/'));
                 }
@@ -49,33 +47,14 @@ public sealed class FileWikiStore : IWikiStore
         return result;
     }
 
+    public bool Exists(string path) => File.Exists(WikiPaths.Locate(root, path));
+
     public WikiArticle Read(string path)
     {
-        var (relative, full) = Locate(path);
+        var relative = WikiPaths.Normalize(path);
+        var full = WikiPaths.Locate(root, relative);
         return File.Exists(full)
             ? WikiArticle.Parse(relative, SharedFile.ReadAllBytes(full))
             : throw new ScrivenerException($"Nie ma artykułu {relative}. Użyj wiki_list, żeby zobaczyć ścieżki.");
-    }
-
-    /// <summary>Jedyna droga od ścieżki podanej przez klienta do pliku: tylko artykuły wewnątrz katalogu wiki.</summary>
-    private (string Relative, string Full) Locate(string path)
-    {
-        var relative = path.Trim().Replace('\\', '/');
-        if (!relative.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
-        {
-            relative += Extension;
-        }
-
-        // Dwukropek na Windows oznacza dysk albo strumień alternatywny.
-        var segments = relative.Split('/');
-        if (segments.Any(s => s.Trim().Length == 0 || s.StartsWith('.') || s.AsSpan().ContainsAny(':', '\0')))
-        {
-            throw new ScrivenerException($"Niedozwolona ścieżka artykułu: „{path}”. Podaj ścieżkę względem katalogu wiki, np. Postacie/Ala.md.");
-        }
-
-        var full = Path.GetFullPath(Path.Combine([root, .. segments]));
-        return PathGuard.IsInside(full, root) && PathGuard.IsReallyInside(full, root)
-            ? (relative, full)
-            : throw new ScrivenerException($"Artykuł leży poza katalogiem wiki: „{path}”.");
     }
 }

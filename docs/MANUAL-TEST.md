@@ -11,7 +11,7 @@ Używaj projektu testowego skopiowanego z `tests/fixtures/Przykład Testowy.scri
 1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
 2. Skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw `"ProjectRoots": [ "C:\\Pisanie\\Test" ]`.
 3. Dodaj serwer do konfiguracji Claude Desktop (patrz README) i uruchom Claude Desktop ponownie.
-   Oczekiwane: serwer `scrivener` ma 31 narzędzi, w tym 10 zapisujących.
+   Oczekiwane: serwer `scrivener` ma 34 narzędzia, w tym 13 zapisujących.
 4. Scrivener zamknięty. Zapytaj: „Jaki jest stan serwera Scrivenera i jakie widzisz projekty?”.
    Oczekiwane: jeden projekt, stan „zamknięty”, brak ostrzeżeń.
 5. „Pokaż przegląd projektu i liczbę słów w szkicu”. Oczekiwane: razem 119 słów, 107 bez Sceny 3a.
@@ -79,3 +79,15 @@ Tylko odczyt, więc `AllowWrites` nie ma znaczenia. Kroki 1–4 na kopii projekt
 2. „Jakie artykuły są w wiki?”. Oczekiwane: 4 artykuły, przy „Postacie/Ala.md” trzy tagi.
 3. „Przeczytaj z wiki artykuł o Ali”. Oczekiwane: treść dosłowna, a na liście linków jeden nieistniejący artykuł.
 4. Wskaż w `WikiRoot` prawdziwą wiki i wybierz dialekt. Sprawdź liczbę artykułów i linki w kilku z nich. Serwer niczego tam nie zapisuje.
+
+## Etap 7, część 2: import i eksport
+
+Na kopii projektu testowego i kopii wiki z części 1, z `"AllowWrites": true` i zamkniętym Scrivenerem.
+
+1. „Zaimportuj z wiki artykuł o Ali do podfolderu Postacie”. Otwórz projekt. Oczekiwane: brak komunikatów, dokument
+   „Wiki/Postacie/Ala” z formatowaniem, keyword „postać”, a w metadanych własnych pole `WikiPath` = `Postacie/Ala.md`.
+2. Zmień w Scrivenerze dowolne pole własne tego dokumentu, zamknij projekt i otwórz go ponownie. Oczekiwane: `WikiPath` zostaje.
+3. Otwórz `Postacie/Ala.md` w programie do wiki. Oczekiwane: przybył tylko blok `scrivener:`, a program nie zgłasza błędu.
+4. Zamknij Scrivenera. „Wyeksportuj do wiki dokument »Miejsce: Gród Żmijowy« jako Miejsca/Gród nowy”. Sprawdź artykuł.
+5. Poproś o eksport Sceny 1. Oczekiwane: odmowa.
+6. Cofnij ostatnią zmianę. Oczekiwane: artykuł z kroku 4 znika, a dokument traci `WikiPath`.

@@ -118,6 +118,30 @@ internal sealed class ScrivxEditor
         return added;
     }
 
+    /// <summary>Dodaje definicję tekstowego pola własnego. ID to tytuł małymi literami, jak w polach utworzonych w Scrivenerze.</summary>
+    public string AddTextField(string title)
+    {
+        var settings = Project.Element("CustomMetaDataSettings");
+        if (settings is null)
+        {
+            settings = new XElement("CustomMetaDataSettings");
+            InsertBefore(Project, Project.Element("ProjectTargets"), settings);
+        }
+
+        var known = settings.Elements("MetaDataField").Select(f => (string?)f.Attribute("ID")).ToHashSet();
+        var name = string.Concat(title.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        var id = name;
+        for (var i = 2; known.Contains(id); i++)
+        {
+            id = name + i.ToString(CultureInfo.InvariantCulture);
+        }
+
+        settings.Add(new XElement(
+            "MetaDataField", new XAttribute("Type", "Text"), new XAttribute("ID", id), new XAttribute("Wraps", "No"), new XAttribute("Align", "Left"),
+            new XElement("Title", title)));
+        return id;
+    }
+
     /// <summary>
     /// Dodaje element na końcu rodzica. Bez rodzica trafia na najwyższy poziom, przed kosz.
     /// Udział w kompilacji jest włączony, jak w nowym dokumencie Scrivenera; poza Draft nie ma to skutku.

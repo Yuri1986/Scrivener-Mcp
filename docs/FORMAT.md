@@ -89,6 +89,8 @@ Przykład Testowy.scriv/
   `<MetaData/>`); wartość `No` nie wystąpiła. **Brak elementu znaczy „nie”.**
 - **[Z] Label i Status:** `LabelID`, `StatusID` wskazują definicje. Brak elementu znaczy wartość domyślną (`-1`).
 - **[Z] Keywords:** `<Keywords>` jest dzieckiem `BinderItem`, a nie `MetaData`. Brak keywordów: brak elementu (krok 04).
+- **[W]** Definicja pola tekstowego dodana przez serwer (`WikiPath`): `MetaDataField Type="Text" ID="wikipath" Wraps="No" Align="Left"`,
+  z ID utworzonym jak w polach ze Scrivenera (tytuł małymi literami, bez spacji). Do sprawdzenia w teście ręcznym etapu 7.
 - **[Z] Własne metadane:** `MetaData/CustomMetaData/MetaDataItem` z `FieldID` i `Value`, w pliku posortowane po `FieldID`
   (krok 09 wstawił nowe pola alfabetycznie). Puste pola nie są zapisywane.
 
