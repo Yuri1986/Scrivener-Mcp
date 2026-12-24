@@ -13,17 +13,36 @@ internal sealed partial class UpdateMonitor(Updater updater, IOptions<ServerOpti
     private const int MaxNotesChars = 1500;
 
     private volatile Release? latest;
+    private volatile string? failure;
     private int announced = 1;
+
+    /// <summary>Why the last check failed; <c>null</c> when it succeeded or has not finished yet.</summary>
+    public string? Failure => failure;
 
     /// <summary>Information about a new version; <c>null</c> when there is nothing to offer.</summary>
     public string? Notice => latest is { } release && updater.ShouldOffer(release) ? Describe(release) : null;
+
+    /// <summary>What <c>server_status</c> says about updates: one waiting for a restart or one to offer.</summary>
+    public string? Status => updater.WaitingForRestart is { } version
+        ? $"Version {version} is already installed (version {updater.Running} is running). {Updater.Restart}"
+        : Notice;
 
     /// <summary>The same as <see cref="Notice"/>, but only once after each check, so that it is not repeated with every tool.</summary>
     public string? TakeNotice() => Interlocked.Exchange(ref announced, 1) == 0 ? Notice : null;
 
     public async Task CheckAsync(CancellationToken cancellationToken)
     {
-        latest = await updater.FindLatestAsync(ReleaseVersion.ParseChannel(options.Value.UpdateChannel), cancellationToken).ConfigureAwait(false);
+        try
+        {
+            latest = await updater.FindLatestAsync(ReleaseVersion.ParseChannel(options.Value.UpdateChannel), cancellationToken).ConfigureAwait(false);
+            failure = null;
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            failure = e.Message;
+            throw;
+        }
+
         Volatile.Write(ref announced, 0);
     }
 

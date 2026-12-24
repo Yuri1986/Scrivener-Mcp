@@ -147,7 +147,7 @@ internal sealed class UpdateInstaller
         }
     }
 
-    private static ReleaseVersion? ReadFileVersion(string path) => ReleaseVersion.TryParse(FileVersionInfo.GetVersionInfo(path).ProductVersion);
+    private static ReleaseVersion? ReadFileVersion(string path) => ReleaseVersion.TryParse(ExeVersion.Read(path));
 
     private static async Task<string> RunVersionAsync(string path, CancellationToken cancellationToken)
     {

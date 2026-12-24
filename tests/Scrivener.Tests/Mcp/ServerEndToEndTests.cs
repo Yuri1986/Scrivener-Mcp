@@ -93,6 +93,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [InlineData("project_overview", null, null, "Synopsis: Ala wypływa z przystani")]
     [InlineData("get_binder", null, null, "Do usunięcia [Text]")]
     [InlineData("read_document", "document", "Scena 1: Żółta łódź", "**łodzią**")]
+    [InlineData("read_document", "document", "E698DD3D-5DD5-46B0-A76D-AF39BFE4EEB7", "_Image file: this server does not read its content._")]
     [InlineData("read_folder", "folder", "Rozdział 2 - Środek", "Wspomnienie z dzieciństwa")]
     [InlineData("search", "query", "PRZYPIS ĄĘ", "Paragraphs with “PRZYPIS ĄĘ”: 1")]
     [InlineData("search", "query", "macierzanka", "— notes")]
@@ -250,6 +251,46 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
             }
 
             Assert.Equal(0, (await RunCommand(exe, "--version")).ExitCode);
+        }
+        finally
+        {
+            AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
+        }
+    }
+
+    [Fact]
+    public async Task RunningExe_SeesVersionInstalledUnderItsName()
+    {
+        Assert.SkipWhen(PublishedExe is null || !OperatingSystem.IsWindows(), "Requires a published exe on Windows (Package workflow).");
+        var directory = Directory.CreateTempSubdirectory("scrivener exe ").FullName;
+        try
+        {
+            var exe = Path.Combine(directory, "ScrivenerMcp.exe");
+            File.Copy(PublishedExe!, exe);
+
+            // The same exe with another version of the same length in its resource. It only has to be read, not started.
+            var content = await File.ReadAllBytesAsync(exe, TestContext.Current.CancellationToken);
+            var current = ExeVersion.Read(exe)!;
+            var key = Encoding.Unicode.GetBytes("ProductVersion\0");
+            var changed = content.AsSpan().IndexOf([.. key, .. Encoding.Unicode.GetBytes("\0" + current)]);
+            changed = changed >= 0 ? changed + key.Length + 2 : content.AsSpan().IndexOf([.. key, .. Encoding.Unicode.GetBytes(current)]) + key.Length;
+            Encoding.Unicode.GetBytes("7.0.1+".PadRight(current.Length, '0')).CopyTo(content, changed);
+            var next = Path.Combine(directory, "ScrivenerMcp.previous.exe");
+            await File.WriteAllBytesAsync(next, content, TestContext.Current.CancellationToken);
+            Assert.StartsWith("7.0.1+", ExeVersion.Read(next), StringComparison.Ordinal);
+
+            await using var running = await Connect(checkForUpdates: true, exe);
+            Assert.DoesNotContain("already installed", await Status(), StringComparison.Ordinal);
+
+            var (output, exitCode) = await RunCommand(exe, "rollback");
+            Assert.True(exitCode == 0, output);
+            Assert.Contains("7.0.1 is already installed", await Status(), StringComparison.Ordinal);
+
+            async Task<string> Status()
+            {
+                var result = await running.CallToolAsync("server_status", cancellationToken: TestContext.Current.CancellationToken);
+                return string.Concat(result.Content.OfType<TextContentBlock>().Select(c => c.Text));
+            }
         }
         finally
         {

@@ -53,6 +53,15 @@ public sealed class ScrivenerProject
             throw new ScrivenerException($"No such project: {full}");
         }
 
+        // The binder of an older project still parses, so without this refusal every document would look empty.
+        var files = Path.Combine(full, "Files");
+        if (Directory.Exists(Path.Combine(files, "Docs")) && !Directory.Exists(Path.Combine(files, "Data")))
+        {
+            throw new ScrivenerException(
+                "The project uses a format older than Scrivener 3 (text in Files/Docs instead of Files/Data), which this server cannot read. " +
+                "Make a copy of the project, open it in Scrivener 3, accept the conversion and close it.");
+        }
+
         var expected = Path.Combine(full, Path.GetFileNameWithoutExtension(full) + ".scrivx");
         var candidates = File.Exists(expected) ? [expected] : Directory.GetFiles(full, "*.scrivx");
         if (candidates.Length != 1)

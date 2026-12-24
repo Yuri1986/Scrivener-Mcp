@@ -273,8 +273,28 @@ public sealed class UpdateTests : IDisposable
         // After an installation (until the restart) and after a rollback there is nothing to offer.
         await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token);
         Assert.Null(monitor.Notice);
+        Assert.Contains("1.1.0 is already installed", monitor.Status, StringComparison.Ordinal);
         updater.Rollback();
         Assert.Null(monitor.Notice);
+        Assert.Null(monitor.Status);
+    }
+
+    [Fact]
+    public async Task Monitor_KeepsReasonOfFailedCheckUntilNextSuccess()
+    {
+        gitHub.Add("1.1.0");
+        using var monitor = new UpdateMonitor(CreateUpdater(), Options.Create(new ServerOptions()), NullLogger<UpdateMonitor>.Instance);
+        Assert.Null(monitor.Failure);
+
+        gitHub.Status = HttpStatusCode.NotFound;
+        await Assert.ThrowsAsync<ScrivenerException>(() => monitor.CheckAsync(Token));
+        Assert.Contains("GitHubToken", monitor.Failure, StringComparison.Ordinal);
+        Assert.Null(monitor.Notice);
+
+        gitHub.Status = HttpStatusCode.OK;
+        await monitor.CheckAsync(Token);
+        Assert.Null(monitor.Failure);
+        Assert.NotNull(monitor.Notice);
     }
 
     [Theory]
