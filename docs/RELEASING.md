@@ -32,6 +32,12 @@ Wersję pokazuje `server_status`. Build lokalny ma `0.0.0-local`.
 Tag i wydanie powstają dopiero po testach. Wydanie zawiera `ScrivenerMcp-<wersja>-win-x64.zip` i `SHA256SUMS.txt`.
 Wydanie stabilne usuwa wydania i tagi `rc` oraz `dev`, które zastępuje.
 
+## Aktualizacja u użytkownika
+
+`ScrivenerMcp.exe update` i `install_update` (README, „Aktualizacja”) polegają na tagu `v<wersja>`, oznaczeniu wydania wstępnego, nazwach
+`ScrivenerMcp-<wersja>-win-x64.zip` i `SHA256SUMS.txt`, pliku `ScrivenerMcp.exe` w głównym katalogu zipa oraz argumencie `--version`.
+Zmiana któregokolwiek odcina od aktualizacji wersje już zainstalowane. Wydanie bez kompletu plików jest pomijane.
+
 ## Gdy coś nie przechodzi
 
 Przebiegi z harmonogramu otwierają zgłoszenie (issue), po jednym na kontrolę, i zamykają je po następnym udanym.

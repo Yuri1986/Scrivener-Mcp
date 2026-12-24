@@ -17,9 +17,12 @@ są w opisie zadania; status bieżącego etapu w README.
    bez przeglądania historii.
 4. **stdout należy do protokołu MCP.** Logi wyłącznie na stderr i do pliku
    (`%LOCALAPPDATA%\ScrivenerMcp\logs`). Żadnego `Console.WriteLine` w kodzie serwera.
+   Wyjątek: `UpdateCommand`, czyli komendy terminalowe, które kończą się przed startem MCP.
 5. **Zapis tylko przy zamkniętym projekcie i `AllowWrites=true`**, z backupem przed zmianą, walidacją
    po zmianie, wpisem w dzienniku i automatycznym przywróceniem przy błędzie walidacji.
-6. **Bez sieci i kluczy API.** Analizę tekstu robi Claude po stronie klienta.
+6. **Bez sieci i kluczy API.** Analizę tekstu robi Claude po stronie klienta. Jedyny wyjątek to aktualizacja z Releases tego repozytorium
+   (`src/Scrivener.Mcp/Updates`): w serwerze domyślnie wyłączona (`CheckForUpdates`), zawsze dostępna jako `ScrivenerMcp.exe update`.
+   Adres repozytorium jest stałą w kodzie, a `GitHubToken` nigdy nie trafia do logów, komunikatów ani wyników narzędzi.
 
 ## Format Scrivenera
 
@@ -52,7 +55,7 @@ niezweryfikowane.
 - Warstwy: `Scrivener.Core` (model, parser, polityka zapisu; bez MCP), `Scrivener.Wiki`
   (`IWikiStore`, `IWikiDialect`), `Scrivener.Mcp` (narzędzia MCP, hosting), `Scrivener.Tests`.
 - Odczyt plików przez `SharedFile` (`FileShare.ReadWrite | FileShare.Delete`).
-- Każde narzędzie MCP ma poprawne adnotacje `ReadOnly` / `Destructive` / `Idempotent` / `OpenWorld=false`.
+- Każde narzędzie MCP ma poprawne adnotacje `ReadOnly` / `Destructive` / `Idempotent` / `OpenWorld=false` (`install_update`: `OpenWorld=true`).
 - Wyniki narzędzi serializowane bez escapowania polskich znaków.
 - Ścieżki: bez obcinania, z obsługą >260 znaków, Unicode i spacji; testy z polskimi znakami.
 - Pliki `.ps1` zapisuj w UTF-8 z BOM (Windows PowerShell 5.1).

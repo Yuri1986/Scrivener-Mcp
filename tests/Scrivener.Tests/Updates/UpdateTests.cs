@@ -1,0 +1,298 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Net;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using ModelContextProtocol;
+using Scrivener.Core;
+using Scrivener.Core.Configuration;
+using Scrivener.Mcp.Tools;
+using Scrivener.Mcp.Updates;
+using Scrivener.Tests.Infrastructure;
+
+namespace Scrivener.Tests.Updates;
+
+public sealed class UpdateTests : IDisposable
+{
+    private readonly string directory = Directory.CreateTempSubdirectory("scrivener mcp łódź ").FullName;
+    private readonly FakeGitHub gitHub = new();
+
+    private string Exe => Path.Combine(directory, "ScrivenerMcp.exe");
+
+    private string PreviousExe => Path.Combine(directory, "ScrivenerMcp.previous.exe");
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public UpdateTests()
+    {
+        File.WriteAllText(Exe, "1.0.0");
+        File.WriteAllText(Path.Combine(directory, "appsettings.json"), "ustawienia autora");
+    }
+
+    public void Dispose()
+    {
+        gitHub.Dispose();
+        Directory.Delete(directory, recursive: true);
+    }
+
+    private static ReleaseVersion Version(string text) => ReleaseVersion.Parse(text);
+
+    private UpdateInstaller Installer(Func<string, string>? run = null, string? path = null) => new(
+        path ?? Exe, file => ReleaseVersion.TryParse(File.ReadAllText(file)), (file, _) => Task.FromResult((run ?? File.ReadAllText)(file)));
+
+    private Updater CreateUpdater(string running = "1.0.0", string? token = null) =>
+        new(new GitHubReleases(token, gitHub), () => Installer(), Version(running));
+
+    private string[] Files() => [.. Directory.GetFiles(directory).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
+
+    [Fact]
+    public void Versions_AreOrderedLikeReleases()
+    {
+        string[] ordered = ["0.9.9", "1.0.0-dev.2", "1.0.0-dev.10", "1.0.0-rc.1", "1.0.0", "1.0.1-dev.1", "1.2.0", "1.10.0"];
+
+        Assert.Equal(ordered, ordered.Reverse().Select(Version).Order().Select(v => v.ToString()));
+        Assert.True(Version("0.0.0").IsNewerThan(new ReleaseVersion(0, 0, 0, ReleaseKind.Local, 0)));
+        Assert.Equal(Version("1.2.0"), ReleaseVersion.TryParse("v1.2.0+abcdef"));
+    }
+
+    [Theory]
+    [InlineData("0.0.0-local")]
+    [InlineData("1.0")]
+    [InlineData("1.0.0-beta.1")]
+    [InlineData("1.0.0/../2.0.0")]
+    [InlineData("99999999999.0.0")]
+    [InlineData(null)]
+    public void Versions_OtherTextIsRejected(string? text) => Assert.Null(ReleaseVersion.TryParse(text));
+
+    [Fact]
+    public async Task Latest_DependsOnChannelAndSkipsUnusableReleases()
+    {
+        gitHub.Add("1.1.0").Add("1.2.0-rc.1").Add("1.2.0-dev.7").Add("1.3.0-dev.1").Add("1.0.0")
+            .Add("3.0.0", draft: true).Add("4.0.0", complete: false).Add("5.0.0", prerelease: true);
+        var updater = CreateUpdater();
+
+        Assert.Equal("1.1.0", (await updater.FindLatestAsync(ReleaseKind.Stable, Token))?.Version.ToString());
+        Assert.Equal("1.2.0-rc.1", (await updater.FindLatestAsync(ReleaseKind.Rc, Token))?.Version.ToString());
+        Assert.Equal("1.3.0-dev.1", (await updater.FindLatestAsync(ReleaseKind.Dev, Token))?.Version.ToString());
+        await Assert.ThrowsAsync<ScrivenerException>(() => updater.FindAsync(Version("4.0.0"), Token));
+        Assert.Throws<ScrivenerException>(() => ReleaseVersion.ParseChannel("nightly"));
+    }
+
+    [Fact]
+    public async Task Install_ReplacesOnlyExeAndKeepsPrevious()
+    {
+        gitHub.Add("1.1.0");
+        var updater = CreateUpdater();
+
+        var message = await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token);
+
+        Assert.Contains("Zainstalowano wersję 1.1.0", message, StringComparison.Ordinal);
+        Assert.Equal("1.1.0", File.ReadAllText(Exe));
+        Assert.Equal("1.0.0", File.ReadAllText(PreviousExe));
+        Assert.Equal("ustawienia autora", File.ReadAllText(Path.Combine(directory, "appsettings.json")));
+        Assert.Equal(["ScrivenerMcp.exe", "ScrivenerMcp.previous.exe", "appsettings.json"], Files());
+
+        // Druga instancja, która jeszcze o tym nie wie, nie może skasować poprzedniej wersji.
+        Assert.Contains("już zainstalowana", await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token), StringComparison.Ordinal);
+        await Installer().InstallAsync(Version("1.1.0"), FakeGitHub.Zip("1.1.0"), Token);
+        Assert.Equal("1.0.0", File.ReadAllText(PreviousExe));
+
+        await Installer().InstallAsync(Version("1.2.0"), FakeGitHub.Zip("1.2.0"), Token);
+        Assert.Equal("1.1.0", File.ReadAllText(PreviousExe));
+        Assert.Equal(3, Files().Length);
+    }
+
+    [Fact]
+    public async Task Install_FailureLeavesOldVersion()
+    {
+        File.WriteAllText(PreviousExe, "0.9.0");
+        gitHub.Add("1.1.0", corrupted: true);
+        var updater = CreateUpdater();
+        var release = await updater.FindAsync(Version("1.1.0"), Token);
+        Assert.Contains("Suma kontrolna", (await Assert.ThrowsAsync<ScrivenerException>(() => updater.InstallAsync(release, Token))).Message, StringComparison.Ordinal);
+
+        var good = FakeGitHub.Zip("1.1.0");
+        await Fails(Installer(), [1, 2, 3]);
+        await Fails(Installer(), FakeGitHub.Zip("1.1.0", "Inny.exe"));
+        await Fails(Installer(), FakeGitHub.Zip("1.0.5"));
+        await Fails(Installer(_ => ""), good);
+        await Fails(Installer(_ => throw new Win32Exception(4551)), good);
+        // Plik znika tuż przed podmianą, np. przez antywirusa.
+        await Assert.ThrowsAsync<FileNotFoundException>(() => Installer(file =>
+        {
+            File.Delete(file);
+            return "1.1.0";
+        }).InstallAsync(Version("1.1.0"), good, Token));
+
+        AssertUnchanged();
+
+        async Task Fails(UpdateInstaller installer, byte[] package)
+        {
+            await Assert.ThrowsAsync<ScrivenerException>(() => installer.InstallAsync(Version("1.1.0"), package, Token));
+            AssertUnchanged();
+        }
+
+        void AssertUnchanged()
+        {
+            Assert.Equal("1.0.0", File.ReadAllText(Exe));
+            Assert.Equal("0.9.0", File.ReadAllText(PreviousExe));
+            Assert.Equal(3, Files().Length);
+        }
+    }
+
+    [Fact]
+    public async Task Install_RefusesWhileAnotherIsRunning()
+    {
+        await Installer(file =>
+        {
+            Assert.Throws<ScrivenerException>(() => Installer().Rollback());
+            return File.ReadAllText(file);
+        }).InstallAsync(Version("1.1.0"), FakeGitHub.Zip("1.1.0"), Token);
+
+        Assert.Equal("1.1.0", File.ReadAllText(Exe));
+    }
+
+    [Fact]
+    public void Rollback_SwapsVersionsAlsoWhenRunFromPreviousExe()
+    {
+        Assert.Throws<ScrivenerException>(() => Installer().Rollback());
+        File.WriteAllText(PreviousExe, "0.9.0");
+
+        Installer(path: PreviousExe).Rollback();
+        Assert.Equal("0.9.0", File.ReadAllText(Exe));
+        Assert.Equal("1.0.0", File.ReadAllText(PreviousExe));
+
+        Installer().Rollback();
+        Assert.Equal("1.0.0", File.ReadAllText(Exe));
+
+        // Aktualizacja przerwana między dwiema zmianami nazwy.
+        File.Delete(Exe);
+        Installer(path: PreviousExe).Rollback();
+        Assert.Equal("0.9.0", File.ReadAllText(Exe));
+    }
+
+    [WindowsOnlyFact]
+    public async Task Install_ReplacesRunningExeOnWindows()
+    {
+        var ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
+        File.Copy(ping, Exe, overwrite: true);
+        var running = new List<Process>();
+        try
+        {
+            // Dwie aktualizacje bez restartu: działa wtedy także poprzednia wersja, której nie da się usunąć.
+            foreach (var version in new[] { "1.1.0", "1.2.0" })
+            {
+                running.Add(Process.Start(new ProcessStartInfo(Exe, "-n 60 127.0.0.1") { CreateNoWindow = true })!);
+                await new UpdateInstaller(Exe, _ => null, (_, _) => Task.FromResult(version))
+                    .InstallAsync(Version(version), FakeGitHub.Zip(version), Token);
+                Assert.Equal(version, File.ReadAllText(Exe));
+                Assert.All(running, p => Assert.False(p.HasExited));
+                File.Copy(ping, Exe, overwrite: true);
+            }
+
+            Assert.True(File.Exists(PreviousExe));
+        }
+        finally
+        {
+            foreach (var process in running)
+            {
+                process.Kill();
+                await process.WaitForExitAsync(CancellationToken.None);
+                process.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Token_IsSentButNeverShown()
+    {
+        const string secret = "github_pat_tajne";
+        gitHub.Add("1.1.0");
+        await CreateUpdater(token: $" {secret}\n").FindLatestAsync(ReleaseKind.Stable, Token);
+        Assert.Equal($"Bearer {secret}", Assert.Single(gitHub.Requests).Authorization);
+
+        foreach (var status in new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.BadGateway })
+        {
+            gitHub.Status = status;
+            var error = await Assert.ThrowsAsync<ScrivenerException>(() => CreateUpdater(token: secret).FindLatestAsync(ReleaseKind.Stable, Token));
+            Assert.DoesNotContain(secret, error.ToString(), StringComparison.Ordinal);
+        }
+
+        var invalid = await Assert.ThrowsAsync<ScrivenerException>(() => CreateUpdater(token: "tajne\nżółte").FindLatestAsync(ReleaseKind.Stable, Token));
+        Assert.DoesNotContain("tajne", invalid.ToString(), StringComparison.Ordinal);
+
+        gitHub.Status = HttpStatusCode.NotFound;
+        var anonymous = await Assert.ThrowsAsync<ScrivenerException>(() => CreateUpdater().FindLatestAsync(ReleaseKind.Stable, Token));
+        Assert.Contains("potrzebny jest GitHubToken", anonymous.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Monitor_OffersNewVersionOncePerCheck()
+    {
+        gitHub.Add("1.1.0", body: "## Zmiany\n\n- Nowość (#1)\n\n## Instalacja\n\nRozpakuj zip").Add("1.2.0-rc.1");
+        var updater = CreateUpdater();
+        using var monitor = new UpdateMonitor(updater, Options.Create(new ServerOptions()), NullLogger<UpdateMonitor>.Instance);
+        Assert.Null(monitor.TakeNotice());
+
+        await monitor.CheckAsync(Token);
+        var notice = monitor.TakeNotice();
+        Assert.Contains("1.1.0 (działa 1.0.0)", notice, StringComparison.Ordinal);
+        Assert.Contains("Nowość (#1)", notice, StringComparison.Ordinal);
+        Assert.DoesNotContain("Rozpakuj", notice, StringComparison.Ordinal);
+        Assert.Null(monitor.TakeNotice());
+        Assert.NotNull(monitor.Notice);
+
+        // Po instalacji (do restartu) i po wycofaniu się z wersji nie ma czego proponować.
+        await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token);
+        Assert.Null(monitor.Notice);
+        updater.Rollback();
+        Assert.Null(monitor.Notice);
+    }
+
+    [Theory]
+    [InlineData("1.2.0-rc.1", "spoza kanału")]
+    [InlineData("0.9.0", "nie jest nowsza")]
+    [InlineData("1.0.0", "nie jest nowsza")]
+    [InlineData("latest", "nie jest numerem wersji")]
+    [InlineData("7.0.0", "Nie ma wydania")]
+    public async Task InstallTool_RefusesOtherVersions(string version, string expected)
+    {
+        gitHub.Add("1.2.0-rc.1").Add("0.9.0").Add("1.0.0").Add("1.1.0");
+        var tool = new UpdateTools(CreateUpdater(), Options.Create(new ServerOptions()));
+
+        Assert.Contains(expected, (await Assert.ThrowsAsync<McpException>(() => tool.InstallUpdate(version, Token))).Message, StringComparison.Ordinal);
+        Assert.Equal("1.0.0", File.ReadAllText(Exe));
+
+        Assert.Contains("Zainstalowano", await tool.InstallUpdate("1.1.0", Token), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Command_UpdatesAndRollsBackRegardlessOfSettings()
+    {
+        gitHub.Add("1.1.0").Add("1.2.0-rc.1");
+
+        Assert.Equal((0, "1.0.0"), (await Run("update", "--check"), File.ReadAllText(Exe)));
+        Assert.Equal((0, "1.1.0"), (await Run("update"), File.ReadAllText(Exe)));
+        Assert.Equal((0, "1.0.0"), (await Run("rollback"), File.ReadAllText(Exe)));
+        Assert.Equal((0, "1.2.0-rc.1"), (await Run("update", "--channel", "rc"), File.ReadAllText(Exe)));
+        Assert.Equal((0, "1.1.0"), (await Run("update", "1.1.0"), File.ReadAllText(Exe)));
+        Assert.Equal(1, await Run("update", "2.0.0"));
+        Assert.Equal(1, await Run("update", "--channel", "nightly"));
+        Assert.Equal(2, await Run("update", "--channel"));
+        Assert.Equal(2, await Run("update", "1.1.0", "--channel", "rc"));
+        Assert.Equal("1.1.0", File.ReadAllText(Exe));
+
+        async Task<int> Run(params string[] args)
+        {
+            Assert.True(UpdateCommand.Recognizes(args));
+            return await UpdateCommand.RunAsync(args, _ => new ServerOptions(), token => CreateUpdater(token: token), TextWriter.Null, Token);
+        }
+    }
+
+    [Fact]
+    public void Command_LeavesServerArgumentsAlone()
+    {
+        Assert.False(UpdateCommand.Recognizes([]));
+        Assert.False(UpdateCommand.Recognizes(["--AllowWrites=true"]));
+    }
+}

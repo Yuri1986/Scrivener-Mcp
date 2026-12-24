@@ -29,4 +29,13 @@ public sealed class ServerOptions
 
     /// <summary>Tytuł folderu w binderze (poza Draft) na artykuły z wiki.</summary>
     public string WikiFolderTitle { get; init; } = "Wiki";
+
+    /// <summary>Czy serwer sprawdza na GitHubie nowe wersje i pozwala Claude je instalować. Domyślnie nie, wtedy nie łączy się z siecią.</summary>
+    public bool CheckForUpdates { get; init; }
+
+    /// <summary>Które wersje proponować: <c>stable</c>, <c>rc</c> (także stabilne) albo <c>dev</c> (wszystkie).</summary>
+    public string UpdateChannel { get; init; } = "stable";
+
+    /// <summary>Token GitHuba do pobierania wydań z prywatnego repozytorium. Nie pokazuj go w logach ani wynikach narzędzi.</summary>
+    public string? GitHubToken { get; init; }
 }

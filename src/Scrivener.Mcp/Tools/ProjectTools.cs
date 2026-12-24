@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Text;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 using Scrivener.Core.Configuration;
@@ -9,12 +10,13 @@ using Scrivener.Core.Project;
 using Scrivener.Core.Text;
 using Scrivener.Core.Writing;
 using Scrivener.Mcp.Hosting;
+using Scrivener.Mcp.Updates;
 
 namespace Scrivener.Mcp.Tools;
 
 /// <summary>Projekt jako całość: wyszukiwanie, otwieranie, struktura, stan serwera.</summary>
 [McpServerToolType]
-public sealed class ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options)
+public sealed class ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IServiceProvider services)
 {
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Szuka projektów Scrivenera (.scriv) w skonfigurowanych katalogach ProjectRoots.")]
@@ -38,7 +40,8 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
             o.WikiRoot,
             o.WikiDialect,
             wiki.Warnings(),
-            session.Current is { } opened ? [.. writer.History(opened).TakeLast(5).Select(ChangeSummary.From)] : []);
+            session.Current is { } opened ? [.. writer.History(opened).TakeLast(5).Select(ChangeSummary.From)] : [],
+            services.GetService<UpdateMonitor>()?.Notice);
     });
 
     [McpServerTool(Name = "project_overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -142,4 +145,5 @@ public sealed record ServerStatus(
     string? WikiRoot,
     string WikiDialect,
     IReadOnlyList<string> WikiWarnings,
-    IReadOnlyList<ChangeSummary> RecentChanges);
+    IReadOnlyList<ChangeSummary> RecentChanges,
+    string? Update);

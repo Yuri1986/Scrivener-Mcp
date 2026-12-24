@@ -34,6 +34,7 @@ cat <<'NOTES'
 
 ## Instalacja
 
-Rozpakuj zip do katalogu serwera. Archiwum nie zawiera `appsettings.json`, więc aktualizacja nie nadpisze ustawień.
+Jeśli masz już wersję z tą komendą, uruchom w terminalu `ScrivenerMcp.exe update`, a dla rc i dev dodaj `--channel rc` albo `--channel dev`.
+W przeciwnym razie rozpakuj zip do katalogu serwera. Archiwum nie zawiera `appsettings.json`, więc aktualizacja nie nadpisze ustawień.
 Exe nie jest podpisany i Smart App Control w Windows 11 może go zablokować. Sumę kontrolną zawiera `SHA256SUMS.txt`.
 NOTES
