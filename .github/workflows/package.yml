@@ -1,13 +1,13 @@
 name: Package
 
-# Wspólna część Nightly i Release: pełne testy, a potem paczka, która trafi do wydania, sprawdzona przez uruchomienie
-# opublikowanego exe. Wszystko w jednym zadaniu Windows, żeby nie budować dwa razy.
-# Dla PR-a, który zmienia sposób budowania paczki, działa jako próba: niczego nie publikuje.
+# Shared part of Nightly and Release: the full tests, then the package that goes into the release, verified by running
+# the published exe. Everything is in one Windows job so that nothing is built twice.
+# For a PR that changes how the package is built, it acts as a dry run: it publishes nothing.
 on:
   workflow_call:
     inputs:
       version:
-        description: Wersja bez „v”, np. 1.2.0-rc.1.
+        description: Version without the "v", e.g. 1.2.0-rc.1.
         type: string
         required: true
   pull_request:
@@ -30,7 +30,7 @@ env:
 
 jobs:
   package:
-    name: Testy i paczka win-x64
+    name: Tests and win-x64 package
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -45,24 +45,24 @@ jobs:
       - name: Build
         run: dotnet build ScrivenerMcp.slnx --configuration Release
 
-      - name: Test (wszystkie, łącznie z WindowsOnly)
+      - name: Test (all, including WindowsOnly)
         run: >
           dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release
           --report-xunit-trx --results-directory TestResults
 
-      - name: Publikacja exe
+      - name: Publish the exe
         shell: pwsh
         run: ./publish.ps1 -OutputDirectory publish/win-x64 -Version $env:VERSION -NoConfigSnippet
 
-      - name: Wersja w exe
+      - name: Version in the exe
         shell: pwsh
         run: |
           $actual = (Get-Item publish/win-x64/ScrivenerMcp.exe).VersionInfo.ProductVersion
           Write-Host "ProductVersion: $actual"
-          if (($actual -split '\+')[0] -ne $env:VERSION) { throw "Oczekiwano wersji $env:VERSION, a exe ma $actual" }
+          if (($actual -split '\+')[0] -ne $env:VERSION) { throw "Expected version $env:VERSION, but the exe has $actual" }
 
-      # Te same testy end-to-end co wyżej, ale rozmawiają z opublikowanym exe zamiast z ScrivenerMcp.dll.
-      - name: Test opublikowanego exe
+      # The same end-to-end tests as above, but talking to the published exe instead of ScrivenerMcp.dll.
+      - name: Test the published exe
         shell: pwsh
         run: |
           $env:SCRIVENER_E2E_EXE = (Resolve-Path publish/win-x64/ScrivenerMcp.exe).Path
@@ -71,7 +71,7 @@ jobs:
             --report-xunit-trx --results-directory TestResults/exe
           exit $LASTEXITCODE
 
-      - name: Wyniki testów
+      - name: Test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -87,8 +87,8 @@ jobs:
           Compress-Archive -DestinationPath "dist/ScrivenerMcp-$env:VERSION-win-x64.zip" -Path `
             publish/win-x64/ScrivenerMcp.exe, publish/win-x64/appsettings.example.json, LICENSE
 
-      # Artefakt tylko przenosi zip do zadania, które tworzy wydanie.
-      - name: Zip dla wydania
+      # The artifact only carries the zip to the job that creates the release.
+      - name: Zip for the release
         if: inputs.version != ''
         uses: actions/upload-artifact@v7
         with:

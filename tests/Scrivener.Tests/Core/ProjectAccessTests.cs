@@ -22,7 +22,7 @@ public sealed class ProjectAccessTests : IDisposable
         var access = Access();
 
         Assert.Equal(files.DirectoryPath, access.Authorize(files.DirectoryPath));
-        Assert.Throws<ScrivenerException>(() => access.Authorize(Path.Combine(files.Root, "..", "inny.scriv")));
+        Assert.Throws<ScrivenerException>(() => access.Authorize(Path.Combine(files.Root, "..", "other.scriv")));
         Assert.Throws<ScrivenerException>(() => access.Authorize(files.Root + "-sąsiad"));
         Assert.Throws<ScrivenerException>(() => new ProjectAccess(new ServerOptions(), new FakeProcessDetector(false)).Authorize(files.DirectoryPath));
     }
@@ -30,8 +30,8 @@ public sealed class ProjectAccessTests : IDisposable
     [Fact]
     public void Authorize_LinkLeavingRoot_IsRefused()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Tworzenie dowiązań na Windows wymaga uprawnień.");
-        var root = Directory.CreateDirectory(Path.Combine(files.Root, "dozwolony")).FullName;
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Creating links on Windows requires privileges.");
+        var root = Directory.CreateDirectory(Path.Combine(files.Root, "allowed")).FullName;
         Directory.CreateSymbolicLink(Path.Combine(root, "link.scriv"), files.DirectoryPath);
         var access = new ProjectAccess(new ServerOptions { ProjectRoots = [root] }, new FakeProcessDetector(false));
 
@@ -55,7 +55,7 @@ public sealed class ProjectAccessTests : IDisposable
     {
         Assert.Empty(ProjectAccess.GetWarnings(files.DirectoryPath));
 
-        var synced = Path.Combine(files.Root, "OneDrive - Osobisty", "P.scriv");
+        var synced = Path.Combine(files.Root, "OneDrive - Personal", "P.scriv");
         Directory.CreateDirectory(synced);
         Assert.Equal(2, ProjectAccess.GetWarnings(synced).Count);
     }

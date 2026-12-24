@@ -16,26 +16,26 @@ internal enum BlockKind
 }
 
 /// <summary>
-/// Akapit Markdown. <c>Level</c> to poziom nagłówka od 1 albo zagnieżdżenia listy od 0, <c>List</c> numer listy
-/// (zagnieżdżona ma własny), a <c>Number</c> numer elementu listy numerowanej.
+/// A Markdown paragraph. <c>Level</c> is the heading level from 1 or the list nesting from 0, <c>List</c> the number of the list
+/// (a nested one has its own), and <c>Number</c> the number of an ordered list item.
 /// </summary>
 internal sealed record MarkdownBlock(BlockKind Kind, string Source, IReadOnlyList<RtfRun> Runs, int Level = 0, int List = 0, int Number = 0)
 {
-    /// <summary>Komórki wiersza tabeli. Pierwszy wiersz ma <c>Number</c> 0 i jest nagłówkiem.</summary>
+    /// <summary>Cells of a table row. The first row has <c>Number</c> 0 and is the header.</summary>
     public IReadOnlyList<IReadOnlyList<RtfRun>> Cells { get; init; } = [];
 
     public bool IsLastRow { get; init; }
 
-    /// <summary>Pierwszy wiersz źródła, od 0.</summary>
+    /// <summary>First source line, from 0.</summary>
     public int FirstLine { get; init; }
 
-    /// <summary>Ostatni wiersz źródła; dalszy ciąg elementu listy może zajmować kilka.</summary>
+    /// <summary>Last source line; the continuation of a list item may take several.</summary>
     public int LastLine { get; init; }
 }
 
 /// <summary>
-/// Podzbiór Markdown: akapity, nagłówki, listy, cytaty, bloki kodu, pogrubienie, kursywa i linki. Każdy niepusty wiersz to osobny akapit,
-/// żeby nie łączyć wierszy, które autor rozdzielił. Składnia spoza podzbioru zostaje w tekście dosłownie.
+/// A subset of Markdown: paragraphs, headings, lists, quotes, code blocks, bold, italics and links. Every non-empty line is a separate
+/// paragraph, so that lines the author kept apart are not joined. Syntax outside the subset stays in the text literally.
 /// </summary>
 internal static partial class MarkdownParser
 {
@@ -53,8 +53,8 @@ internal static partial class MarkdownParser
         public int Next { get; set; } = number;
     }
 
-    /// <param name="markdown">Treść.</param>
-    /// <param name="sheet">Style projektu. Kod bez swojego stylu zostaje dosłownie, razem z ogrodzeniem.</param>
+    /// <param name="markdown">Content.</param>
+    /// <param name="sheet">Project styles. Code without its style stays literal, including the fence.</param>
     public static IReadOnlyList<MarkdownBlock> Parse(string markdown, StyleSheet sheet)
     {
         var blocks = new List<MarkdownBlock>();
@@ -132,7 +132,7 @@ internal static partial class MarkdownParser
             }
             else if (lists.Count > 0 && line.Length > text.Length && blocks[^1].Kind is BlockKind.Bullet or BlockKind.Number)
             {
-                // Wcięty wiersz pod elementem listy to jego dalszy ciąg.
+                // An indented line under a list item is its continuation.
                 blocks[^1] = blocks[^1] with { Runs = [.. blocks[^1].Runs, new RtfRun(" ", default), .. Inline(text, codeSpans)], LastLine = number - 1 };
             }
             else
@@ -151,7 +151,7 @@ internal static partial class MarkdownParser
             lists.Clear();
             if (blocks.Count > 0 && blocks[^1].Kind == BlockKind.Row)
             {
-                // Bez pustego akapitu Scrivener połączyłby dwie sąsiednie tabele.
+                // Without an empty paragraph Scrivener would join two adjacent tables.
                 blocks.Add(Literal("") with { FirstLine = number - 1, LastLine = number - 1 });
             }
 
@@ -162,7 +162,7 @@ internal static partial class MarkdownParser
                     var row = lines[number + i];
                     blocks.Add(new MarkdownBlock(BlockKind.Row, row, [], Number: i)
                     {
-                        // Wiersz z kreskami należy do nagłówka.
+                        // The line with dashes belongs to the header.
                         FirstLine = number + i, LastLine = number + (i == 0 ? 1 : i), IsLastRow = i == length - 1 || length == 2,
                         Cells = [.. CellsOf(row).Select(c => Inline(c, codeSpans))],
                     });
@@ -170,7 +170,7 @@ internal static partial class MarkdownParser
             }
         }
 
-        // Ogrodzenie należy do pierwszego i ostatniego wiersza kodu. Pusty blok nie miałby czego pokazać, więc zostaje dosłownie.
+        // The fence belongs to the first and last line of the code. An empty block would have nothing to show, so it stays literal.
         void CloseCode(MarkdownBlock? closing)
         {
             if (codeBlocks && blocks.Skip(fenceIndex).Any(b => b.Source.Length > 0))
@@ -217,8 +217,8 @@ internal static partial class MarkdownParser
     }
 
     /// <summary>
-    /// Liczba wierszy tabeli, która zaczyna się od pierwszego, razem z kreskami pod nagłówkiem; 0, gdy to nie tabela.
-    /// Tabela z wierszem dłuższym od nagłówka zostaje tekstem, bo narzędzia wiki pomijają nadmiarowe komórki.
+    /// Number of rows of the table that starts with the first line, including the dashes under the header; 0 when it is not a table.
+    /// A table with a row longer than the header stays text, because wiki tools drop the extra cells.
     /// </summary>
     internal static int TableLength(Func<int, string?> line)
     {
@@ -247,7 +247,7 @@ internal static partial class MarkdownParser
         return length;
     }
 
-    /// <summary>Komórki wiersza <c>| a | b |</c> bez znaków <c>\|</c>.</summary>
+    /// <summary>Cells of a <c>| a | b |</c> row without the <c>\|</c> escapes.</summary>
     private static List<string> CellsOf(string row)
     {
         var text = row.Trim()[1..];
@@ -354,7 +354,7 @@ internal static partial class MarkdownParser
         }
     }
 
-    /// <summary>Długość wyróżnienia (1 kursywa, 2 pogrubienie, 3 oba) i miejsce jego zamknięcia; 0 = to zwykłe znaki.</summary>
+    /// <summary>Length of the emphasis (1 italic, 2 bold, 3 both) and the position where it closes; 0 = these are ordinary characters.</summary>
     private static (int Size, int Close) FindEmphasis(string text, int start, int length)
     {
         var after = start + length;
@@ -441,7 +441,7 @@ internal static partial class MarkdownParser
         return end - start;
     }
 
-    /// <summary>Ogrodzenie bloku kodu otwieranego w tym wierszu; <c>null</c>, gdy wiersz go nie otwiera.</summary>
+    /// <summary>Fence of the code block opened in this line; <c>null</c> when the line does not open one.</summary>
     internal static string? FenceOf(string line) => Fence().Match(line.TrimStart()) is { Success: true } match ? match.Groups["fence"].Value : null;
 
     [GeneratedRegex(@"^(?<fence>`{3,}|~{3,})")]
@@ -459,11 +459,11 @@ internal static partial class MarkdownParser
     [GeneratedRegex(@"^(?<marks>#{1,6})[ \t]+(?<text>.+?)(?:[ \t]+#+)?$")]
     private static partial Regex Heading();
 
-    // Adres nadaje serwer obrazowi, którego plik już znalazł.
+    // The server gives this address to an image whose file it has already found.
     [GeneratedRegex(@"\G!\[\]\(scrivimg://(?<key>[^\s()]+)\)")]
     private static partial Regex Image();
 
-    // Względny adres nie działa w Scrivenerze jako link, więc zostaje tekstem.
+    // A relative address does not work as a link in Scrivener, so it stays text.
     [GeneratedRegex(@"\G\[(?<text>[^\[\]]+)\]\((?<url>(?:https?://|mailto:|scrivlnk://)(?:[^\s()""\\{}]|\([^\s()""\\{}]*\))+)\)")]
     private static partial Regex Link();
 }

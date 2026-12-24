@@ -4,9 +4,9 @@ using Xunit.v3;
 namespace Scrivener.Tests.Infrastructure;
 
 /// <summary>
-/// Test uruchamiany tylko na Windows. Poza Windows zgłaszany jako pominięty (nie jako błąd)
-/// z czytelnym powodem. Dodaje trait <c>Category=WindowsOnly</c>, więc można go filtrować:
-/// <c>dotnet test --filter Category=WindowsOnly</c> lub <c>Category!=WindowsOnly</c>.
+/// A test that runs only on Windows. Elsewhere it is reported as skipped (not failed)
+/// with a clear reason. Adds the trait <c>Category=WindowsOnly</c>, so it can be filtered:
+/// <c>dotnet test --filter-trait Category=WindowsOnly</c> or <c>--filter-not-trait Category=WindowsOnly</c>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public sealed class WindowsOnlyFactAttribute : FactAttribute, ITraitAttribute
@@ -25,7 +25,7 @@ public sealed class WindowsOnlyFactAttribute : FactAttribute, ITraitAttribute
         [new("Category", "WindowsOnly")];
 }
 
-/// <summary>Odpowiednik <see cref="WindowsOnlyFactAttribute"/> dla testów parametryzowanych.</summary>
+/// <summary>Counterpart of <see cref="WindowsOnlyFactAttribute"/> for parameterized tests.</summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
 public sealed class WindowsOnlyTheoryAttribute : TheoryAttribute, ITraitAttribute
 {

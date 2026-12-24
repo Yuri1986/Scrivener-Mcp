@@ -5,27 +5,27 @@ using Scrivener.Core.Text;
 
 namespace Scrivener.Core.Rtf;
 
-/// <summary>Tworzy RTF w układzie Scrivenera (docs/FORMAT.md, 3.2) i dopisuje do istniejącego, zachowując jego treść bajt w bajt.</summary>
+/// <summary>Creates RTF laid out like Scrivener's (docs/FORMAT.md, 3.2) and appends to existing RTF, keeping its content byte for byte.</summary>
 internal static partial class RtfWriter
 {
     private const string DefaultHeader =
         "{\\rtf1\\ansi\\ansicpg1252\\uc1\\deff0\n{\\fonttbl{\\f0\\fnil\\fcharset238\\fprq2 Calibri;}}\n" +
         "{\\colortbl;\\red0\\green0\\blue0;\\red255\\green255\\blue255;}\n\\paperw12240\\paperh15840\\margl1800\\margr1800\\margt1440\\margb1440\\f0\\fs24\\cf0\n";
 
-    /// <summary>Akapit do dopisania.</summary>
+    /// <summary>Paragraph to append.</summary>
     public readonly record struct Paragraph(string Text, bool Bold = false);
 
     /// <summary>
-    /// Dopisuje akapity na końcu dokumentu. Gdy dokumentu nie ma, tworzy go z nagłówkiem (czcionki, kolory, strona)
-    /// skopiowanym z <paramref name="template"/>.
+    /// Appends paragraphs at the end of a document. When there is no document, creates one with the header (fonts, colors, page)
+    /// copied from <paramref name="template"/>.
     /// </summary>
     public static byte[] Append(byte[]? document, byte[]? template, IEnumerable<Paragraph> paragraphs)
     {
-        // Latin1 zamienia bajty na znaki jeden do jednego, więc nie zmienia istniejącej treści.
+        // Latin1 maps bytes to characters one to one, so it does not change the existing content.
         var existing = document is null ? null : Encoding.Latin1.GetString(document).TrimEnd();
         if (existing is not null && !existing.EndsWith('}'))
         {
-            throw new InvalidDataException("RTF nie kończy się zamknięciem grupy.");
+            throw new InvalidDataException("The RTF does not end with a closed group.");
         }
 
         var header = Header(existing) ?? Header(template is null ? null : Encoding.Latin1.GetString(template)) ?? DefaultHeader;
@@ -43,8 +43,8 @@ internal static partial class RtfWriter
     }
 
     /// <summary>
-    /// Zamienia Markdown na nowy dokument z nagłówkiem skopiowanym z <paramref name="template"/>.
-    /// <c>Styles</c> to treść <c>content.styles</c> albo <c>null</c>, gdy dokument nie używa stylów.
+    /// Turns Markdown into a new document with the header copied from <paramref name="template"/>.
+    /// <c>Styles</c> is the content of <c>content.styles</c>, or <c>null</c> when the document uses no styles.
     /// </summary>
     public static (byte[] Rtf, byte[]? Styles) FromMarkdown(string markdown, byte[]? template, StyleSheet sheet, Func<string, RtfImage?>? images = null)
     {
@@ -68,7 +68,7 @@ internal static partial class RtfWriter
         MarkdownBlock? previous = null;
         foreach (var block in blocks)
         {
-            // Wiersz tabeli sam kończy akapit.
+            // A table row ends the paragraph by itself.
             text.Append(previous switch { null => "", { Kind: BlockKind.Row } => "\n", _ => "\n\\par" });
             var style = block.Kind switch
             {
@@ -99,7 +99,7 @@ internal static partial class RtfWriter
             }
             else
             {
-                // Bez stylu w projekcie nagłówek i cytat zostają zapisane dosłownie, ze swoimi znakami.
+                // When the project lacks the style, headings and quotes stay literal, with their markers.
                 var runs = block.Kind == BlockKind.Paragraph ? block.Runs : MarkdownParser.Inline(block.Source, sheet.CodeSpan is not null);
                 text.Append("\\pard\\plain \\sa120\\ltrch\\loch ");
                 AppendRuns(runs, size);
@@ -150,7 +150,7 @@ internal static partial class RtfWriter
             }
         }
 
-        // Układ jak w pliku ze Scrivenera: definicja wiersza przed komórkami i jeszcze raz przed \row.
+        // Laid out as in a Scrivener file: the row definition before the cells and once more before \row.
         void AppendRow(MarkdownBlock row, int color)
         {
             var width = 8640 / columns;
@@ -173,7 +173,7 @@ internal static partial class RtfWriter
     private static string ListItemStart(MarkdownBlock block, bool continues, int size)
     {
         var text = new StringBuilder();
-        // Kolejne elementy tej samej listy Scrivener zapisuje bez \pard.
+        // Scrivener writes the following items of the same list without \pard.
         text.Append(CultureInfo.InvariantCulture, $"{(continues
             ? "\\plain "
             : $"\\pard\\plain \\tx{Indent(block.Level) - 485}\\tx{Indent(block.Level)}\\li{Indent(block.Level)}\\fi-500\\ltrch\\loch \\ls{block.List}")}\\ilvl{block.Level}");
@@ -182,7 +182,7 @@ internal static partial class RtfWriter
         return text.ToString();
     }
 
-    /// <summary>Definicje list. Każda lista, także zagnieżdżona, ma własną, więc numeracja zaczyna się tam od nowa.</summary>
+    /// <summary>List definitions. Every list, nested ones too, has its own, so numbering starts over there.</summary>
     private static string ListTables(IReadOnlyList<MarkdownBlock> blocks, int size)
     {
         List<MarkdownBlock> lists = [.. blocks.Where(b => b.List > 0).DistinctBy(b => b.List)];
@@ -216,7 +216,7 @@ internal static partial class RtfWriter
 
     private static int Indent(int level) => 720 * (level + 1);
 
-    /// <summary>Dopisuje czcionkę do tabeli czcionek. Zwraca też jej numer.</summary>
+    /// <summary>Adds a font to the font table. Also returns its number.</summary>
     private static (string Header, int Number) WithFont(string header, string name)
     {
         var table = GroupEnd(header, header.IndexOf("{\\fonttbl", StringComparison.Ordinal));
@@ -237,7 +237,7 @@ internal static partial class RtfWriter
         return start < 0 ? rtf : rtf.Remove(start, GroupEnd(rtf, start) + 1 - start);
     }
 
-    /// <summary>Miejsce nawiasu zamykającego grupę, która zaczyna się w <paramref name="start"/>.</summary>
+    /// <summary>Position of the brace that closes the group starting at <paramref name="start"/>.</summary>
     private static int GroupEnd(string rtf, int start)
     {
         var depth = 0;
@@ -256,12 +256,12 @@ internal static partial class RtfWriter
             }
         }
 
-        throw new InvalidDataException("RTF jest ucięty (niezamknięta grupa).");
+        throw new InvalidDataException("The RTF is truncated (unclosed group).");
     }
 
     private static string? Header(string? rtf)
     {
-        // Dokument może zaczynać się od tabeli.
+        // A document may start with a table.
         var end = rtf is not null && BodyStart().Match(rtf) is { Success: true } body ? body.Index : -1;
         return end > 0 && rtf!.StartsWith("{\\rtf", StringComparison.Ordinal) && rtf.Contains("{\\f0", StringComparison.Ordinal) ? rtf[..end] : null;
     }

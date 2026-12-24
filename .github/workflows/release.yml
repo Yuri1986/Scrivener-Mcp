@@ -1,20 +1,21 @@
 name: Release
 
-# Ręczne wydanie z main: Actions → Release → Run workflow, wersja X.Y.Z i rodzaj. Numer rc.N dobiera się sam.
-# Kolejność: numer, pełne testy i próba opublikowanego exe (package.yml), wydanie z tagiem, a po stabilnym usunięcie
-# zastąpionych rc i dev. Do ostatniego kroku nic nie powstaje, więc nieudany przebieg niczego nie zostawia.
-# Szczegóły: docs/RELEASING.md.
+# Manual release from main: Actions → Release → Run workflow, version X.Y.Z and kind. The rc.N number is chosen for you.
+# Order: the number, the full tests and a trial of the published exe (package.yml), the release with its tag and, after
+# a stable one, removal of the superseded rc and dev. Nothing is created before the release job, so a run that fails
+# earlier leaves nothing behind.
+# Details: docs/RELEASING.md.
 run-name: Release ${{ inputs.version }} (${{ inputs.kind }})
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Wersja X.Y.Z, bez „v” i bez sufiksu (np. 1.0.0)"
+        description: "Version X.Y.Z, without \"v\" or a suffix (e.g. 1.0.0)"
         required: true
         type: string
       kind:
-        description: "Rodzaj: rc (następny X.Y.Z-rc.N) albo stable (X.Y.Z)"
+        description: "Kind: rc (the next X.Y.Z-rc.N) or stable (X.Y.Z)"
         required: true
         type: choice
         default: rc
@@ -22,7 +23,7 @@ on:
           - rc
           - stable
       description:
-        description: "Opis na początku informacji o wydaniu (opcjonalny)"
+        description: "Text at the top of the release notes (optional)"
         required: false
         type: string
 
@@ -35,7 +36,7 @@ permissions:
 
 jobs:
   version:
-    name: Numer wersji
+    name: Version number
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -44,7 +45,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/ci
-      - name: Wolny numer
+      - name: Free number
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,24 +53,24 @@ jobs:
           INPUT_KIND: ${{ inputs.kind }}
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then
-            echo "::error::Wydanie robi się z main, a nie z $GITHUB_REF_NAME"; exit 1
+            echo "::error::Releases are made from main, not from $GITHUB_REF_NAME"; exit 1
           fi
           tags="$(scripts/ci/list-tags.sh)"
           version="$(scripts/ci/versions.sh next-release "$INPUT_VERSION" "$INPUT_KIND" <<< "$tags" 2> error.txt)" || {
             echo "::error::$(cat error.txt)"; exit 1
           }
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "::notice::Wydanie $version z $GITHUB_SHA"
+          echo "::notice::Release $version from $GITHUB_SHA"
 
   package:
-    name: Paczka
+    name: Package
     needs: version
     uses: ./.github/workflows/package.yml
     with:
       version: ${{ needs.version.outputs.version }}
 
   release:
-    name: Wydanie
+    name: Release
     needs: [version, package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -87,9 +88,9 @@ jobs:
         with:
           name: package
           path: dist
-      - name: Utwórz i sprawdź wydanie
+      - name: Create and verify the release
         env:
           RELEASE_DESCRIPTION: ${{ inputs.description }}
         run: scripts/ci/publish-release.sh "$VERSION" "$GITHUB_SHA" dist
-      - name: Usuń zastąpione rc i dev
+      - name: Remove superseded rc and dev
         run: scripts/ci/prune-releases.sh "v$VERSION"

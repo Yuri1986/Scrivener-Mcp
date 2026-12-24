@@ -13,50 +13,50 @@ using Scrivener.Mcp.Hosting;
 
 namespace Scrivener.Mcp.Tools;
 
-/// <summary>Snapshoty dokumentów i kontrola spójności projektu.</summary>
+/// <summary>Document snapshots and the project integrity check.</summary>
 [McpServerToolType]
 public sealed class SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options)
 {
-    private const string SnapshotIdDescription = "Identyfikator snapshotu z list_snapshots";
+    private const string SnapshotIdDescription = "Snapshot identifier from list_snapshots";
 
     [McpServerTool(Name = "list_snapshots", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Snapshoty jednego dokumentu albo całego projektu, od najstarszego: identyfikator, data, tytuł i liczba słów.")]
+    [Description("Snapshots of one document or the whole project, from the oldest: identifier, date, title and word count.")]
     public string ListSnapshots(
-        [Description("UUID, tytuł albo ścieżka dokumentu; puste = cały projekt")] string? document = null,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("UUID, title or path of a document; empty = the whole project")] string? document = null,
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var items = project.Items(includeTrash: true).ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
         var text = new StringBuilder();
         var count = 0;
         foreach (var id in string.IsNullOrWhiteSpace(document) ? project.SnapshotDocumentIds() : [project.Find(document).Id])
         {
-            text.Append(CultureInfo.InvariantCulture, $"\n## {items[id].FirstOrDefault()?.Path ?? "(dokumentu nie ma już w binderze)"}\n");
+            text.Append(CultureInfo.InvariantCulture, $"\n## {items[id].FirstOrDefault()?.Path ?? "(the document is no longer in the binder)"}\n");
             try
             {
                 foreach (var snapshot in project.Snapshots(id))
                 {
                     count++;
-                    text.Append(CultureInfo.InvariantCulture, $"- `{snapshot.Id}` {snapshot.Title ?? "(bez wpisu w indeksie)"} — ")
+                    text.Append(CultureInfo.InvariantCulture, $"- `{snapshot.Id}` {snapshot.Title ?? "(no entry in the index)"} — ")
                         .Append(snapshot.HasFile
-                            ? $"{TextTools.CountWords(project.ReadSnapshot(snapshot).PlainText)} słów\n"
-                            : "brak pliku z treścią\n");
+                            ? $"{TextTools.CountWords(project.ReadSnapshot(snapshot).PlainText)} words\n"
+                            : "the content file is missing\n");
                 }
             }
             catch (ScrivenerException e)
             {
-                // Jeden uszkodzony plik nie może ukryć snapshotów pozostałych dokumentów.
+                // One damaged file must not hide the snapshots of other documents.
                 text.Append("- ").Append(e.Message).Append('\n');
             }
         }
 
-        return Page(text.Insert(0, $"Snapshotów: {count}\n"), page);
+        return Page(text.Insert(0, $"Snapshots: {count}\n"), page);
     });
 
     [McpServerTool(Name = "read_snapshot", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Treść snapshotu jako Markdown, z przypisami i komentarzami z tamtej chwili.")]
+    [Description("Content of a snapshot as Markdown, with the footnotes and comments of that time.")]
     public string ReadSnapshot(
         [Description(SnapshotIdDescription)] string snapshotId,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var snapshot = project.FindSnapshot(snapshotId);
         var content = project.ReadSnapshot(snapshot).ToMarkdown(project.ReadSnapshotComments(snapshot));
@@ -64,41 +64,41 @@ public sealed class SnapshotTools(ProjectSession session, ProjectAccess access, 
     });
 
     [McpServerTool(Name = "compare_snapshot", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Co zmieniło się w dokumencie od snapshotu. Porównuje tekst, przypisy i komentarze, bez formatowania. " +
-        "Wiersze: „- ” usunięty akapit, „+ ” dodany, „~ ” zmieniony, a w nim [-usunięte-] i {+dodane+}; ¶ to granica akapitu.")]
+    [Description("What has changed in a document since a snapshot. Compares the text, footnotes and comments, without formatting. " +
+        "Lines: “- ” removed paragraph, “+ ” added, “~ ” changed, with [-removed-] and {+added+} inside; ¶ is a paragraph boundary.")]
     public string CompareSnapshot(
         [Description(SnapshotIdDescription)] string snapshotId,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var snapshot = project.FindSnapshot(snapshotId);
         var item = project.Items(includeTrash: true).FirstOrDefault(i => string.Equals(i.Id, snapshot.DocumentId, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ScrivenerException("Dokumentu z tego snapshotu nie ma już w binderze, więc nie ma z czym porównać. Treść pokaże read_snapshot.");
+            ?? throw new ScrivenerException("The document of this snapshot is no longer in the binder, so there is nothing to compare with. Use read_snapshot to see the content.");
         var before = project.ReadSnapshot(snapshot);
         var after = project.ReadContent(item);
         var difference = TextDiff.Render(
             WithComments(before, project.ReadSnapshotComments(snapshot)), WithComments(after, project.ReadComments(item)));
         return Page(new StringBuilder(
-            $"# {item.Path}\n\nSnapshot „{snapshot.Title ?? snapshot.Stamp}” → bieżąca wersja. " +
-            $"Słów: {TextTools.CountWords(before.PlainText)} → {TextTools.CountWords(after.PlainText)}.\n\n" +
-            (difference.Length > 0 ? difference : "Tekst jest identyczny. Formatowanie nie było porównywane.")), page);
+            $"# {item.Path}\n\nSnapshot “{snapshot.Title ?? snapshot.Stamp}” → current version. " +
+            $"Words: {TextTools.CountWords(before.PlainText)} → {TextTools.CountWords(after.PlainText)}.\n\n" +
+            (difference.Length > 0 ? difference : "The text is identical. Formatting was not compared.")), page);
     });
 
     [McpServerTool(Name = "verify_integrity", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Szuka uszkodzeń projektu: brakujące lub powtórzone UUID, brakujące i nieczytelne pliki, osierocone katalogi danych i snapshotów. " +
-        "Niczego nie naprawia.")]
-    public string VerifyIntegrity([Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+    [Description("Looks for damage in the project: missing or duplicate UUIDs, missing and unreadable files, orphaned data and snapshot directories. " +
+        "Repairs nothing.")]
+    public string VerifyIntegrity([Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var problems = IntegrityCheck.Run(project);
         var text = new StringBuilder();
         if (access.GetOpenState(project.DirectoryPath) is OpenState.Open or OpenState.Locked)
         {
-            text.Append("Projekt jest otwarty w Scrivenerze, więc część uwag może wynikać z trwającego zapisu. Miarodajny jest wynik po zamknięciu.\n\n");
+            text.Append("The project is open in Scrivener, so some warnings may come from a save in progress. Only the result after closing it is reliable.\n\n");
         }
 
         text.Append(CultureInfo.InvariantCulture,
-            $"Sprawdzono elementów: {project.Items(includeTrash: true).Count()}. Błędów: {Of(ProblemSeverity.Error).Count()}, uwag: {Of(ProblemSeverity.Warning).Count()}.\n");
-        Append("Błędy", ProblemSeverity.Error);
-        Append("Uwagi", ProblemSeverity.Warning);
+            $"Items checked: {project.Items(includeTrash: true).Count()}. Errors: {Of(ProblemSeverity.Error).Count()}, warnings: {Of(ProblemSeverity.Warning).Count()}.\n");
+        Append("Errors", ProblemSeverity.Error);
+        Append("Warnings", ProblemSeverity.Warning);
         return Page(text, page);
 
         IEnumerable<IntegrityProblem> Of(ProblemSeverity severity) => problems.Where(p => p.Severity == severity);
@@ -113,7 +113,7 @@ public sealed class SnapshotTools(ProjectSession session, ProjectAccess access, 
     });
 
     private static string WithComments(RtfDocument content, IReadOnlyDictionary<string, DocumentComment> comments) => string.Join(
-        '\n', comments.Values.Select(c => $"[{(c.IsFootnote ? "przypis" : "komentarz")}] {c.Text}").Prepend(content.PlainText));
+        '\n', comments.Values.Select(c => $"[{(c.IsFootnote ? "footnote" : "comment")}] {c.Text}").Prepend(content.PlainText));
 
     private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, options.Value.MaxResultChars);
 }

@@ -4,7 +4,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>Scrivener.Tests</RootNamespace>
-    <!-- Nazwy testów w stylu Metoda_Warunek_Wynik. -->
+    <!-- Test names in the Method_Condition_Result style. -->
     <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
   <ItemGroup>

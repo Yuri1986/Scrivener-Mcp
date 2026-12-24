@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Rozstrzyga, czy zmieniło się to, co trafia do paczki. Czyta ścieżki zmienionych plików (po jednej w wierszu)
-# i wypisuje app=true albo app=false. Dokumentacja, testy i reszta CI nie dają nowej wersji.
-# Z tej samej listy korzystają informacje o wydaniu (release-notes.sh).
+# Decides whether anything that goes into the package has changed. Reads the paths of changed files (one per line)
+# and prints app=true or app=false. Documentation, tests and the rest of CI do not make a new version.
+# The release notes use the same list (release-notes.sh).
 #
 #   git diff --name-only <tag> HEAD | scripts/ci/app-changed.sh
 set -euo pipefail

@@ -7,7 +7,7 @@ public class EncodingSetupTests
     [Fact]
     public void GetCodePage_1250_DecodesPolishLetters()
     {
-        // "Zażółć gęślą jaźń" w Windows-1250.
+        // “Zażółć gęślą jaźń” in Windows-1250.
         byte[] bytes =
         [
             0x5A, 0x61, 0xBF, 0xF3, 0xB3, 0xE6, 0x20,

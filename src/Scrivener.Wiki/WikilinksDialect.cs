@@ -3,7 +3,7 @@ using Scrivener.Core.IO;
 
 namespace Scrivener.Wiki;
 
-/// <summary>Linki <c>[[Artykuł]]</c> i <c>[[Artykuł|tekst]]</c> oraz tagi <c>#tag</c> w treści. Zwykłe linki Markdown też działają.</summary>
+/// <summary><c>[[Article]]</c> and <c>[[Article|text]]</c> links and <c>#tag</c> tags in the content. Ordinary Markdown links work too.</summary>
 public sealed partial class WikilinksDialect : IWikiDialect
 {
     private readonly MarkdownDialect markdown = new();
@@ -32,7 +32,7 @@ public sealed partial class WikilinksDialect : IWikiDialect
         ? $"{source[..^2].Split('|')[0].TrimEnd('\\')}|{text}]]"
         : markdown.WithText(source, text);
 
-    /// <summary>Sama nazwa, jeśli prowadzi do tego artykułu, a w przeciwnym razie cała ścieżka.</summary>
+    /// <summary>The name alone if it leads to this article, otherwise the whole path.</summary>
     public string Write(string target, string text, string fromPath, IReadOnlyList<string> articles)
     {
         var path = target[..^".md".Length];
@@ -43,17 +43,17 @@ public sealed partial class WikilinksDialect : IWikiDialect
 
     private static IEnumerable<(Match Match, WikiLink Link)> Matches(string masked, Regex? pattern = null) => (pattern ?? LinkPattern()).Matches(masked).Select(m =>
     {
-        // Obsidian wymaga w tabelach zapisu \|, więc ukośnik nie należy do celu.
+        // In tables Obsidian requires the form \|, so the backslash does not belong to the target.
         var target = m.Groups["target"].Value.Trim().TrimEnd('\\');
         return (m, new WikiLink(target, m.Groups["text"].Success ? m.Groups["text"].Value.Trim() : target));
     });
 
     public IReadOnlyList<string> FindTags(string body) =>
         [.. TagPattern().Matches(MarkdownCode.Mask(body)).Select(m => m.Groups["tag"].Value.TrimEnd('/'))
-            // Sama liczba, np. #12, nie jest tagiem.
+            // A number alone, e.g. #12, is not a tag.
             .Where(t => t.Any(char.IsLetter)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    /// <summary>Cel to nazwa artykułu z dowolnego folderu albo końcówka ścieżki. Przy kilku pasujących wygrywa najkrótsza ścieżka.</summary>
+    /// <summary>The target is the name of an article from any folder or the end of a path. When several match, the shortest path wins.</summary>
     public string? Resolve(WikiLink link, string fromPath, IReadOnlyList<string> articles)
     {
         var target = link.Target.TrimStart('/');

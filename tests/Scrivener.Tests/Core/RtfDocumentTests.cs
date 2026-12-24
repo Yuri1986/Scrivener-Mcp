@@ -21,11 +21,11 @@ public class RtfDocumentTests
     [InlineData(@"a \hich\f0 \emdash \loch\f0  b", "a — b")]
     [InlineData(@"\{a\\b\}", @"{a\b}")]
     [InlineData("a\nb", "ab")]
-    [InlineData(@"{\*\nieznane tajne}widoczne", "widoczne")]
+    [InlineData(@"{\*\unknown secret}visible", "visible")]
     [InlineData(@"a{ }\par b\tab c", "a\nb\tc")]
     public void Parse_DecodesText(string body, string expected) => Assert.Equal(expected, Parse(body).PlainText);
 
-    /// <summary>Dokument ze Scrivenera 3.1.6 z nagłówkiem, listami i cytatem.</summary>
+    /// <summary>A document from Scrivener 3.1.6 with a heading, lists and a quote.</summary>
     [Fact]
     public void ToMarkdown_ReadsHeadingsAndListsFromScrivener()
     {
@@ -53,7 +53,7 @@ public class RtfDocumentTests
         Assert.Contains("domu.\nlatarnia", document.PlainText, StringComparison.Ordinal);
     }
 
-    /// <summary>Cytat rozpoznajemy dopiero przez content.styles i styles.xml projektu.</summary>
+    /// <summary>A quote is recognized only through content.styles and the project's styles.xml.</summary>
     [Fact]
     public void ToMarkdown_ReadsBlockQuoteThroughProjectStyles()
     {
@@ -69,10 +69,10 @@ public class RtfDocumentTests
             Encoding.Latin1.GetBytes(Header + @"<$Scr_Ps::0>a\par b<!$Scr_Ps::0>\par c}"), _ => StyleRole.Quote).ToMarkdown());
     }
 
-    /// <summary>Pliki zapisane przez Scrivenera: styl otwarty na końcu poprzedniego akapitu, tabela, obraz i oba style kodu.</summary>
+    /// <summary>Files saved by Scrivener: a style opened at the end of the previous paragraph, a table, an image and both code styles.</summary>
     [Theory]
     [InlineData("artykul", "# Nagłówek\n\n> [!note] Callout\n>\n> Treść calloutu ^blok-1\n\n%% komentarz")]
-    [InlineData("elementy", " – `tym` – w swoim środku.\n\n```\nPierwsze zdanie Code Block.\n\nDrugie zdanie Code Block.\n```\n\n| Sprawdzenie jeden | Sprawdzenie **bold** dwa |\n| --- | --- |\n| Sprawdzenie trzy | Sprawdzenie cztery |\n\n![obraz]\n\nZwykłe zdanie")]
+    [InlineData("elementy", " – `tym` – w swoim środku.\n\n```\nPierwsze zdanie Code Block.\n\nDrugie zdanie Code Block.\n```\n\n| Sprawdzenie jeden | Sprawdzenie **bold** dwa |\n| --- | --- |\n| Sprawdzenie trzy | Sprawdzenie cztery |\n\n![image]\n\nZwykłe zdanie")]
     public void ToMarkdown_ReadsFilesSavedByScrivener(string name, string expected)
     {
         var directory = Path.Combine(TestProject.FixturesDirectory, "style", "zapis");
@@ -85,11 +85,11 @@ public class RtfDocumentTests
     }
 
     [Theory]
-    [InlineData(StyleRole.Quote, "przed\n\n> a\n>\n> b\n\npo")]
-    [InlineData(StyleRole.Code, "przed\n\n```\na\nb\n```\n\npo")]
+    [InlineData(StyleRole.Quote, "before\n\n> a\n>\n> b\n\nafter")]
+    [InlineData(StyleRole.Code, "before\n\n```\na\nb\n```\n\nafter")]
     public void StyleOpenedAtTheEndOfParagraph_BelongsToTheNextOne(StyleRole role, string expected) =>
         Assert.Equal(expected, RtfDocument.Parse(
-            Encoding.Latin1.GetBytes(Header + @"przed<$Scr_Ps::0>\par a\par b<!$Scr_Ps::0>\par po}"), _ => role).ToMarkdown());
+            Encoding.Latin1.GetBytes(Header + @"before<$Scr_Ps::0>\par a\par b<!$Scr_Ps::0>\par after}"), _ => role).ToMarkdown());
 
     [Fact]
     public void ToMarkdown_KeepsSpacesOutsideEmphasisAndMergesRuns() =>
@@ -98,14 +98,14 @@ public class RtfDocumentTests
     [Fact]
     public void Annotation_SplitBetweenGroupsAndParagraphs_IsRecognized()
     {
-        var document = Parse(@"{x \{\\Scrv_annot \\color=\{\\R=0.6\\G=0.1\\B=0.0\} \\te}{xt=jeden\par dwa}{ \\end_Scrv_annot\}} y");
+        var document = Parse(@"{x \{\\Scrv_annot \\color=\{\\R=0.6\\G=0.1\\B=0.0\} \\te}{xt=one\par two}{ \\end_Scrv_annot\}} y");
 
-        Assert.Equal("x jeden\ndwa y", document.PlainText);
-        Assert.Equal("x [Adnotacja: jeden]\n\n[Adnotacja: dwa] y", document.ToMarkdown());
+        Assert.Equal("x one\ntwo y", document.PlainText);
+        Assert.Equal("x [Annotation: one]\n\n[Annotation: two] y", document.ToMarkdown());
     }
 
     [Theory]
-    [InlineData("zwykły tekst")]
+    [InlineData("plain text")]
     [InlineData(@"{\rtf1 ucięty")]
     public void Parse_BrokenFile_Throws(string content) =>
         Assert.Throws<InvalidDataException>(() => RtfDocument.Parse(Encoding.UTF8.GetBytes(content)));

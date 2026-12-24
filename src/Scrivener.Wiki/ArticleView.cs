@@ -6,10 +6,10 @@ using Scrivener.Core.Text;
 
 namespace Scrivener.Wiki;
 
-/// <summary>Artykuły powiązane z dokumentami projektu: cele, do których mogą prowadzić linki wewnętrzne Scrivenera.</summary>
+/// <summary>Articles linked to documents of the project: the targets that Scrivener's internal links can lead to.</summary>
 public sealed class LinkedArticles
 {
-    // W RTF obraz zajmuje dwa razy tyle co plik, a każda zmiana dokumentu tworzy kopię.
+    // In RTF an image takes twice the space of its file, and every change of the document makes a backup.
     private const long MaxImageBytes = 10 * 1024 * 1024;
 
     private readonly ScrivenerProject project;
@@ -36,11 +36,11 @@ public sealed class LinkedArticles
 
     public ArticleView View(string path, string body) => new(this, path, body);
 
-    /// <summary>UUID dokumentu, do którego prowadzi link; <c>null</c>, gdy artykułu nie ma w projekcie.</summary>
+    /// <summary>UUID of the document the link leads to; <c>null</c> when the article is not in the project.</summary>
     internal string? Document(WikiLink link, string from) =>
         documents.Count > 0 && store.Dialect.Resolve(link, from, articles.Value) is { } path ? documents.GetValueOrDefault(path) : null;
 
-    /// <summary>Ścieżka obrazu, który można osadzić; <c>null</c>, gdy go nie ma, jest za duży albo uszkodzony.</summary>
+    /// <summary>Path of an image that can be embedded; <c>null</c> when it does not exist, is too large or is damaged.</summary>
     internal string? ImagePath(WikiLink image, string from)
     {
         if (store.Dialect.ResolveImage(image, from, images.Value) is not { } path)
@@ -68,8 +68,8 @@ public sealed class LinkedArticles
 }
 
 /// <summary>
-/// Artykuł w postaci wygodnej do czytania w Scrivenerze: linki wewnętrzne zamiast składni wiki, tytuły calloutów, ☐ i ☑
-/// oraz pogrubione nagłówki, na które projekt nie ma stylu. Składnia, której dokument nie pokazuje, wraca z pliku artykułu.
+/// An article in a form convenient to read in Scrivener: internal links instead of wiki syntax, callout titles, ☐ and ☑, and bold
+/// headings for which the project has no style. Syntax that the document does not show is restored from the article file.
 /// </summary>
 public sealed partial class ArticleView(LinkedArticles linked, string path, string body) : IMarkdownView
 {
@@ -77,12 +77,12 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
     public string Show(string markdown)
     {
-        // Linki najpierw, bo kod i komentarze trzeba rozpoznać w całym tekście. Wiersze zostają na swoich miejscach.
+        // Links first, because code and comments must be recognized in the whole text. Lines stay in their places.
         var original = markdown.Split('\n');
         var lines = linked.Dialect.ReplaceLinks(markdown, (link, source) => ShownLink(link, source)?.Text).Split('\n');
         lines = linked.Dialect.ReplaceImages(string.Join('\n', lines), (image, _) => ShownImage(image)).Split('\n');
         string? fence = null;
-        var table = 0; // Pierwszy wiersz za bieżącą tabelą.
+        var table = 0; // First line after the current table.
         for (var i = 0; i < lines.Length; i++)
         {
             if (fence is not null)
@@ -93,7 +93,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
             else if ((fence = MarkdownMerge.FenceOf(lines[i])) is null)
             {
                 table = Math.Max(table, i + MarkdownMerge.TableLength(original, i));
-                // HTML i niepoprawną tabelę dokument pokazuje dosłownie, więc link wewnętrzny byłby tam tylko długim adresem.
+                // The document shows HTML and malformed tables literally, so an internal link there would only be a long address.
                 lines[i] = i < table ? lines[i] : original[i].TrimStart() is ['|' or '<', ..] ? original[i] : ShowLine(lines[i]);
             }
         }
@@ -101,7 +101,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         return string.Join('\n', lines);
     }
 
-    /// <summary>Obraz dla klucza z <see cref="Show"/>.</summary>
+    /// <summary>Image for a key from <see cref="Show"/>.</summary>
     public RtfImage? Image(string key)
     {
         var parts = key.Split('?');
@@ -110,12 +110,12 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
             : null;
     }
 
-    /// <summary>Liczba obrazów osadzonych w artykule, także takich, których plik zniknął.</summary>
+    /// <summary>Number of images embedded in the article, including those whose file is gone.</summary>
     public int CountImages(string markdown) => Images(markdown).Count;
 
     /// <summary>
-    /// Obrazy, które autor przeniósł do innego akapitu, dostają zapis z artykułu. Obraz wstawiony w Scrivenerze zostaje jako
-    /// <see cref="RtfDocument.ImageText"/>, bo serwer nie zapisuje plików graficznych.
+    /// Images that the author moved to another paragraph get their form from the article. An image inserted in Scrivener stays as
+    /// <see cref="RtfDocument.ImageText"/>, because the server does not write image files.
     /// </summary>
     public string RestoreMovedImages(string markdown)
     {
@@ -172,7 +172,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
             return null;
         }
 
-        // Rozmiar w pikselach, np. ![[mapa.png|300]] albo ![opis|300x200](mapa.png).
+        // Size in pixels, e.g. ![[map.png|300]] or ![caption|300x200](map.png).
         var size = ImageSize().Match(image.Text) is { Success: true } match ? "?" + match.Groups["width"].Value : "";
         return $"![](scrivimg://{Uri.EscapeDataString(file)}{size})";
     }
@@ -193,7 +193,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         return Task().Replace(line, m => $"{m.Groups["marker"].Value}{(m.Groups["box"].Value == " " ? "☐" : "☑")}");
     }
 
-    /// <summary>Kursywa na brzegu zlałaby się ze znakami pogrubienia, więc wtedy znika.</summary>
+    /// <summary>Italics at the edge would merge with the bold markers, so they are dropped then.</summary>
     private static string Bold(string text)
     {
         var plain = text.Replace("**", "", StringComparison.Ordinal).Trim();
@@ -202,7 +202,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
     private bool HasStyle(Match heading) => linked.Styles.Heading(heading.Groups["marks"].Length) is not null;
 
-    /// <summary>Tytuł, jaki narzędzia wiki pokazują, gdy autor go nie wpisał: nazwa rodzaju wielką literą.</summary>
+    /// <summary>Title that wiki tools show when the author did not give one: the name of the kind, capitalized.</summary>
     private static string DefaultTitle(Match callout)
     {
         var kind = callout.Groups["kind"].Value.Trim();
@@ -211,7 +211,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
     private Shown? ShownLink(WikiLink link, string source)
     {
-        // Sama nazwa artykułu, bez folderu, jest czytelniejsza niż cel linku.
+        // The article name alone, without the folder, is more readable than the link target.
         var text = link.Text == link.Target ? Escape(NameOf(link.Target)) : link.Text;
         return text.Trim().Length > 0 && linked.Document(link, path) is { } id ? new Shown(source, $"[{text}](scrivlnk://{id})", id) : null;
     }
@@ -236,8 +236,8 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
     }
 
     /// <summary>
-    /// Zamienia linki wewnętrzne na składnię wiki. Najpierw szuka zapisu tego samego linku w dawnym akapicie, potem w całym
-    /// artykule, a dopiero dla nowego linku tworzy własny. Link do dokumentu spoza wiki zostaje bez zmian.
+    /// Turns internal links into wiki syntax. First looks for the same link in the old paragraph, then in the whole article, and only
+    /// for a new link creates its own form. A link to a document outside the wiki stays unchanged.
     /// </summary>
     private string RestoreLinks(string text, string? original)
     {
@@ -248,7 +248,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
         var near = Links(original);
         var all = Links(body);
-        // W komórce tabeli znak | rozdzielający cel i tekst linku wymaga ukośnika.
+        // In a table cell the | between the target and the text of a link needs a backslash.
         var isRow = text.StartsWith('|');
         return InternalLink().Replace(text, match => isRow ? Pipe().Replace(Source(match), @"\|") : Source(match));
 
@@ -266,7 +266,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
                 return Wrapped(known);
             }
 
-            // Autor zmienił tekst linku: cel z kotwicą zostaje.
+            // The author changed the link text: the target with its anchor stays.
             if (Find(near, false) is { } relabeled)
             {
                 near.Remove(relabeled);
@@ -288,7 +288,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
     private static string TextOf(Shown link) => link.Text[1..link.Text.LastIndexOf("](", StringComparison.Ordinal)];
 
-    /// <summary>Tekst bez pogrubienia i kursywy.</summary>
+    /// <summary>Text without bold and italics.</summary>
     private static string Plain(string text) => Marks().Replace(text, m => m.Groups["escaped"].Value);
 
     private static string Escape(string text) => Special().Replace(text, @"\$0");
@@ -299,10 +299,10 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         return name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? name[..^3] : name;
     }
 
-    /// <summary>Tekst bez znaków pogrubienia; <c>null</c>, gdy pogrubiona jest tylko część.</summary>
+    /// <summary>Text without the bold markers; <c>null</c> when only a part is bold.</summary>
     private static string? Unbold(string text)
     {
-        // Kursywa w pogrubieniu ma te same znaki, więc na czas podziału zastępuje ją znak, którego nie ma w tekście.
+        // Italics inside bold use the same characters, so a character absent from the text replaces them for the split.
         const char italic = '\u0001';
         var parts = BoldItalic().Replace(BoldLink().Replace(text, "**[${text}](${url})**"), $"**{italic}${{text}}{italic}**").Split("**");
         return parts.Length >= 3 && parts.Length % 2 == 1 && !parts.Where((_, i) => i % 2 == 0).Any(p => p.Trim().Length > 0)
@@ -334,7 +334,8 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
     [GeneratedRegex(@"\\(?<escaped>[\\`*_{}\[\]()#+.!>|~-])|\*")]
     private static partial Regex Marks();
 
-    [GeneratedRegex(@"!\[obraz\](?!\()")]
+    // Version 1.0.0-dev.2 and earlier wrote the Polish marker, which may still be in articles.
+    [GeneratedRegex(@"!\[(?:image|obraz)\](?!\()")]
     private static partial Regex ImageToken();
 
     [GeneratedRegex(@"(?:^|\|)\s*(?<width>[1-9]\d{0,3})(?:x\d{1,4})?\s*$")]

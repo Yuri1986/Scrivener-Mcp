@@ -6,19 +6,19 @@ using Scrivener.Core.IO;
 
 namespace Scrivener.Core.Writing;
 
-/// <summary>Plik objęty zmianą i skróty SHA-256 jego stanów; <c>null</c> = pliku nie było.</summary>
+/// <summary>A file covered by a change and the SHA-256 hashes of its states; <c>null</c> = the file did not exist.</summary>
 public sealed record ChangedFile(string Path, string? Before, string? After);
 
-/// <summary>Stan obu stron po wymianie z wiki. Do niego porównuje się późniejsze zmiany.</summary>
-/// <param name="Path">Ścieżka artykułu względem katalogu wiki.</param>
-/// <param name="Article">Artykuł bez bloku <c>scrivener:</c>.</param>
-/// <param name="Body">Treść dokumentu jako Markdown.</param>
-/// <param name="Synopsis">Synopsa dokumentu.</param>
-/// <param name="Keywords">Keywordy dokumentu.</param>
-/// <param name="Title">Tytuł dokumentu.</param>
+/// <summary>State of both sides after an exchange with the wiki. Later changes are compared with it.</summary>
+/// <param name="Path">Article path relative to the wiki directory.</param>
+/// <param name="Article">Article without the <c>scrivener:</c> block.</param>
+/// <param name="Body">Document content as Markdown.</param>
+/// <param name="Synopsis">Document synopsis.</param>
+/// <param name="Keywords">Document keywords.</param>
+/// <param name="Title">Document title.</param>
 public sealed record WikiState(string Path, string Article, string Body, string Synopsis, IReadOnlyList<string> Keywords, string? Title = null);
 
-/// <summary>Jeden zapis w dzienniku zmian.</summary>
+/// <summary>One entry in the change journal.</summary>
 public sealed record ChangeEntry
 {
     public required string Id { get; init; }
@@ -39,10 +39,10 @@ public sealed record ChangeEntry
 
     public string? After { get; init; }
 
-    /// <summary>Pełna ścieżka projektu. Kopia projektu ma ten sam identyfikator, ale własną historię cofania.</summary>
+    /// <summary>Full path of the project. A copy of a project has the same identifier but its own undo history.</summary>
     public required string Project { get; init; }
 
-    /// <summary>Nazwa podkatalogu z kopią plików sprzed zmiany.</summary>
+    /// <summary>Name of the subdirectory with copies of the files from before the change.</summary>
     public required string Backup { get; init; }
 
     public required IReadOnlyList<ChangedFile> Files { get; init; }
@@ -53,11 +53,11 @@ public sealed record ChangeEntry
 
     public WikiState? Wiki { get; init; }
 
-    /// <summary>ID cofniętej zmiany, jeśli ten wpis jest cofnięciem.</summary>
+    /// <summary>ID of the undone change, if this entry is an undo.</summary>
     public string? Undoes { get; init; }
 }
 
-/// <summary>Dziennik zmian w formacie JSON Lines, tylko do dopisywania.</summary>
+/// <summary>Append-only change journal in the JSON Lines format.</summary>
 internal sealed class ChangeJournal(string path)
 {
     public static readonly JsonSerializerOptions Json = new()
@@ -74,7 +74,7 @@ internal sealed class ChangeJournal(string path)
         var prefix = "";
         if (stream.Length > 0)
         {
-            // Urwany ostatni wiersz (zanik zasilania) nie może skleić się z nowym wpisem.
+            // A truncated last line (power loss) must not stick to the new entry.
             stream.Seek(-1, SeekOrigin.End);
             prefix = stream.ReadByte() == '\n' ? "" : "\n";
         }
@@ -102,7 +102,7 @@ internal sealed class ChangeJournal(string path)
             }
             catch (JsonException)
             {
-                // Urwany wiersz: sama zmiana ma kopię w swoim katalogu, a reszta dziennika jest czytelna.
+                // A truncated line: the change itself has a backup in its directory, and the rest of the journal is readable.
             }
         }
 

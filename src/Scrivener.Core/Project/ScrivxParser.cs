@@ -4,13 +4,13 @@ using Scrivener.Core.Model;
 
 namespace Scrivener.Core.Project;
 
-/// <summary>Zawartość pliku <c>.scrivx</c> potrzebna serwerowi.</summary>
+/// <summary>The content of a <c>.scrivx</c> file that the server needs.</summary>
 internal sealed record ScrivxContent(string Identifier, IReadOnlyList<BinderItem> Roots, ProjectDefinitions Definitions)
 {
     public IEnumerable<BinderItem> Items => Roots.SelectMany(r => r.SelfAndDescendants());
 }
 
-/// <summary>Parser pliku <c>.scrivx</c> (docs/FORMAT.md, 2).</summary>
+/// <summary>Parser of the <c>.scrivx</c> file (docs/FORMAT.md, 2).</summary>
 internal static class ScrivxParser
 {
     public static ScrivxContent Parse(byte[] xml)
@@ -20,7 +20,7 @@ internal static class ScrivxParser
         var root = XDocument.Load(reader).Root;
         if (root?.Name != "ScrivenerProject" || root.Element("Binder") is not { } binder)
         {
-            throw new ScrivenerException("Plik .scrivx nie ma elementu ScrivenerProject/Binder. To nie jest projekt Scrivener 3?");
+            throw new ScrivenerException("The .scrivx file has no ScrivenerProject/Binder element. Is this really a Scrivener 3 project?");
         }
 
         return new ScrivxContent(
@@ -64,7 +64,7 @@ internal static class ScrivxParser
     private static ProjectDefinitions ParseDefinitions(XElement root) => new(
         Labels: Named(root.Element("LabelSettings")?.Element("Labels")?.Elements("Label")),
         Statuses: Named(root.Element("StatusSettings")?.Element("StatusItems")?.Elements("Status")),
-        // Descendants: keywordy mogą być zagnieżdżone (niezweryfikowane w Fazie 0).
+        // Descendants: keywords can be nested (not verified in Phase 0).
         Keywords: [.. (root.Element("Keywords")?.Descendants("Keyword") ?? [])
             .Select(k => new NamedDefinition(Id(k), ((string?)k.Element("Title") ?? "").Trim()))],
         CustomFields: [.. (root.Element("CustomMetaDataSettings")?.Elements("MetaDataField") ?? [])

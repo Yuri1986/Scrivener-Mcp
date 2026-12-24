@@ -17,7 +17,7 @@ public sealed class PageTests : IDisposable
 
     public PageTests()
     {
-        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "kopie") };
+        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "backups") };
         writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter());
         editor = new ProjectEditor(writer, options, TimeProvider.System);
         project = files.Open();
@@ -28,7 +28,7 @@ public sealed class PageTests : IDisposable
     private string Read(string document) => project.ReadContent(project.Find(document)).ToMarkdown();
 
     private Dictionary<string, string> State() => Directory.EnumerateFileSystemEntries(files.DirectoryPath, "*", SearchOption.AllDirectories)
-        .ToDictionary(f => f, f => File.Exists(f) ? Convert.ToBase64String(File.ReadAllBytes(f)) : "katalog");
+        .ToDictionary(f => f, f => File.Exists(f) ? Convert.ToBase64String(File.ReadAllBytes(f)) : "directory");
 
     [Fact]
     public void Page_IsCreatedInInboxBeforeTrash_AndUndoRestoresEveryByte()
@@ -36,13 +36,13 @@ public sealed class PageTests : IDisposable
         var before = State();
         var result = editor.CreatePage(project, "Postać: Żaneta & \"spółka\"", "# Żaneta\n\n> Źdźbło", "Postacie");
 
-        Assert.Equal(["Od Claude", "Postacie"], result.CreatedFolders);
+        Assert.Equal(["From Claude", "Postacie"], result.CreatedFolders);
         var page = project.Find(result.Id);
-        Assert.Equal("Od Claude/Postacie/Postać: Żaneta & \"spółka\"", page.Path);
-        Assert.Equal(["Szkic", "Badania", "Od Claude", "Kosz"], project.Roots.Select(r => r.Title));
+        Assert.Equal("From Claude/Postacie/Postać: Żaneta & \"spółka\"", page.Path);
+        Assert.Equal(["Szkic", "Badania", "From Claude", "Kosz"], project.Roots.Select(r => r.Title));
         Assert.Equal("# Żaneta\n\n> Źdźbło", Read(result.Id));
 
-        // content.styles nie ma sumy kontrolnej, a czcionka pochodzi z projektu.
+        // content.styles has no checksum, and the font comes from the project.
         var checksums = File.ReadAllText(files.DataFile("", "docs.checksum"));
         Assert.Contains($"{result.Id}/content.rtf=", checksums, StringComparison.Ordinal);
         Assert.DoesNotContain("content.styles", checksums, StringComparison.Ordinal);
@@ -57,11 +57,11 @@ public sealed class PageTests : IDisposable
     public void SecondPage_ReusesFolders()
     {
         editor.CreatePage(project, "a", "x", "Postacie");
-        Assert.Empty(editor.CreatePage(project, "b", "x", "od claude/postacie").CreatedFolders);
+        Assert.Empty(editor.CreatePage(project, "b", "x", "from claude/postacie").CreatedFolders);
         Assert.Empty(editor.CreatePage(project, "c", "x", null).CreatedFolders);
-        Assert.Equal("Od Claude/Postacie/a/d", editor.CreatePage(project, "d", "x", "a").Document);
+        Assert.Equal("From Claude/Postacie/a/d", editor.CreatePage(project, "d", "x", "a").Document);
 
-        Assert.Contains("jest już", Assert.Throws<ScrivenerException>(() => editor.CreatePage(project, "A", "y", "Postacie")).Message, StringComparison.Ordinal);
+        Assert.Contains("already has", Assert.Throws<ScrivenerException>(() => editor.CreatePage(project, "A", "y", "Postacie")).Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -91,31 +91,31 @@ public sealed class PageTests : IDisposable
 
         writer.UndoLast(project);
         Assert.Equal("# Tytuł", Read(id));
-        // Cofnięta wersja nie może uchodzić za ostatni zapis serwera.
-        Assert.NotNull(editor.UpdatePage(project, id, "trzecia", overwrite: false).Entry);
+        // An undone version must not pass for the server's last write.
+        Assert.NotNull(editor.UpdatePage(project, id, "third", overwrite: false).Entry);
     }
 
     [Fact]
     public void Update_KeepsAuthorChangesUnlessTold()
     {
-        var id = editor.CreatePage(project, "a", "wersja serwera", null).Id;
+        var id = editor.CreatePage(project, "a", "server version", null).Id;
         var path = files.DataFile(id, "content.rtf");
-        File.WriteAllText(path, File.ReadAllText(path).Replace("wersja serwera", "wersja autora, inna", StringComparison.Ordinal));
+        File.WriteAllText(path, File.ReadAllText(path).Replace("server version", "author version, different", StringComparison.Ordinal));
 
-        Assert.Contains("overwrite", Assert.Throws<ScrivenerException>(() => editor.UpdatePage(project, id, "nowa", overwrite: false)).Message, StringComparison.Ordinal);
-        Assert.Equal("wersja autora, inna", Read(id));
+        Assert.Contains("overwrite", Assert.Throws<ScrivenerException>(() => editor.UpdatePage(project, id, "new", overwrite: false)).Message, StringComparison.Ordinal);
+        Assert.Equal("author version, different", Read(id));
 
-        Assert.NotNull(editor.UpdatePage(project, id, "nowa", overwrite: true).Entry);
-        Assert.Equal("nowa", Read(id));
+        Assert.NotNull(editor.UpdatePage(project, id, "new", overwrite: true).Entry);
+        Assert.Equal("new", Read(id));
 
         File.WriteAllText(files.DataFile(id, "content.comments"), "<Comments><Comment ID=\"x\"><![CDATA[{\\rtf1 a}]]></Comment></Comments>", new UTF8Encoding(false));
-        Assert.Contains("komentarze", Assert.Throws<ScrivenerException>(() => editor.UpdatePage(project, id, "z", overwrite: true)).Message, StringComparison.Ordinal);
+        Assert.Contains("comments", Assert.Throws<ScrivenerException>(() => editor.UpdatePage(project, id, "z", overwrite: true)).Message, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(TestProject.Scene1, "manuskrypcie")]
-    [InlineData("Miejsce: Gród Żmijowy", "nie należy")]
-    [InlineData("Do usunięcia", "nie należy")]
+    [InlineData(TestProject.Scene1, "in the manuscript")]
+    [InlineData("Miejsce: Gród Żmijowy", "is not among")]
+    [InlineData("Do usunięcia", "is not among")]
     public void Update_RefusesDocumentsNotCreatedByServer(string document, string reason)
     {
         var before = State();
@@ -129,14 +129,14 @@ public sealed class PageTests : IDisposable
     public void PageMovedToDraft_IsNoLongerWritable()
     {
         var id = editor.CreatePage(project, "a", "x", null).Id;
-        // Autor przenosi stronę do Szkicu, a potem prosi o zmianę.
+        // The author moves the page to the draft and then asks for a change.
         var xml = System.Xml.Linq.XDocument.Load(files.ScrivxPath);
         var page = xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == id);
         page.Remove();
         xml.Descendants("BinderItem").First(i => (string?)i.Attribute("Type") == "DraftFolder").Element("Children")!.Add(page);
         xml.Save(files.ScrivxPath);
 
-        Assert.Contains("manuskrypcie", Assert.Throws<ScrivenerException>(
+        Assert.Contains("in the manuscript", Assert.Throws<ScrivenerException>(
             () => editor.UpdatePage(project, id, "y", overwrite: true)).Message, StringComparison.Ordinal);
     }
 }

@@ -24,7 +24,7 @@ public sealed class SnapshotTests : IDisposable
         Assert.Empty(project.Snapshots(TestProject.Scene3));
     }
 
-    /// <summary>Niezależne źródło: tekst, który sam Scrivener zapisał w snapshot.indexes.</summary>
+    /// <summary>An independent source: the text that Scrivener itself saved in snapshot.indexes.</summary>
     [Fact]
     public void SnapshotContent_MatchesScrivenersOwnIndex()
     {
@@ -66,6 +66,6 @@ public sealed class SnapshotTests : IDisposable
         Assert.StartsWith("Łąka pachniała", project.ReadSnapshot(unindexed).PlainText, StringComparison.Ordinal);
         var missing = project.Snapshots(TestProject.Scene1)[0];
         Assert.False(missing.HasFile);
-        Assert.Contains("nie ma pliku", Assert.Throws<ScrivenerException>(() => project.ReadSnapshot(missing)).Message, StringComparison.Ordinal);
+        Assert.Contains("content file is missing", Assert.Throws<ScrivenerException>(() => project.ReadSnapshot(missing)).Message, StringComparison.Ordinal);
     }
 }

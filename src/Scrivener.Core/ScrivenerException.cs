@@ -1,6 +1,6 @@
 namespace Scrivener.Core;
 
-/// <summary>Błąd z komunikatem przeznaczonym dla użytkownika (np. odmowa dostępu, brak dokumentu).</summary>
+/// <summary>Error with a message meant for the user (e.g. access refused, document not found).</summary>
 public sealed class ScrivenerException : Exception
 {
     public ScrivenerException() { }

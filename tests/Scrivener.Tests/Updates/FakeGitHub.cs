@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace Scrivener.Tests.Updates;
 
-/// <summary>Udaje API GitHuba. „Exe” w paczce to plik tekstowy z numerem wersji.</summary>
+/// <summary>Imitates the GitHub API. The "exe" in the package is a text file with the version number.</summary>
 internal sealed class FakeGitHub : HttpMessageHandler
 {
     private readonly List<object> releases = [];

@@ -5,15 +5,15 @@ namespace Scrivener.Core.Text;
 
 public static partial class TextTools
 {
-    /// <summary>Liczy słowa tak jak pasek pod edytorem Scrivenera (docs/FORMAT.md, 7).</summary>
+    /// <summary>Counts words like the bar under Scrivener's editor (docs/FORMAT.md, 7).</summary>
     public static int CountWords(string text) => Words().Count(text);
 
     public static IEnumerable<string> Sentences(string text) =>
         text.Split('\n').SelectMany(p => SentenceBreaks().Split(p)).Select(s => s.Trim()).Where(s => s.Length > 0);
 
     /// <summary>
-    /// Wzorzec wzmianki: termin od początku słowa, z dowolną końcówką („Borys” obejmie „Borysem”,
-    /// ale „łódź” nie obejmie „łodzi”, bo zmienia się temat słowa), albo dokładnie całe słowo.
+    /// Pattern of a mention: the term from the start of a word, with any ending ("Borys" covers "Borysem",
+    /// but "łódź" does not cover "łodzi", because the word stem changes), or exactly the whole word.
     /// </summary>
     public static Regex MentionPattern(string term, bool wholeWord, bool caseSensitive) => new(
         @"(?<![\p{L}\p{N}])" + Regex.Escape(term.Trim().Normalize(NormalizationForm.FormC)) + (wholeWord ? @"(?![\p{L}\p{N}])" : ""),

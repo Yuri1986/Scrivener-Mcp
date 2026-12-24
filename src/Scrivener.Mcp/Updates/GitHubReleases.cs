@@ -10,7 +10,7 @@ using Scrivener.Core;
 
 namespace Scrivener.Mcp.Updates;
 
-/// <summary>Wydanie z paczką i sumami kontrolnymi. Wydania bez nich są pomijane.</summary>
+/// <summary>A release with its package and checksums. Releases without them are skipped.</summary>
 internal sealed record Release(ReleaseVersion Version, string Url, string Notes, ReleaseAsset Package, ReleaseAsset Checksums);
 
 internal sealed record ReleaseAsset(
@@ -19,8 +19,8 @@ internal sealed record ReleaseAsset(
     [property: JsonPropertyName("size")] long Size);
 
 /// <summary>
-/// Wydania tego repozytorium na GitHubie. Adres jest stały i nie ma ustawienia, które go zmienia, więc serwer nie pobierze exe skądinąd.
-/// Token jest potrzebny tylko do repozytorium prywatnego. Nie trafia do logów ani komunikatów, a przy przekierowaniu .NET go usuwa.
+/// Releases of this repository on GitHub. The address is fixed and no setting changes it, so the server cannot download an exe from elsewhere.
+/// The token is needed only for a private repository. It never reaches logs or messages, and .NET drops it on a redirect.
 /// </summary>
 internal sealed class GitHubReleases : IDisposable
 {
@@ -41,7 +41,7 @@ internal sealed class GitHubReleases : IDisposable
         http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
     }
 
-    /// <summary>Kompletne wydania, od najnowszej wersji.</summary>
+    /// <summary>Complete releases, from the newest version.</summary>
     public async Task<IReadOnlyList<Release>> ListAsync(CancellationToken cancellationToken)
     {
         var releases = new List<Release>();
@@ -60,24 +60,24 @@ internal sealed class GitHubReleases : IDisposable
         return [.. releases.OrderByDescending(r => r.Version)];
     }
 
-    /// <summary>Pobiera zip i porównuje go z SHA256SUMS.txt. Wykrywa to uszkodzone pobranie, ale nie podmienione wydanie.</summary>
+    /// <summary>Downloads the zip and compares it with SHA256SUMS.txt. This detects a damaged download, but not a substituted release.</summary>
     public async Task<byte[]> DownloadAsync(Release release, CancellationToken cancellationToken)
     {
         if (release.Package.Size is <= 0 or > MaxPackageSize || release.Checksums.Size is <= 0 or > 64 * 1024)
         {
-            throw new ScrivenerException($"Wydanie {release.Version} ma pliki o nieoczekiwanym rozmiarze.");
+            throw new ScrivenerException($"The release {release.Version} has files of an unexpected size.");
         }
 
         var sums = Encoding.UTF8.GetString(await DownloadAsync(release.Checksums, cancellationToken).ConfigureAwait(false));
         var expected = sums.Split('\n', StringSplitOptions.TrimEntries)
             .Select(line => line.Split([' ', '*'], 2, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             .FirstOrDefault(parts => parts.Length == 2 && parts[1].TrimStart('*') == release.Package.Name)?[0]
-            ?? throw new ScrivenerException($"SHA256SUMS.txt wydania {release.Version} nie zawiera sumy dla {release.Package.Name}.");
+            ?? throw new ScrivenerException($"SHA256SUMS.txt of the release {release.Version} has no checksum for {release.Package.Name}.");
 
         var package = await DownloadAsync(release.Package, cancellationToken).ConfigureAwait(false);
         return string.Equals(Convert.ToHexString(SHA256.HashData(package)), expected, StringComparison.OrdinalIgnoreCase)
             ? package
-            : throw new ScrivenerException($"Suma kontrolna {release.Package.Name} się nie zgadza. Pobrany plik jest uszkodzony, niczego nie zmieniono.");
+            : throw new ScrivenerException($"The checksum of {release.Package.Name} does not match. The downloaded file is damaged; nothing was changed.");
     }
 
     public void Dispose() => http.Dispose();
@@ -114,7 +114,7 @@ internal sealed class GitHubReleases : IDisposable
 
             return read == 0 && buffer.Length == asset.Size
                 ? buffer.ToArray()
-                : throw new ScrivenerException($"Pobrany plik {asset.Name} ma inny rozmiar niż w wydaniu.");
+                : throw new ScrivenerException($"The downloaded file {asset.Name} has a different size than in the release.");
         }, cancellationToken);
 
     private async Task<T> SendAsync<T>(
@@ -134,27 +134,27 @@ internal sealed class GitHubReleases : IDisposable
         }
         catch (OperationCanceledException e) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new ScrivenerException("GitHub nie odpowiedział na czas.", e);
+            throw new ScrivenerException("GitHub did not respond in time.", e);
         }
         catch (Exception e) when (e is HttpRequestException or IOException or JsonException)
         {
-            throw new ScrivenerException($"Nie udało się pobrać danych z GitHuba: {e.Message}", e);
+            throw new ScrivenerException($"Could not download data from GitHub: {e.Message}", e);
         }
     }
 
-    /// <summary>Błędny token zgłasza dopiero zapytanie, żeby nie zatrzymał startu serwera. Wyjątek z .NET przytoczyłby jego wartość.</summary>
+    /// <summary>An invalid token is reported only by a request, so that it does not stop the server from starting. The .NET exception would quote its value.</summary>
     private AuthenticationHeaderValue? Authorization() => token is null ? null
         : token.All(c => c is > ' ' and <= '~') ? new AuthenticationHeaderValue("Bearer", token)
-        : throw new ScrivenerException("GitHubToken zawiera niedozwolone znaki.");
+        : throw new ScrivenerException("GitHubToken contains forbidden characters.");
 
     private string Explain(HttpStatusCode status) => status switch
     {
-        HttpStatusCode.Unauthorized => "GitHub odrzucił GitHubToken. Token wygasł albo jest błędny.",
+        HttpStatusCode.Unauthorized => "GitHub rejected GitHubToken. The token has expired or is invalid.",
         HttpStatusCode.NotFound when token is null =>
-            "GitHub nie pokazuje wydań (404). Repozytorium jest prywatne, więc do czasu jego upublicznienia potrzebny jest GitHubToken.",
-        HttpStatusCode.NotFound => "GitHub nie pokazuje wydań (404). Sprawdź, czy GitHubToken ma dostęp do repozytorium (Contents: Read-only).",
-        HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => "GitHub odmówił (limit zapytań albo brak uprawnień). Spróbuj ponownie za godzinę.",
-        _ => $"GitHub odpowiedział błędem {(int)status}.",
+            "GitHub does not show the releases (404). The repository is private, so GitHubToken is needed until it becomes public.",
+        HttpStatusCode.NotFound => "GitHub does not show the releases (404). Check that GitHubToken has access to the repository (Contents: Read-only).",
+        HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => "GitHub refused (rate limit or missing permissions). Try again in an hour.",
+        _ => $"GitHub responded with the error {(int)status}.",
     };
 
     private sealed record ReleaseDto(

@@ -13,37 +13,37 @@ public enum LinkState
 {
     Synced,
 
-    /// <summary>Zmienił się tylko artykuł.</summary>
+    /// <summary>Only the article has changed.</summary>
     Pull,
 
-    /// <summary>Zmienił się tylko dokument.</summary>
+    /// <summary>Only the document has changed.</summary>
     Push,
 
     Conflict,
 
-    /// <summary>Brakuje jednej ze stron albo historii wymiany.</summary>
+    /// <summary>One of the sides or the exchange history is missing.</summary>
     Broken,
 }
 
-/// <summary>Stan jednej pary. <c>DocumentId</c> jest <c>null</c>, gdy artykuł wskazuje dokument, którego nie ma.</summary>
+/// <summary>State of one pair. <c>DocumentId</c> is <c>null</c> when the article points to a document that does not exist.</summary>
 public sealed record LinkStatus(LinkState State, string? DocumentId, string Document, string WikiPath, string Detail)
 {
-    /// <summary>Treść jest zgodna, ale pull pokaże ją lepiej, np. z klikalnym linkiem do niedawno zaimportowanego artykułu.</summary>
+    /// <summary>The content matches, but a pull will show it better, e.g. with a clickable link to a recently imported article.</summary>
     public bool IsOutdated { get; init; }
 }
 
-/// <summary>Wynik wymiany. <c>Difference</c> pokazuje zmiany artykułu.</summary>
+/// <summary>Result of an exchange. <c>Difference</c> shows the changes of the article.</summary>
 public sealed record SyncResult(string Outcome, string Document, string WikiPath, string Difference);
 
 /// <summary>
-/// Aktualizacja powiązanych par. Wiki jest źródłem prawdy, więc pull jest rutyną, a push wymaga potwierdzenia.
-/// Gdy zmieniły się obie strony, nic nie zostaje nadpisane bez <c>force</c>.
+/// Updates linked pairs. The wiki is the source of truth, so a pull is routine, and a push requires confirmation.
+/// When both sides have changed, nothing is overwritten without <c>force</c>.
 /// </summary>
 public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
 {
     private sealed record Pair(LinkStatus Status, BinderItem Item, WikiArticle Article, WikiState Last, ArticleView View);
 
-    /// <summary>Stan wszystkich par albo jednej, wskazanej dokumentem lub ścieżką artykułu.</summary>
+    /// <summary>State of all pairs, or of one given by its document or article path.</summary>
     public IReadOnlyList<LinkStatus> Status(ScrivenerProject project, IWikiStore store, string? document, string? wikiPath)
     {
         if (!string.IsNullOrWhiteSpace(document))
@@ -62,14 +62,14 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
             }
             catch (ScrivenerException)
             {
-                // Nieczytelny artykuł zgłasza wiki_list; tu liczą się tylko powiązania.
+                // wiki_list reports unreadable articles; only links matter here.
                 continue;
             }
 
             if (article.Link is { } link && Same(link.Project, project.Identifier)
                 && !items.Exists(i => Same(i.Id, link.DocumentId) && Same(project.Definitions.WikiPath(i)!, path)))
             {
-                result.Add(new LinkStatus(LinkState.Broken, null, "?", path, $"artykuł wskazuje dokument {link.DocumentId}, który nie jest z nim powiązany"));
+                result.Add(new LinkStatus(LinkState.Broken, null, "?", path, $"the article points to document {link.DocumentId}, which is not linked to it"));
             }
         }
 
@@ -80,24 +80,24 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
 
         var wanted = WikiPaths.Normalize(wikiPath);
         var matching = result.FindAll(s => Same(s.WikiPath, wanted));
-        return matching.Count > 0 ? matching : throw new ScrivenerException($"Artykuł {wanted} nie jest powiązany z tym projektem.");
+        return matching.Count > 0 ? matching : throw new ScrivenerException($"The article {wanted} is not linked to this project.");
     }
 
-    /// <summary>Stan dokumentów z polem <c>WikiPath</c>, bez szukania osieroconych artykułów w całej wiki.</summary>
+    /// <summary>State of documents with the <c>WikiPath</c> field, without looking for orphaned articles in the whole wiki.</summary>
     public List<LinkStatus> LinkedDocuments(ScrivenerProject project, IWikiStore store)
     {
         var linked = new LinkedArticles(project, store);
         return [.. project.Items(includeTrash: true).Where(i => project.Definitions.WikiPath(i) is not null).Select(i => Check(project, store, linked, i).Status)];
     }
 
-    /// <summary>Aktualizuje dokument z artykułu. <paramref name="force"/> odrzuca zmiany zrobione w Scrivenerze.</summary>
+    /// <summary>Updates a document from its article. <paramref name="force"/> discards the changes made in Scrivener.</summary>
     public SyncResult Pull(ScrivenerProject project, IWikiStore store, string document, bool force)
     {
         var item = Linked(project, document);
         var (status, _, article, last, view) = Verified(project, store, item);
         if (status is { State: LinkState.Synced, IsOutdated: false } && !force)
         {
-            return new SyncResult("bez zmian: obie strony są zgodne", item.Path, article.Path, "");
+            return new SyncResult("no change: both sides match", item.Path, article.Path, "");
         }
 
         if (!force && status.State == LinkState.Conflict)
@@ -108,14 +108,14 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         if (!force && status.State == LinkState.Push)
         {
             throw new ScrivenerException(
-                $"Zmienił się tylko dokument „{item.Title}”, a pull odrzuciłby te zmiany. Użyj push_to_wiki albo, za zgodą autora, force=true.");
+                $"Only the document “{item.Title}” has changed, and a pull would discard those changes. Use push_to_wiki or, with the author's consent, force=true.");
         }
 
-        // Obraz, którego pliku brakowało, dokument pokazuje dosłownie, więc też zajmuje miejsce z artykułu.
+        // The document shows an image with a missing file literally, so that also takes a place from the article.
         var content = project.ReadContent(item);
         if (content.ImageCount > 0 && content.ImageCount + view.CountImages(content.PlainText) > view.CountImages(last.Article))
         {
-            throw new ScrivenerException($"Dokument „{item.Title}” ma obraz wstawiony w Scrivenerze, a zastąpienie treści by go usunęło.");
+            throw new ScrivenerException($"Document “{item.Title}” has an image inserted in Scrivener, and replacing the content would remove it.");
         }
 
         var linked = article.WithLink(project.Identifier, item.Id, clock.GetUtcNow());
@@ -123,16 +123,16 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
             article.Path, article.Body, view.Show(Lines(article.Body)), article.Summary, article.Tags, article.Unlinked, linked.ToBytes(), view.Image));
         if (status.State == LinkState.Synced)
         {
-            return new SyncResult("odświeżono wygląd dokumentu; treść się nie zmieniła", item.Path, article.Path, "");
+            return new SyncResult("refreshed the look of the document; the content did not change", item.Path, article.Path, "");
         }
 
-        var title = article.Title == item.Title ? "" : $" Tytuł artykułu to „{article.Title}”; serwer nie zmienia tytułów w binderze.";
-        return new SyncResult("zaktualizowano dokument." + title, item.Path, article.Path, TextDiff.Render(last.Article, article.Unlinked));
+        var title = article.Title == item.Title ? "" : $" The article title is “{article.Title}”; the server does not change titles in the binder.";
+        return new SyncResult("updated the document." + title, item.Path, article.Path, TextDiff.Render(last.Article, article.Unlinked));
     }
 
     /// <summary>
-    /// Przenosi zmiany z dokumentu do artykułu. Bez <paramref name="confirm"/> tylko pokazuje, co by się zmieniło.
-    /// <paramref name="force"/> odrzuca zmiany zrobione w wiki.
+    /// Transfers changes from a document to its article. Without <paramref name="confirm"/> it only shows what would change.
+    /// <paramref name="force"/> discards the changes made in the wiki.
     /// </summary>
     public SyncResult Push(ScrivenerProject project, IWikiStore store, string document, bool confirm, bool force)
     {
@@ -140,13 +140,13 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         var (status, _, article, last, view) = Verified(project, store, item);
         if (status.State == LinkState.Synced)
         {
-            return new SyncResult("bez zmian: obie strony są zgodne", item.Path, article.Path, "");
+            return new SyncResult("no change: both sides match", item.Path, article.Path, "");
         }
 
         if (!force && status.State == LinkState.Pull)
         {
             throw new ScrivenerException(
-                $"Zmienił się tylko artykuł {article.Path}, a push odrzuciłby te zmiany. Użyj pull_from_wiki albo, za zgodą autora, force=true.");
+                $"Only the article {article.Path} has changed, and a push would discard those changes. Use pull_from_wiki or, with the author's consent, force=true.");
         }
 
         if (!force && confirm && status.State == LinkState.Conflict)
@@ -159,15 +159,15 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         if (!confirm)
         {
             return new SyncResult(
-                (status.State == LinkState.Conflict ? "KONFLIKT: zmieniły się obie strony. " : "") +
-                "Podgląd, nic nie zapisano. Pokaż go autorowi i po jego zgodzie wywołaj ponownie z confirm=true" +
-                (status.State is LinkState.Push ? "." : " i force=true, żeby odrzucić zmiany z wiki."),
+                (status.State == LinkState.Conflict ? "CONFLICT: both sides have changed. " : "") +
+                "Preview, nothing was written. Show it to the author and, once they agree, call again with confirm=true" +
+                (status.State is LinkState.Push ? "." : " and force=true to discard the changes from the wiki."),
                 item.Path, article.Path, difference);
         }
 
         var linked = updated.WithLink(project.Identifier, item.Id, clock.GetUtcNow());
         editor.PushArticle(project, item, article.Path, article.Unlinked, updated.Unlinked, linked.ToBytes());
-        return new SyncResult("zapisano w wiki", item.Path, article.Path, difference);
+        return new SyncResult("written to the wiki", item.Path, article.Path, difference);
     }
 
     private static BinderItem Linked(ScrivenerProject project, string document)
@@ -175,13 +175,13 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         var item = project.Find(document);
         return project.Definitions.WikiPath(item) is not null
             ? item
-            : throw new ScrivenerException($"„{item.Title}” nie jest powiązany z artykułem wiki.");
+            : throw new ScrivenerException($"“{item.Title}” is not linked to a wiki article.");
     }
 
     private Pair Verified(ScrivenerProject project, IWikiStore store, BinderItem item)
     {
         var (status, pair) = Check(project, store, new LinkedArticles(project, store), item);
-        return pair ?? throw new ScrivenerException($"Zerwane powiązanie „{item.Path}” ↔ {status.WikiPath}: {status.Detail}.");
+        return pair ?? throw new ScrivenerException($"Broken link “{item.Path}” ↔ {status.WikiPath}: {status.Detail}.");
     }
 
     private (LinkStatus Status, Pair? Pair) Check(ScrivenerProject project, IWikiStore store, LinkedArticles linked, BinderItem item)
@@ -189,7 +189,7 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         var path = project.Definitions.WikiPath(item)!;
         if (item.IsInTrash || item.IsInDraft)
         {
-            return Broken(item.IsInTrash ? "dokument leży w koszu" : "dokument leży w manuskrypcie, a proza nie jest wymieniana z wiki");
+            return Broken(item.IsInTrash ? "the document is in the trash" : "the document is in the manuscript, and prose is not exchanged with the wiki");
         }
 
         WikiArticle article;
@@ -197,7 +197,7 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         {
             if (!store.Exists(path))
             {
-                return Broken("nie ma takiego artykułu; mógł zostać przeniesiony lub usunięty");
+                return Broken("there is no such article; it may have been moved or deleted");
             }
 
             article = store.Read(path);
@@ -209,12 +209,12 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
 
         if (article.FrontMatterError is not null)
         {
-            return Broken("front-matter artykułu jest nieczytelny");
+            return Broken("the front matter of the article is unreadable");
         }
 
         if (article.Link is not { } link || !Same(link.DocumentId, item.Id) || !Same(link.Project, project.Identifier))
         {
-            return Broken("artykuł nie wskazuje tego dokumentu");
+            return Broken("the article does not point to this document");
         }
 
         var view = linked.View(path, article.Body);
@@ -222,10 +222,10 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         var last = editor.LastExchange(project, item);
         if (last is null || !Same(last.Path, path))
         {
-            // Bez dziennika wiadomo tylko tyle, czy artykuł się zmienił. Jeśli nie, jest stanem odniesienia.
+            // Without the journal, all that is known is whether the article has changed. If not, it is the reference state.
             if (link.SyncHash != article.SyncHash)
             {
-                return Broken("dziennik nie zna ostatniej wymiany, a artykuł się od niej zmienił. Usuń powiązanie i zaimportuj artykuł ponownie");
+                return Broken("the journal does not know the last exchange, and the article has changed since then. Remove the link and import the article again");
             }
 
             last = ProjectEditor.StateFrom(project, article.Title, new ArticleContent(
@@ -234,10 +234,10 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
 
         var now = ProjectEditor.CurrentState(project, item, path, article.Unlinked);
         List<string> changes = [];
-        Add(now.Body != last.Body && Comparable(now.Body) != Comparable(last.Body), "treść");
-        Add(now.Synopsis != last.Synopsis, "synopsa");
-        Add(!SameNames(now.Keywords, last.Keywords), "keywordy");
-        Add(last.Title is not null && now.Title != last.Title, "tytuł");
+        Add(now.Body != last.Body && Comparable(now.Body) != Comparable(last.Body), "content");
+        Add(now.Synopsis != last.Synopsis, "synopsis");
+        Add(!SameNames(now.Keywords, last.Keywords), "keywords");
+        Add(last.Title is not null && now.Title != last.Title, "title");
         var state = (article.Unlinked != last.Article, changes.Count > 0) switch
         {
             (false, false) => LinkState.Synced,
@@ -248,12 +248,12 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         var outdated = state == LinkState.Synced && editor.IsOutdated(project, item, shown);
         var status = new LinkStatus(
             state, item.Id, item.Path, article.Path,
-            outdated ? "pull_from_wiki poprawi wygląd, np. linki" : changes.Count > 0 ? "w Scrivenerze zmieniono: " + string.Join(", ", changes) : "")
+            outdated ? "pull_from_wiki will improve the look, e.g. links" : changes.Count > 0 ? "changed in Scrivener: " + string.Join(", ", changes) : "")
         { IsOutdated = outdated };
         return (status, new Pair(status, item, article, last, view));
 
-        // Ten sam link może być w jednym stanie zapisany dosłownie, a w drugim jako wewnętrzny.
-        string Comparable(string text) => BlankLines().Replace(MarkdownMerge.Render(view.Show(text), project.Styles).ToMarkdown(), "\n");
+        // The same link may be literal in one state and internal in the other.
+        string Comparable(string text) => BlankLines().Replace(MarkdownMerge.Render(view.Show(PolishMarkers.ToEnglish(text)), project.Styles).ToMarkdown(), "\n");
 
         (LinkStatus, Pair?) Broken(string detail) => (new LinkStatus(LinkState.Broken, item.Id, item.Path, path, detail), null);
 
@@ -266,12 +266,12 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         }
     }
 
-    /// <summary>Artykuł z treścią i polami z dokumentu. Niezmienione akapity i pola zachowują zapis z wiki.</summary>
+    /// <summary>The article with the content and fields of the document. Unchanged paragraphs and fields keep their form from the wiki.</summary>
     private static WikiArticle FromDocument(ScrivenerProject project, BinderItem item, WikiArticle article, WikiState last, ArticleView view, bool force)
     {
         var body = MarkdownMerge.Apply(article.Body, project.ReadContent(item), project.ReadComments(item), project.Styles, view);
         body = view.RestoreMovedImages(body);
-        // Tytuł mógł się różnić już po pull, bo serwer nie zmienia tytułów w binderze. To nie jest zmiana autora.
+        // The title could differ already after a pull, because the server does not change titles in the binder. That is not the author's change.
         var renamed = item.Title != article.Title && (force || (last.Title is not null && last.Title != item.Title));
         var synopsis = project.ReadSynopsis(item);
         var keywords = project.Definitions.KeywordsOf(item);
@@ -294,9 +294,9 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         }
 
         return new SyncResult(
-            $"KONFLIKT: zmieniły się obie strony, więc niczego nie nadpisano. Wersja ze Scrivenera jest w {path}. " +
-            "Pokaż autorowi różnicę (wiki → Scrivener). Po jego decyzji: pull_from_wiki z force=true zostawia wersję z wiki, " +
-            "a push_to_wiki z confirm=true i force=true wersję ze Scrivenera.",
+            $"CONFLICT: both sides have changed, so nothing was overwritten. The version from Scrivener is in {path}. " +
+            "Show the author the difference (wiki → Scrivener). Once they decide: pull_from_wiki with force=true keeps the version from the wiki, " +
+            "and push_to_wiki with confirm=true and force=true keeps the version from Scrivener.",
             item.Path, article.Path, TextDiff.Render(article.Unlinked, mine.ReplaceLineEndings("\n")));
     }
 

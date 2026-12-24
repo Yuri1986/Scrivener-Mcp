@@ -13,10 +13,10 @@ public sealed class SharedFileTests : IDisposable
     [Fact]
     public void ReadAllBytes_WhileAnotherWriterHoldsTheFile_Succeeds()
     {
-        var path = Path.Combine(directory, "Scena ą.rtf");
+        var path = Path.Combine(directory, "Scene ą.rtf");
         File.WriteAllText(path, "{\\rtf1 test}");
 
-        // Symuluje Scrivenera trzymającego plik otwarty do zapisu.
+        // Simulates Scrivener holding the file open for writing.
         using var writer = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
 
         var bytes = SharedFile.ReadAllBytes(path);

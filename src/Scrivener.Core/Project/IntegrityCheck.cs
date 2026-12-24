@@ -9,16 +9,16 @@ namespace Scrivener.Core.Project;
 
 public enum ProblemSeverity
 {
-    /// <summary>Coś brakuje albo jest nieczytelne.</summary>
+    /// <summary>Something is missing or unreadable.</summary>
     Error,
 
-    /// <summary>Niezgodność, która nie musi oznaczać utraty danych.</summary>
+    /// <summary>An inconsistency that does not have to mean data loss.</summary>
     Warning,
 }
 
 public sealed record IntegrityProblem(ProblemSeverity Severity, string Message);
 
-/// <summary>Skan spójności projektu. Niczego nie zmienia i nie naprawia.</summary>
+/// <summary>Project integrity scan. It changes and repairs nothing.</summary>
 public static class IntegrityCheck
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
@@ -49,21 +49,21 @@ public static class IntegrityCheck
         foreach (var item in items.Where(i => !ScrivenerProject.IsUuid(i.Id)))
         {
             Error(problems, item.Id.Length == 0
-                ? $"Element „{item.Path}” nie ma UUID."
-                : $"Element „{item.Path}” ma nieprawidłowy UUID: „{item.Id}”.");
+                ? $"Item “{item.Path}” has no UUID."
+                : $"Item “{item.Path}” has an invalid UUID: “{item.Id}”.");
         }
 
         foreach (var group in items.Where(i => i.Id.Length > 0).GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
         {
-            Error(problems, $"UUID {group.Key} mają {group.Count()} elementy bindera, więc dzielą jedną treść: " +
-                string.Join(", ", group.Select(i => $"„{i.Path}”")) + ".");
+            Error(problems, $"UUID {group.Key} is used by {group.Count()} binder items, so they share one content: " +
+                string.Join(", ", group.Select(i => $"“{i.Path}”")) + ".");
         }
 
-        // Od typu folderu zależy ochrona manuskryptu.
+        // The protection of the manuscript depends on the folder type.
         var drafts = items.Count(i => i.Type == BinderItemTypes.Draft);
         if (drafts != 1)
         {
-            Error(problems, $"Projekt powinien mieć jeden folder manuskryptu (DraftFolder), a ma {drafts}.");
+            Error(problems, $"A project should have one manuscript folder (DraftFolder), but this one has {drafts}.");
         }
     }
 
@@ -72,10 +72,10 @@ public static class IntegrityCheck
         var directory = Path.Combine(data, item.Id);
         if (!Directory.Exists(directory))
         {
-            // Foldery główne nie mają katalogu danych.
+            // Main folders have no data directory.
             if (item.Parent is not null)
             {
-                Warning(problems, $"{Name(item)} nie ma katalogu danych. Pusty dokument powinien mieć pusty katalog; gubi je git i część programów do kopii.");
+                Warning(problems, $"{Name(item)} has no data directory. An empty document should have an empty directory; git and some backup programs lose these.");
             }
 
             return;
@@ -93,12 +93,12 @@ public static class IntegrityCheck
             }
             catch (Exception e) when (e is DecoderFallbackException or IOException or UnauthorizedAccessException)
             {
-                Error(problems, $"{Name(item)}: synopsa jest nieczytelna. {e.Message}");
+                Error(problems, $"{Name(item)}: the synopsis is unreadable. {e.Message}");
             }
         }
     }
 
-    /// <summary>Plik docs.checksum to jedyny ślad po plikach, które powinny istnieć, a ich nie ma.</summary>
+    /// <summary>The docs.checksum file is the only trace of files that should exist but are gone.</summary>
     private static void CheckChecksums(
         List<BinderItem> items, string data, SortedDictionary<string, string> checksums, List<IntegrityProblem> problems)
     {
@@ -108,11 +108,11 @@ public static class IntegrityCheck
             var parts = key.Split('/');
             if (parts.Length != 2 || !ScrivenerProject.IsUuid(parts[0]) || Path.GetFileName(parts[1]) != parts[1])
             {
-                Warning(problems, $"Nieznany wpis w docs.checksum: {key}.");
+                Warning(problems, $"Unknown entry in docs.checksum: {key}.");
                 continue;
             }
 
-            // Pliki elementów spoza bindera opisuje kontrola katalogów.
+            // The directory check covers files of items that are not in the binder.
             if (byId[parts[0]].FirstOrDefault() is not { } item)
             {
                 continue;
@@ -123,16 +123,16 @@ public static class IntegrityCheck
             {
                 if (!File.Exists(path))
                 {
-                    Error(problems, $"{Name(item)}: brakuje pliku {parts[1]}, choć Scrivener go zapisał.");
+                    Error(problems, $"{Name(item)}: the file {parts[1]} is missing, although Scrivener saved it.");
                 }
                 else if (!string.Equals(DocsChecksum.Sha1(SharedFile.ReadAllBytes(path)), expected, StringComparison.OrdinalIgnoreCase))
                 {
-                    Warning(problems, $"{Name(item)}: plik {parts[1]} ma inną sumę kontrolną niż w docs.checksum. Zmienił go inny program albo synchronizacja.");
+                    Warning(problems, $"{Name(item)}: the checksum of {parts[1]} differs from the one in docs.checksum. Another program or a sync changed it.");
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Error(problems, $"{Name(item)}: nie udało się odczytać pliku {parts[1]}. {e.Message}");
+                Error(problems, $"{Name(item)}: could not read the file {parts[1]}. {e.Message}");
             }
         }
     }
@@ -147,11 +147,11 @@ public static class IntegrityCheck
                 return entries;
             }
 
-            Warning(problems, "Brak czytelnego pliku docs.checksum, więc nie wiadomo, czy nie zginęły pliki dokumentów.");
+            Warning(problems, "There is no readable docs.checksum file, so it is unknown whether any document files are lost.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Warning(problems, $"Nie udało się odczytać docs.checksum. {e.Message}");
+            Warning(problems, $"Could not read docs.checksum. {e.Message}");
         }
 
         return [];
@@ -161,7 +161,7 @@ public static class IntegrityCheck
     {
         if (!Directory.Exists(data))
         {
-            Error(problems, "Brakuje katalogu Files/Data z treścią dokumentów.");
+            Error(problems, "The Files/Data directory with the document content is missing.");
             return;
         }
 
@@ -174,12 +174,12 @@ public static class IntegrityCheck
             }
 
             var files = Directory.EnumerateFiles(directory).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
-            Warning(problems, $"Osierocony katalog Files/Data/{name}: w binderze nie ma takiego elementu. " +
-                (files.Count == 0 ? "Jest pusty." : $"Pliki: {string.Join(", ", files)}.") + Beginning(Path.Combine(directory, "content.rtf")));
+            Warning(problems, $"Orphaned directory Files/Data/{name}: the binder has no such item. " +
+                (files.Count == 0 ? "It is empty." : $"Files: {string.Join(", ", files)}.") + Beginning(Path.Combine(directory, "content.rtf")));
         }
     }
 
-    /// <summary>Początek osieroconego tekstu, żeby autor rozpoznał, co to było.</summary>
+    /// <summary>Beginning of an orphaned text, so that the author can tell what it was.</summary>
     private static string Beginning(string path)
     {
         try
@@ -187,14 +187,14 @@ public static class IntegrityCheck
             if (File.Exists(path) && RtfDocument.Parse(SharedFile.ReadAllBytes(path)).PlainText is { Length: > 0 } text)
             {
                 var start = TextTools.Sentences(text).First();
-                return $" Treść ({TextTools.CountWords(text)} słów) zaczyna się od: „{(start.Length > 120 ? start[..120] + "…" : start)}”";
+                return $" The content ({TextTools.CountWords(text)} words) begins with: “{(start.Length > 120 ? start[..120] + "…" : start)}”";
             }
 
             return "";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            return " Treść jest nieczytelna.";
+            return " The content is unreadable.";
         }
     }
 
@@ -207,14 +207,14 @@ public static class IntegrityCheck
                 var snapshots = project.Snapshots(id);
                 if (!known.Contains(id))
                 {
-                    Warning(problems, $"Osierocone snapshoty ({snapshots.Count}) dokumentu {id}, którego nie ma w binderze.");
+                    Warning(problems, $"Orphaned snapshots ({snapshots.Count}) of document {id}, which is not in the binder.");
                 }
 
                 foreach (var snapshot in snapshots)
                 {
                     if (snapshot.Title is null)
                     {
-                        Warning(problems, $"Snapshot {snapshot.Id} nie ma wpisu w index.xml, więc Scrivener może go nie pokazywać.");
+                        Warning(problems, $"Snapshot {snapshot.Id} has no entry in index.xml, so Scrivener may not show it.");
                     }
 
                     TryRead(() => project.ReadSnapshot(snapshot), problems);
@@ -233,7 +233,7 @@ public static class IntegrityCheck
         }
         catch (Exception e) when (e is ScrivenerException or IOException or UnauthorizedAccessException)
         {
-            // Nieczytelny plik bywa potrzebny kilku dokumentom, np. styles.xml; zgłaszamy go raz.
+            // Several documents may need the same unreadable file, e.g. styles.xml; it is reported once.
             if (!problems.Exists(p => p.Message == e.Message))
             {
                 Error(problems, e.Message);
@@ -241,7 +241,7 @@ public static class IntegrityCheck
         }
     }
 
-    private static string Name(BinderItem item) => $"„{item.Path}” ({item.Id})";
+    private static string Name(BinderItem item) => $"“{item.Path}” ({item.Id})";
 
     private static void Error(List<IntegrityProblem> problems, string message) => problems.Add(new(ProblemSeverity.Error, message));
 

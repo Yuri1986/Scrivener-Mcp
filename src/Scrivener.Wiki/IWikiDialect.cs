@@ -4,38 +4,38 @@ using Scrivener.Core;
 
 namespace Scrivener.Wiki;
 
-/// <summary>Link do innego artykułu.</summary>
-/// <param name="Target">Cel dosłownie z treści, bez kotwicy.</param>
-/// <param name="Text">Wyświetlany tekst.</param>
+/// <summary>Link to another article.</summary>
+/// <param name="Target">Target exactly as in the content, without the anchor.</param>
+/// <param name="Text">Displayed text.</param>
 public sealed record WikiLink(string Target, string Text);
 
-/// <summary>Składnia zależna od narzędzia wiki. Nowy dialekt to nowa klasa dodana do <see cref="WikiDialects"/>.</summary>
+/// <summary>Syntax that depends on the wiki tool. A new dialect is a new class added to <see cref="WikiDialects"/>.</summary>
 public interface IWikiDialect
 {
     string Name { get; }
 
-    /// <summary>Linki do artykułów w kolejności wystąpienia; bez osadzeń, adresów internetowych i kodu.</summary>
+    /// <summary>Links to articles in the order of appearance; without embeds, web addresses and code.</summary>
     IReadOnlyList<WikiLink> FindLinks(string body);
 
-    /// <summary>Zastępuje te same linki, które znajduje <see cref="FindLinks"/>. <paramref name="replace"/> dostaje link i jego zapis; <c>null</c> = bez zmian.</summary>
+    /// <summary>Replaces the same links that <see cref="FindLinks"/> finds. <paramref name="replace"/> gets the link and its source; <c>null</c> = no change.</summary>
     string ReplaceLinks(string body, Func<WikiLink, string, string?> replace);
 
-    /// <summary>Zastępuje osadzenia obrazów, na zasadach <see cref="ReplaceLinks"/>. <c>Text</c> to opis albo rozmiar obrazu.</summary>
+    /// <summary>Replaces image embeds, on the terms of <see cref="ReplaceLinks"/>. <c>Text</c> is the caption or the size of the image.</summary>
     string ReplaceImages(string body, Func<WikiLink, string, string?> replace);
 
-    /// <summary>Ścieżka osadzonego obrazu; <c>null</c>, gdy go nie ma.</summary>
+    /// <summary>Path of the embedded image; <c>null</c> when there is none.</summary>
     string? ResolveImage(WikiLink image, string fromPath, IReadOnlyList<string> images);
 
-    /// <summary>Ten sam link z innym tekstem.</summary>
+    /// <summary>The same link with another text.</summary>
     string WithText(string source, string text);
 
-    /// <summary>Zapis nowego linku do artykułu <paramref name="target"/>.</summary>
+    /// <summary>Source of a new link to the article <paramref name="target"/>.</summary>
     string Write(string target, string text, string fromPath, IReadOnlyList<string> articles);
 
-    /// <summary>Tagi wpisane w treści, bez znaku <c>#</c>. Tagi z front-matter są wspólne dla wszystkich dialektów.</summary>
+    /// <summary>Tags written in the content, without the <c>#</c>. Front matter tags are common to all dialects.</summary>
     IReadOnlyList<string> FindTags(string body);
 
-    /// <summary>Ścieżka artykułu, do którego prowadzi link; <c>null</c>, gdy takiego nie ma.</summary>
+    /// <summary>Path of the article the link leads to; <c>null</c> when there is none.</summary>
     string? Resolve(WikiLink link, string fromPath, IReadOnlyList<string> articles);
 }
 
@@ -62,5 +62,5 @@ public static class WikiDialects
 
     public static IWikiDialect Get(string name) =>
         All.FirstOrDefault(d => string.Equals(d.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
-        ?? throw new ScrivenerException($"Nieznany dialekt wiki: „{name}”. Dostępne: {string.Join(", ", All.Select(d => d.Name))}.");
+        ?? throw new ScrivenerException($"Unknown wiki dialect: “{name}”. Available: {string.Join(", ", All.Select(d => d.Name))}.");
 }

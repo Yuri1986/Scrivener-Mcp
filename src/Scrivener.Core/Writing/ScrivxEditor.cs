@@ -5,7 +5,7 @@ using Scrivener.Core.Model;
 namespace Scrivener.Core.Writing;
 
 /// <summary>
-/// Edycja <c>.scrivx</c>. Zapis przez <see cref="ScrivenerXml"/> sprawia, że w pliku zmieniają się tylko wiersze, których dotyczy operacja.
+/// Edits <c>.scrivx</c>. Because it is written by <see cref="ScrivenerXml"/>, only the lines concerned by the operation change in the file.
 /// </summary>
 internal sealed class ScrivxEditor
 {
@@ -21,12 +21,12 @@ internal sealed class ScrivxEditor
 
     private XElement Project => xml.Root!;
 
-    /// <summary>Data w formacie Scrivenera: <c>2026-12-22 12:10:58 +0100</c>.</summary>
+    /// <summary>Date in Scrivener's format: <c>2026-12-22 12:10:58 +0100</c>.</summary>
     public static string FormatDate(DateTimeOffset time) =>
         time.ToString("yyyy-MM-dd HH:mm:ss ", CultureInfo.InvariantCulture)
         + time.ToString("zzz", CultureInfo.InvariantCulture).Replace(":", "", StringComparison.Ordinal);
 
-    /// <summary>Ustawia element w <c>MetaData</c>; <c>null</c> go usuwa. Nowy trafia na początek, w kolejności LabelID, StatusID.</summary>
+    /// <summary>Sets an element in <c>MetaData</c>; <c>null</c> removes it. A new one goes to the start, in the order LabelID, StatusID.</summary>
     public void SetMetadata(string id, string name, string? value)
     {
         var metadata = Metadata(id);
@@ -49,7 +49,7 @@ internal sealed class ScrivxEditor
         }
     }
 
-    /// <summary>Ustawia surową wartość pola własnego; <c>null</c> usuwa wpis. Wpisy są posortowane po ID pola.</summary>
+    /// <summary>Sets the raw value of a custom field; <c>null</c> removes the entry. Entries are sorted by field ID.</summary>
     public void SetCustomMetadata(string id, string fieldId, string? value)
     {
         var metadata = Metadata(id);
@@ -100,7 +100,7 @@ internal sealed class ScrivxEditor
         keywords.ReplaceNodes(keywordIds.Select(k => new XElement("KeywordID", k)));
     }
 
-    /// <summary>Dodaje definicję keywordu tak jak Scrivener: ID większe o 1 od największego, na początku listy.</summary>
+    /// <summary>Adds a keyword definition the way Scrivener does: an ID one higher than the highest, at the start of the list.</summary>
     public string AddKeywordDefinition(string title)
     {
         var definitions = Project.Element("Keywords");
@@ -118,7 +118,7 @@ internal sealed class ScrivxEditor
         return added;
     }
 
-    /// <summary>Dodaje definicję tekstowego pola własnego. ID to tytuł małymi literami, jak w polach utworzonych w Scrivenerze.</summary>
+    /// <summary>Adds the definition of a custom text field. The ID is the title in lower case, as in fields created in Scrivener.</summary>
     public string AddTextField(string title)
     {
         var settings = Project.Element("CustomMetaDataSettings");
@@ -143,8 +143,8 @@ internal sealed class ScrivxEditor
     }
 
     /// <summary>
-    /// Dodaje element na końcu rodzica. Bez rodzica trafia na najwyższy poziom, przed kosz.
-    /// Udział w kompilacji jest włączony, jak w nowym dokumencie Scrivenera; poza Draft nie ma to skutku.
+    /// Adds an item at the end of its parent. Without a parent it goes to the top level, before the trash.
+    /// It is included in compile, like a new document in Scrivener; outside Draft this has no effect.
     /// </summary>
     public void AddItem(string? parentId, string id, string type, string title, DateTimeOffset time)
     {
@@ -169,7 +169,7 @@ internal sealed class ScrivxEditor
         children.Add(added);
     }
 
-    /// <summary>Oznacza element i projekt jako zmienione, jak przy zapisie w Scrivenerze.</summary>
+    /// <summary>Marks the item and the project as modified, like a save in Scrivener.</summary>
     public void Touch(string id, DateTimeOffset time)
     {
         var date = FormatDate(time);
@@ -213,7 +213,7 @@ internal sealed class ScrivxEditor
         element?.Remove();
         if (parent is { HasElements: false })
         {
-            // Zostały same wcięcia; bez nich element zapisze się jako <MetaData/>.
+            // Only indentation is left; without it the element is written as <MetaData/>.
             parent.RemoveNodes();
         }
     }

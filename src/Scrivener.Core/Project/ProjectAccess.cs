@@ -27,33 +27,33 @@ public enum OpenState
 {
     Closed,
 
-    /// <summary>Scrivener działa, ale ten projekt nie ma pliku blokady.</summary>
+    /// <summary>Scrivener is running, but this project has no lock file.</summary>
     ScrivenerRunning,
 
     /// <summary>
-    /// Istnieje <c>Files/user.lock</c>, ale Scrivener tu nie działa: został po awarii albo projekt jest otwarty na innym komputerze.
+    /// <c>Files/user.lock</c> exists, but Scrivener is not running here: it is left over from a crash or the project is open on another computer.
     /// </summary>
     Locked,
 
-    /// <summary>Istnieje <c>Files/user.lock</c> i Scrivener działa.</summary>
+    /// <summary><c>Files/user.lock</c> exists and Scrivener is running.</summary>
     Open,
 }
 
-/// <summary>Granice dostępu do projektów i informacje o ich otoczeniu.</summary>
+/// <summary>Limits of access to projects and information about their surroundings.</summary>
 public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes)
 {
-    /// <summary>Zwraca pełną ścieżkę, jeśli po rozwinięciu dowiązań leży w jednym z <c>ProjectRoots</c>.</summary>
+    /// <summary>Returns the full path if, after resolving links, it lies in one of the <c>ProjectRoots</c>.</summary>
     public string Authorize(string path)
     {
         if (options.ProjectRoots.Count == 0)
         {
-            throw new ScrivenerException("Nie skonfigurowano ProjectRoots, więc żaden projekt nie jest dostępny.");
+            throw new ScrivenerException("ProjectRoots is not configured, so no project is available.");
         }
 
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         if (!options.ProjectRoots.Any(root => PathGuard.IsReallyInside(full, root)))
         {
-            throw new ScrivenerException($"Ścieżka leży poza ProjectRoots: {full}");
+            throw new ScrivenerException($"The path lies outside ProjectRoots: {full}");
         }
 
         return full;
@@ -93,25 +93,25 @@ public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetect
             (false, false) => OpenState.Closed,
         };
 
-    /// <summary>Ostrzeżenia o otoczeniu projektu; żadne nie blokuje odczytu.</summary>
+    /// <summary>Warnings about the project's surroundings; none of them blocks reading.</summary>
     public static IReadOnlyList<string> GetWarnings(string projectDirectory)
     {
         var warnings = new List<string>();
         if (PathGuard.IsSynchronized(projectDirectory))
         {
-            warnings.Add("Projekt leży w folderze synchronizowanym (OneDrive lub Dropbox). Synchronizacja może tworzyć kopie konfliktowe.");
+            warnings.Add("The project lies in a synced folder (OneDrive or Dropbox). Syncing may create conflict copies.");
         }
 
         const FileAttributes recallOnDataAccess = (FileAttributes)0x400000;
         if (Directory.EnumerateFiles(projectDirectory, "*", SearchOption.AllDirectories)
             .Any(f => (File.GetAttributes(f) & (FileAttributes.Offline | recallOnDataAccess)) != 0))
         {
-            warnings.Add("Część plików projektu jest tylko w chmurze. Odczyt może trwać dłużej albo się nie udać bez sieci.");
+            warnings.Add("Some project files exist only in the cloud. Reading may take longer or fail without a network connection.");
         }
 
         if (!HasKnownFormat(projectDirectory))
         {
-            warnings.Add("Nieznana wersja formatu (Files/version.txt inne niż 23). Format sprawdzono tylko dla Scrivenera 3.1.6.");
+            warnings.Add("Unknown format version (Files/version.txt is not 23). The format has been verified only for Scrivener 3.1.6.");
         }
 
         return warnings;

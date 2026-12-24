@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Magazyn wiki (IWikiStore) i dialekty Markdown (IWikiDialect). -->
+  <!-- Wiki store (IWikiStore) and Markdown dialects (IWikiDialect). -->
   <PropertyGroup>
     <RootNamespace>Scrivener.Wiki</RootNamespace>
   </PropertyGroup>

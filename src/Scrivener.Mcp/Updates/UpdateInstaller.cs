@@ -9,8 +9,8 @@ using Scrivener.Core.IO;
 namespace Scrivener.Mcp.Updates;
 
 /// <summary>
-/// Podmienia exe serwera. Windows nie pozwala nadpisać działającego exe, ale pozwala zmienić mu nazwę, więc poprzednia wersja zostaje obok
-/// jako <c>ScrivenerMcp.previous.exe</c>, a nowa działa od następnego uruchomienia. Innych plików, w tym appsettings.json, nie dotyka.
+/// Replaces the server exe. Windows does not allow overwriting a running exe, but it allows renaming it, so the previous version stays next to it
+/// as <c>ScrivenerMcp.previous.exe</c>, and the new one works from the next start. Other files, including appsettings.json, are not touched.
 /// </summary>
 internal sealed class UpdateInstaller
 {
@@ -23,9 +23,9 @@ internal sealed class UpdateInstaller
     private readonly Func<string, ReleaseVersion?> readVersion;
     private readonly Func<string, CancellationToken, Task<string>> run;
 
-    /// <param name="exePath">Działający exe; może to być też zachowana poprzednia wersja.</param>
-    /// <param name="readVersion">Wersja zapisana w pliku exe.</param>
-    /// <param name="run">Uruchamia exe z <c>--version</c> i zwraca to, co wypisał.</param>
+    /// <param name="exePath">The running exe; it may also be the kept previous version.</param>
+    /// <param name="readVersion">Version stored in an exe file.</param>
+    /// <param name="run">Runs an exe with <c>--version</c> and returns what it printed.</param>
     internal UpdateInstaller(string exePath, Func<string, ReleaseVersion?> readVersion, Func<string, CancellationToken, Task<string>> run)
     {
         var name = Path.GetFileNameWithoutExtension(exePath);
@@ -38,15 +38,15 @@ internal sealed class UpdateInstaller
 
     public static UpdateInstaller ForCurrentProcess()
     {
-        // Obok exe z wydania nie ma ScrivenerMcp.dll. Jest przy buildzie deweloperskim, którego exe bez niej nie działa.
+        // There is no ScrivenerMcp.dll next to a released exe. There is one in a development build, whose exe does not work without it.
         return OperatingSystem.IsWindows() && Environment.ProcessPath is { } path && !File.Exists(Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll"))
             ? ForPublishedExe(path)
-            : throw new ScrivenerException("Aktualizacja działa tylko dla ScrivenerMcp.exe z wydania, na Windows.");
+            : throw new ScrivenerException("Updating works only for a released ScrivenerMcp.exe, on Windows.");
     }
 
     internal static UpdateInstaller ForPublishedExe(string path) => new(path, ReadFileVersion, RunVersionAsync);
 
-    /// <summary>Wersja, która uruchomi się następnym razem.</summary>
+    /// <summary>The version that will run next time.</summary>
     public ReleaseVersion? Installed => File.Exists(target) ? readVersion(target) : null;
 
     public ReleaseVersion? Previous => File.Exists(previous) ? readVersion(previous) : null;
@@ -54,19 +54,19 @@ internal sealed class UpdateInstaller
     public string PreviousPath => previous;
 
     /// <summary>
-    /// Instaluje exe z paczki. Przed podmianą uruchamia go na próbę, więc plik uszkodzony albo zablokowany przez Windows niczego nie zmienia.
+    /// Installs the exe from the package. Runs it on trial before the swap, so a file that is damaged or blocked by Windows changes nothing.
     /// </summary>
     public async Task InstallAsync(ReleaseVersion version, byte[] package, CancellationToken cancellationToken)
     {
         using var _ = Lock();
         if (version == Installed)
         {
-            // Druga instancja serwera zdążyła wcześniej. Powtórna podmiana skasowałaby poprzednią wersję.
+            // Another server instance was faster. A repeated swap would erase the previous version.
             return;
         }
 
-        // Windows trzyma exe jeszcze chwilę po próbnym uruchomieniu. Własna nazwa sprawia, że resztka po nieudanej próbie nie blokuje następnej,
-        // a końcówka „.old”, że usunie ją najbliższa udana aktualizacja.
+        // Windows holds the exe for a moment after the trial run. A unique name keeps the remains of a failed attempt from blocking the next one,
+        // and the ".old" ending lets the next successful update delete them.
         var candidate = DisposableName();
         try
         {
@@ -79,13 +79,13 @@ internal sealed class UpdateInstaller
             catch (Win32Exception e)
             {
                 throw new ScrivenerException(
-                    $"Windows nie pozwolił uruchomić wersji {version}, więc została stara. Exe nie jest podpisany i mogła go zablokować " +
-                    $"Inteligentna kontrola aplikacji (Smart App Control). Szczegóły: {e.Message}", e);
+                    $"Windows did not allow version {version} to run, so the old one stays. The exe is not signed and may have been blocked by " +
+                    $"Smart App Control. Details: {e.Message}", e);
             }
 
             if (ReleaseVersion.TryParse(reported) != version)
             {
-                throw new ScrivenerException($"Pobrany exe nie uruchamia się poprawnie jako wersja {version}, więc została stara.");
+                throw new ScrivenerException($"The downloaded exe does not run correctly as version {version}, so the old one stays.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -97,13 +97,13 @@ internal sealed class UpdateInstaller
         }
     }
 
-    /// <summary>Zamienia miejscami bieżącą i poprzednią wersję, więc powtórzenie wraca do nowszej.</summary>
+    /// <summary>Swaps the current and the previous version, so repeating it returns to the newer one.</summary>
     public void Rollback()
     {
         using var _ = Lock();
         if (!File.Exists(previous))
         {
-            throw new ScrivenerException($"Nie ma poprzedniej wersji ({previous}).");
+            throw new ScrivenerException($"There is no previous version ({previous}).");
         }
 
         var restored = Sibling(".new");
@@ -124,8 +124,8 @@ internal sealed class UpdateInstaller
     }
 
     /// <summary>
-    /// Wczytuje wszystkie biblioteki serwera. Exe zawiera je w sobie, a .NET doczytuje je przy pierwszym użyciu, otwierając plik po nazwie.
-    /// Po podmianie pod tą nazwą jest inny plik i działający serwer kończył się awarią, być może w środku zapisu.
+    /// Loads all libraries of the server. The exe contains them, and .NET loads them on first use by opening the file by name.
+    /// After the swap another file has that name, and the running server used to crash, possibly in the middle of a write.
     /// </summary>
     public static void PreloadAssemblies()
     {
@@ -141,7 +141,7 @@ internal sealed class UpdateInstaller
                 }
                 catch (Exception e) when (e is IOException or BadImageFormatException)
                 {
-                    // Biblioteki, której nie ma teraz, nie będzie też później.
+                    // A library that is missing now will be missing later too.
                 }
             }
         }
@@ -164,7 +164,7 @@ internal sealed class UpdateInstaller
         })!;
         try
         {
-            // Zamknięte wejście kończy też wersję, która nie zna tego argumentu i uruchomiła się jako serwer.
+            // Closed input also ends a version that does not know this argument and started as a server.
             process.StandardInput.Close();
             var errors = process.StandardError.ReadToEndAsync(limit.Token);
             var output = await process.StandardOutput.ReadToEndAsync(limit.Token).ConfigureAwait(false);
@@ -189,7 +189,7 @@ internal sealed class UpdateInstaller
             var entry = zip.GetEntry(PackageEntry);
             if (entry is null || entry.Length is 0 or > MaxExeSize)
             {
-                throw new ScrivenerException($"Paczka nie zawiera poprawnego {PackageEntry}.");
+                throw new ScrivenerException($"The package does not contain a valid {PackageEntry}.");
             }
 
             using var source = entry.Open();
@@ -199,17 +199,17 @@ internal sealed class UpdateInstaller
         }
         catch (InvalidDataException e)
         {
-            throw new ScrivenerException("Pobrana paczka jest uszkodzona.", e);
+            throw new ScrivenerException("The downloaded package is damaged.", e);
         }
     }
 
-    /// <summary>Bieżący exe staje się poprzednim, a <paramref name="candidate"/> bieżącym. Przy błędzie wraca stan sprzed zmiany.</summary>
+    /// <summary>The current exe becomes the previous one, and <paramref name="candidate"/> the current one. An error restores the state from before the change.</summary>
     private void Swap(string candidate)
     {
         string? retired = null;
         if (File.Exists(previous))
         {
-            // Może jeszcze działać, gdy od ostatniej aktualizacji nie było restartu, a wtedy nie da się go usunąć.
+            // It may still be running if there was no restart since the last update, and then it cannot be deleted.
             retired = DisposableName();
             AtomicFileWriter.Retry(() => File.Move(previous, retired));
         }
@@ -252,11 +252,11 @@ internal sealed class UpdateInstaller
         }
         catch (UnauthorizedAccessException e)
         {
-            throw new ScrivenerException($"Brak prawa zapisu w katalogu serwera: {Path.GetDirectoryName(target)}.", e);
+            throw new ScrivenerException($"No permission to write to the server directory: {Path.GetDirectoryName(target)}.", e);
         }
         catch (IOException e)
         {
-            throw new ScrivenerException($"Nie można rozpocząć aktualizacji. Prawdopodobnie trwa już inna. Szczegóły: {e.Message}", e);
+            throw new ScrivenerException($"Cannot start the update. Another one is probably in progress. Details: {e.Message}", e);
         }
     }
 
@@ -289,7 +289,7 @@ internal sealed class UpdateInstaller
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Plik jest jeszcze używany. Usunie go następna aktualizacja.
+            // The file is still in use. The next update will delete it.
         }
     }
 }

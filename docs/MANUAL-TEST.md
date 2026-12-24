@@ -1,147 +1,149 @@
-# Test ręczny na Windows
+# Manual test on Windows
 
-CI sprawdza kod na Windows, ale nie ma Scrivenera ani Claude Desktop. Te kroki sprawdzają resztę.
-Jeśli coś się nie zgadza, wystarczy numer kroku, wynik i ostatnie wiersze logu
-z `%LOCALAPPDATA%\ScrivenerMcp\logs`. Log może zawierać ścieżki i tytuły z projektu: usuń je przed wklejeniem.
+CI checks the code on Windows, but it has neither Scrivener nor Claude Desktop. These steps check the rest.
+If something does not match, the step number, the result and the last lines of the log
+from `%LOCALAPPDATA%\ScrivenerMcp\logs` are enough. The log may contain paths and titles from the project: remove them before pasting.
 
-## Etap 2: tylko odczyt
+The prompts are examples; you can ask in any language. Titles such as "Scena 1" come from the test project, which is in Polish.
 
-Używaj projektu testowego skopiowanego z `tests/fixtures/Przykład Testowy.scriv` do `C:\Pisanie\Test\`.
+## Stage 2: read only
 
-1. Pobierz najnowsze wydanie (`ScrivenerMcp-<wersja>-win-x64.zip`) albo artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
-2. Skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw `"ProjectRoots": [ "C:\\Pisanie\\Test" ]`.
-3. Dodaj serwer do konfiguracji Claude Desktop (patrz README) i uruchom Claude Desktop ponownie.
-   Oczekiwane: serwer `scrivener` ma 37 narzędzi, w tym 15 zapisujących.
-4. Scrivener zamknięty. Zapytaj: „Jaki jest stan serwera Scrivenera i jakie widzisz projekty?”.
-   Oczekiwane: jeden projekt, stan „zamknięty”, brak ostrzeżeń.
-5. „Pokaż przegląd projektu i liczbę słów w szkicu”. Oczekiwane: razem 119 słów, 107 bez Sceny 3a.
-6. „Przeczytaj Scenę 1”. Oczekiwane: poprawne polskie znaki, kursywa, pogrubienie, przypis na końcu.
-7. „Znajdź wszystkie wzmianki o Borysie”. Oczekiwane: zdania ze sceny, synopsy i notatek.
-8. Otwórz projekt w Scrivenerze i ponów krok 4. Oczekiwane: stan „otwarty w Scrivenerze”.
-9. Nie zamykając projektu, dopisz w Scenie 4 jedno zdanie, odczekaj 5 sekund i poproś o przeczytanie Sceny 4.
-   Oczekiwane: nowe zdanie jest widoczne, a Scrivener nie zgłasza błędu zapisu.
-10. Poproś o otwarcie projektu spoza `ProjectRoots`. Oczekiwane: odmowa.
+Use the test project copied from `tests/fixtures/Przykład Testowy.scriv` to `C:\Writing\Test\`.
 
-Dopiero potem dodaj do `ProjectRoots` katalog z prawdziwym projektem i sprawdź:
+1. Download the newest release (`ScrivenerMcp-<version>-win-x64.zip`) or the `ScrivenerMcp-win-x64` artifact of the last CI run on `main` and extract it to `C:\Tools\ScrivenerMcp\`.
+2. Copy `appsettings.example.json` as `appsettings.json` and set `"ProjectRoots": [ "C:\\Writing\\Test" ]`.
+3. Add the server to the Claude Desktop configuration (see README) and restart Claude Desktop.
+   Expected: the `scrivener` server has 37 tools, 15 of which write.
+4. Scrivener closed. Ask: "What is the status of the Scrivener server and which projects do you see?".
+   Expected: one project, status "closed", no warnings.
+5. "Show the project overview and the word count of the draft". Expected: 119 words in total, 107 without Scena 3a.
+6. "Read Scena 1". Expected: correct Polish characters, italics, bold, a footnote at the end.
+7. "Find all mentions of Borys". Expected: sentences from the scene, the synopsis and the notes.
+8. Open the project in Scrivener and repeat step 4. Expected: the status says it is open in Scrivener.
+9. Without closing the project, add one sentence to Scena 4, wait 5 seconds and ask to read Scena 4.
+   Expected: the new sentence is visible, and Scrivener reports no save error.
+10. Ask to open a project outside `ProjectRoots`. Expected: a refusal.
 
-11. Czy `project_overview` pokazuje całą strukturę i czy trwa to akceptowalnie długo.
-12. Czy tekst kilku scen wygląda poprawnie, zwłaszcza listy, nagłówki, cytaty i tabele. Projekt testowy ich nie zawiera.
+Only then add the folder with a real project to `ProjectRoots` and check:
 
-## Etap 4: zapis synops i metadanych
+11. Whether `project_overview` shows the whole structure and takes an acceptable time.
+12. Whether the text of a few scenes looks right, especially lists, headings, quotes and tables. The test project has none.
 
-Tylko na kopii projektu testowego. Ustaw `"AllowWrites": true` i uruchom Claude Desktop ponownie. Scrivener zamknięty.
+## Stage 4: writing synopses and metadata
 
-1. Poproś o kolejne zmiany w Scenie 2: dwuwierszowa synopsa z polskimi znakami, notatka „sprawdzić mapę” z nagłówkiem „Do zrobienia”,
-   etykieta „POV: Borys”, status „Gotowe”, nowy keyword „test ż”, pole „Pora dnia” = „zmierzch”.
-2. Dopisz też notatkę do Sceny 3a, która dotąd notatek nie miała.
-3. Otwórz projekt w Scrivenerze. Oczekiwane: żadnego komunikatu o odzyskiwaniu ani uszkodzeniu.
-4. Sprawdź w Scenie 2 synopsę (także na tablicy korkowej), notatki, etykietę, status, keyword i pole własne. Dawne notatki mają
-   zachować formatowanie. Sprawdź notatkę w Scenie 3a.
-5. Sprawdź, że treść scen i kolejność w binderze się nie zmieniły.
-6. Przy otwartym projekcie poproś o zmianę synopsy. Oczekiwane: odmowa.
-7. Dopisz coś w Scenie 2, zamknij Scrivenera normalnie i otwórz go ponownie. Zmiany z kroku 1 mają zostać.
-8. Zamknij Scrivenera, poproś o nową synopsę Sceny 4 i o cofnięcie ostatniej zmiany. Otwórz projekt. Oczekiwane: poprzednia synopsa.
+Only on a copy of the test project. Set `"AllowWrites": true` and restart Claude Desktop. Scrivener closed.
 
-## Etap 5: strony
+1. Ask for these changes in Scena 2, one after another: a two-line synopsis with Polish characters, a note "sprawdzić mapę" with the heading "Do zrobienia",
+   the label "POV: Borys", the status "Gotowe", a new keyword "test ż", the field "Pora dnia" = "zmierzch".
+2. Also append a note to Scena 3a, which had no notes so far.
+3. Open the project in Scrivener. Expected: no message about recovery or damage.
+4. In Scena 2 check the synopsis (on the corkboard too), notes, label, status, keyword and custom field. The earlier notes must
+   keep their formatting. Check the note in Scena 3a.
+5. Check that the content of the scenes and the order in the binder have not changed.
+6. With the project open, ask to change a synopsis. Expected: a refusal.
+7. Add something to Scena 2, close Scrivener normally and open it again. The changes from step 1 must remain.
+8. Close Scrivener, ask for a new synopsis of Scena 4 and then to undo the last change. Open the project. Expected: the previous synopsis.
 
-Tylko na kopii projektu testowego, z `"AllowWrites": true` i zamkniętym Scrivenerem.
+## Stage 5: pages
 
-1. Poproś: „Utwórz w Scrivenerze stronę »Postać: Żaneta« w podfolderze »Postacie«: nagłówek 1 i 2, akapit z pogrubieniem, kursywą i linkiem,
-   lista punktowana z zagnieżdżoną, lista numerowana, cytat”.
-2. Otwórz projekt. Oczekiwane: brak komunikatów, folder „Od Claude” przed koszem, w nim „Postacie” i strona.
-3. Sprawdź formatowanie: czcionka jak w reszcie projektu, style „Heading 1”, „Heading 2” i „Block Quote” rozpoznane na liście stylów,
-   polskie znaki poprawne.
-4. W obu listach dodaj element klawiszem Enter. Oczekiwane: kolejny punktor i kolejny numer. Sprawdź wcięcie listy zagnieżdżonej.
-5. Wyszukaj w projekcie słowo, które jest tylko na nowej stronie.
-   Potem zamknij Scrivenera, poproś o nową synopsę Sceny 1 i otwórz Rozdział 1 na tablicy korkowej.
-   Oczekiwane: karta pokazuje nową synopsę od razu, bez klikania.
-6. Dopisz na stronie zdanie, zamknij Scrivenera i poproś o zastąpienie treści strony. Oczekiwane: odmowa z informacją o zmianach autora.
-7. Zgódź się na nadpisanie. Otwórz projekt i sprawdź nową treść, a potem próbną kompilację manuskryptu: strona nie może się w niej pojawić.
-8. Zamknij Scrivenera, poproś o utworzenie drugiej strony i o cofnięcie ostatniej zmiany. Otwórz projekt. Oczekiwane: drugiej strony nie ma.
+Only on a copy of the test project, with `"AllowWrites": true` and Scrivener closed.
 
-## Etap 6: snapshoty i kontrola spójności
+1. Ask: "Create a page 'Postać: Żaneta' in Scrivener in the subfolder 'Postacie': headings 1 and 2, a paragraph with bold, italics and a link,
+   a bulleted list with a nested one, a numbered list, a quote".
+2. Open the project. Expected: no messages, a "From Claude" folder before the trash, with "Postacie" and the page in it.
+3. Check the formatting: the font as in the rest of the project, the styles "Heading 1", "Heading 2" and "Block Quote" recognised in the style list,
+   correct Polish characters.
+4. In both lists add an item with the Enter key. Expected: the next bullet and the next number. Check the indentation of the nested list.
+5. Search the project for a word that is only on the new page.
+   Then close Scrivener, ask for a new synopsis of Scena 1 and open Rozdział 1 on the corkboard.
+   Expected: the card shows the new synopsis right away, without clicking.
+6. Add a sentence to the page, close Scrivener and ask to replace the content of the page. Expected: a refusal that mentions the author's changes.
+7. Agree to overwrite. Open the project and check the new content, then do a trial compile of the manuscript: the page must not appear in it.
+8. Close Scrivener, ask to create a second page and then to undo the last change. Open the project. Expected: the second page is gone.
 
-Tylko odczyt, więc `AllowWrites` nie ma znaczenia. Kroki 1–4 na kopii projektu testowego.
+## Stage 6: snapshots and integrity check
 
-1. W Scrivenerze zrób snapshot Sceny 2 z tytułem „Przed zmianą”. Potem zmień w niej jedno słowo, dopisz akapit i usuń jedno zdanie.
-2. Odczekaj 5 sekund i poproś: „Pokaż snapshoty Sceny 2 i porównaj »Przed zmianą« z bieżącą wersją”.
-   Oczekiwane: dokładnie trzy zmiany z kroku 1 i nic więcej.
-3. Porównaj wynik z porównaniem w panelu snapshotów w Scrivenerze (*Compare*).
-4. Zamknij Scrivenera i poproś o sprawdzenie spójności projektu. Oczekiwane: 0 błędów. Uwagi o sumach kontrolnych lub brakujących
-   katalogach przyślij, jeśli projekt zmieniał tylko Scrivener i serwer.
-5. Poproś o sprawdzenie spójności prawdziwego projektu. Serwer niczego w nim nie zmieni. Oczekiwane: 0 błędów i akceptowalny czas.
-   Wynik zawiera tytuły i UUID, więc usuń je przed wklejeniem do zgłoszenia.
+Read only, so `AllowWrites` does not matter. Steps 1–4 on a copy of the test project.
 
-## Etap 7, część 1: odczyt wiki
+1. In Scrivener take a snapshot of Scena 2 with the title "Before the change". Then change one word in it, add a paragraph and delete one sentence.
+2. Wait 5 seconds and ask: "Show the snapshots of Scena 2 and compare 'Before the change' with the current version".
+   Expected: exactly the three changes from step 1 and nothing else.
+3. Compare the result with the comparison in Scrivener's snapshot panel (*Compare*).
+4. Close Scrivener and ask to check the integrity of the project. Expected: 0 errors. Report remarks about checksums or missing
+   directories if only Scrivener and the server have changed the project.
+5. Ask to check the integrity of a real project. The server changes nothing in it. Expected: 0 errors and an acceptable time.
+   The result contains titles and UUIDs, so remove them before pasting it into an issue.
 
-1. Skopiuj `tests/fixtures/wiki/wikilinks` do `C:\Pisanie\TestWiki`. W `appsettings.json` ustaw `"WikiRoot": "C:\\Pisanie\\TestWiki"`
-   i `"WikiDialect": "wikilinks"`. Uruchom Claude Desktop ponownie.
-2. „Jakie artykuły są w wiki?”. Oczekiwane: 4 artykuły, przy „Postacie/Ala.md” trzy tagi.
-3. „Przeczytaj z wiki artykuł o Ali”. Oczekiwane: treść dosłowna, a na liście linków jeden nieistniejący artykuł.
-4. Wskaż w `WikiRoot` prawdziwą wiki i wybierz dialekt. Sprawdź liczbę artykułów i linki w kilku z nich. Serwer niczego tam nie zapisuje.
+## Stage 7, part 1: reading the wiki
 
-## Etap 7, część 2: import i eksport
+1. Copy `tests/fixtures/wiki/wikilinks` to `C:\Writing\TestWiki`. In `appsettings.json` set `"WikiRoot": "C:\\Writing\\TestWiki"`
+   and `"WikiDialect": "wikilinks"`. Restart Claude Desktop.
+2. "Which articles are in the wiki?". Expected: 4 articles, three tags at "Postacie/Ala.md".
+3. "Read the article about Ala from the wiki". Expected: literal content, and one non-existent article in the list of links.
+4. Point `WikiRoot` at a real wiki and choose the dialect. Check the number of articles and the links in a few of them. The server writes nothing there.
 
-Na kopii projektu testowego i kopii wiki z części 1, z `"AllowWrites": true` i zamkniętym Scrivenerem.
+## Stage 7, part 2: import and export
 
-1. „Zaimportuj z wiki artykuł o Ali do podfolderu Postacie”. Otwórz projekt. Oczekiwane: brak komunikatów, dokument
-   „Wiki/Postacie/Ala” z formatowaniem, keyword „postać”, a w metadanych własnych pole `WikiPath` = `Postacie/Ala.md`.
-2. Zmień w Scrivenerze dowolne pole własne tego dokumentu, zamknij projekt i otwórz go ponownie. Oczekiwane: `WikiPath` zostaje.
-3. Otwórz `Postacie/Ala.md` w programie do wiki. Oczekiwane: przybył tylko blok `scrivener:`, a program nie zgłasza błędu.
-4. Zamknij Scrivenera. „Wyeksportuj do wiki dokument »Miejsce: Gród Żmijowy« jako Miejsca/Gród nowy”. Sprawdź artykuł.
-5. Poproś o eksport Sceny 1. Oczekiwane: odmowa.
-6. Cofnij ostatnią zmianę. Oczekiwane: artykuł z kroku 4 znika, a dokument traci `WikiPath`.
+On a copy of the test project and the copy of the wiki from part 1, with `"AllowWrites": true` and Scrivener closed.
 
-## Etap 7, część 3: synchronizacja
+1. "Import the article about Ala from the wiki into the subfolder Postacie". Open the project. Expected: no messages, a document
+   "Wiki/Postacie/Ala" with formatting, the keyword "postać", and in the custom metadata the field `WikiPath` = `Postacie/Ala.md`.
+2. In Scrivener change any custom field of this document, close the project and open it again. Expected: `WikiPath` remains.
+3. Open `Postacie/Ala.md` in the wiki program. Expected: only the `scrivener:` block was added, and the program reports no error.
+4. Close Scrivener. "Export the document 'Miejsce: Gród Żmijowy' to the wiki as Miejsca/Gród nowy". Check the article.
+5. Ask to export Scena 1. Expected: a refusal.
+6. Undo the last change. Expected: the article from step 4 disappears, and the document loses `WikiPath`.
 
-Po imporcie z części 2 (krok 1). Przed każdym poleceniem zapisu zamknij Scrivenera.
+## Stage 7, part 3: synchronization
 
-1. „Jaki jest stan powiązań z wiki?”. Oczekiwane: dokument zsynchronizowany, także po otwarciu i zamknięciu go w Scrivenerze bez zmian.
-2. Zmień zdanie w artykule w programie do wiki i poproś o pobranie zmian. Oczekiwane: nowe zdanie widać w Scrivenerze.
-3. Zmień jedno słowo w Scrivenerze i poproś o przeniesienie do wiki. Oczekiwane: najpierw podgląd z tym słowem, zapis po Twojej zgodzie.
-   W pliku artykułu zmienił się tylko ten akapit i blok `scrivener:`.
-4. Zmień ten sam akapit inaczej po obu stronach i poproś o pobranie z wiki. Oczekiwane: konflikt, obie strony bez zmian,
-   obok artykułu plik `.conflict-…`. Wybierz jedną wersję i sprawdź wynik.
-5. Zmień coś w artykule, a w nowej rozmowie zapytaj o stan serwera. Oczekiwane: Claude sam mówi, że jest zmiana do pobrania z wiki.
-6. Poproś o nową synopsę powiązanego dokumentu. Oczekiwane: Claude przypomina o wiki i proponuje przeniesienie.
-7. Zrób próbną kompilację manuskryptu. Oczekiwane: nie ma w niej dokumentów z folderu „Wiki”.
+After the import from part 2 (step 1). Close Scrivener before every request that writes.
 
-## Etap 7, część 4: wygląd artykułów
+1. "What is the state of the wiki links?". Expected: the document is in sync, also after opening and closing it in Scrivener without changes.
+2. Change a sentence in the article in the wiki program and ask to pull the changes. Expected: the new sentence is visible in Scrivener.
+3. Change one word in Scrivener and ask to push it to the wiki. Expected: first a preview with that word, and a write after you agree.
+   In the article file only that paragraph and the `scrivener:` block have changed.
+4. Change the same paragraph differently on both sides and ask to pull from the wiki. Expected: a conflict, both sides unchanged,
+   a `.conflict-…` file next to the article. Choose one version and check the result.
+5. Change something in the article and, in a new conversation, ask about the server status. Expected: Claude itself says that there is a change to pull from the wiki.
+6. Ask for a new synopsis of the linked document. Expected: Claude reminds you about the wiki and offers to push it.
+7. Do a trial compile of the manuscript. Expected: it contains no documents from the "Wiki" folder.
 
-Na kopii projektu testowego i kopii wiki `wikilinks`, z zamkniętym Scrivenerem przy każdym zapisie.
+## Stage 7, part 4: look of the articles
 
-1. „Zaimportuj artykuły o Borysie i Grodzie Żmijowym”. Oczekiwane: Claude mówi, że „Alę” można odświeżyć.
-2. „Odśwież dokumenty z wiki”. Otwórz „Alę”. Oczekiwane: klikalne „Borys”, „grodu” i „Gród Żmijowy”, a `[[Nieistniejący]]` jako tekst;
-   „Callout” pogrubiony w cytacie; blok kodu czcionką Consolas, bez ogrodzenia.
-3. Kliknij link „grodu”. Oczekiwane: Scrivener otwiera „Gród Żmijowy”.
-4. Zmień jedno słowo w akapicie z linkami i jedno w bloku kodu, zamknij projekt i poproś o podgląd zmian dla wiki.
-   Oczekiwane: tylko te dwa słowa; w podglądzie linki mają składnię `[[…]]`, a kod język `dataview`.
-5. Dopisz w wiki do dowolnego powiązanego artykułu tabelę i pobierz zmianę:
-   `| Kto | Gdzie |`, `| --- | --- |`, `| [[Borys]] | [[Gród Żmijowy\|gród]] |`. Oczekiwane: tabela z klikalnymi linkami w komórkach.
-6. Zmień w Scrivenerze jedno słowo w innym akapicie tych dokumentów i zamknij projekt. Oczekiwane: podgląd push pokazuje tylko to słowo.
+On a copy of the test project and of the `wikilinks` wiki, with Scrivener closed for every write.
 
-## Etap 7, część 5: obrazy
+1. "Import the articles about Borys and Gród Żmijowy". Expected: Claude says that "Ala" can be refreshed.
+2. "Refresh the documents from the wiki". Open "Ala". Expected: clickable "Borys", "grodu" and "Gród Żmijowy", and `[[Nieistniejący]]` as text;
+   "Callout" in bold in a quote; the code block in the Consolas font, without the fence.
+3. Click the link "grodu". Expected: Scrivener opens "Gród Żmijowy".
+4. Change one word in a paragraph with links and one in the code block, close the project and ask for a preview of the changes for the wiki.
+   Expected: only those two words; in the preview the links have the `[[…]]` syntax, and the code has the language `dataview`.
+5. In the wiki, add a table to any linked article and pull the change:
+   `| Kto | Gdzie |`, `| --- | --- |`, `| [[Borys]] | [[Gród Żmijowy\|gród]] |`. Expected: a table with clickable links in the cells.
+6. In Scrivener change one word in another paragraph of these documents and close the project. Expected: the push preview shows only that word.
 
-Na tej samej kopii projektu i wiki, z zamkniętym Scrivenerem przy każdym zapisie.
+## Stage 7, part 5: images
 
-1. Skopiuj do wiki dowolny plik PNG jako `mapa.png` i JPEG jako `portret.jpg`. Dopisz w „Ali” osobny akapit `![[mapa.png|300]]`
-   i zdanie „Obok ![[portret.jpg]] stoi.”.
-2. „Pobierz zmiany z wiki”. Otwórz „Alę”. Oczekiwane: oba obrazy widoczne, mapa o szerokości około 300 pikseli.
-3. Zmień jedno słowo w zdaniu z portretem i zamknij projekt. „Pokaż, co zmieni się w wiki”. Oczekiwane: tylko to słowo;
-   zapis `![[portret.jpg]]` bez zmian.
-4. Otwórz „Alę” jeszcze raz. Oczekiwane: po zapisie przez Scrivenera oba obrazy nadal są widoczne.
-5. Wstaw własny obraz w innym akapicie i zamknij projekt. „Pobierz Alę z wiki z force”. Oczekiwane: odmowa z powodu wstawionego obrazu.
+On the same copy of the project and the wiki, with Scrivener closed for every write.
 
-## Aktualizacja serwera
+1. Copy any PNG file into the wiki as `map.png` and a JPEG as `portrait.jpg`. In "Ala" add a separate paragraph `![[map.png|300]]`
+   and the sentence "Her portrait ![[portrait.jpg]] hangs here.".
+2. "Pull the changes from the wiki". Open "Ala". Expected: both images visible, the map about 300 pixels wide.
+3. Change one word in the sentence with the portrait and close the project. "Show what will change in the wiki". Expected: only that word;
+   the notation `![[portrait.jpg]]` unchanged.
+4. Open "Ala" once more. Expected: after Scrivener has saved it, both images are still visible.
+5. Insert an image of your own in another paragraph and close the project. "Pull Ala from the wiki with force". Expected: a refusal because of the inserted image.
 
-Potrzebne są dwa wydania z komendą `update`; niżej `A` to starsze, a `B` nowsze. Użyj osobnego katalogu, np. `C:\Narzedzia\ScrivenerMcpTest`,
-z własnym `appsettings.json`. Przy prywatnym repozytorium ustaw `GitHubToken` (README). Dla wersji `dev` ustaw `"UpdateChannel": "dev"`.
+## Updating the server
 
-1. Rozpakuj `A` i w terminalu uruchom `.\ScrivenerMcp.exe update --check`. Oczekiwane: numer `B`, nic się nie zmienia.
-2. Wskaż ten exe w konfiguracji Claude Desktop, ustaw `"CheckForUpdates": true` i uruchom Claude Desktop ponownie.
-   Zapytaj o stan serwera. Oczekiwane: Claude mówi o `B` i pyta o zgodę, niczego nie instaluje.
-3. Zgódź się. Oczekiwane: okno zgody na `install_update` z numerem `B`, potem informacja o restarcie.
-4. Bez restartu poproś o przegląd projektu i listę artykułów wiki. Oczekiwane: serwer działa dalej.
-5. Zamknij Claude Desktop całkowicie i uruchom ponownie. Oczekiwane: `server_status` pokazuje `B`, ustawienia są bez zmian.
-6. Uruchom `.\ScrivenerMcp.exe rollback` i zrestartuj Claude Desktop. Oczekiwane: działa `A`, a Claude nie proponuje `B` ponownie.
-7. Ustaw `"CheckForUpdates": false` i uruchom ponownie. Oczekiwane: nie ma narzędzia `install_update`, a `update --check` w terminalu działa.
+You need two releases that have the `update` command; below, `A` is the older and `B` the newer one. Use a separate folder, e.g. `C:\Tools\ScrivenerMcpTest`,
+with its own `appsettings.json`. With a private repository set `GitHubToken` (README). For `dev` versions set `"UpdateChannel": "dev"`.
+
+1. Extract `A` and run `.\ScrivenerMcp.exe update --check` in a terminal. Expected: the number of `B`, nothing changes.
+2. Point the Claude Desktop configuration at this exe, set `"CheckForUpdates": true` and restart Claude Desktop.
+   Ask about the server status. Expected: Claude mentions `B` and asks for consent, and installs nothing.
+3. Agree. Expected: a permission prompt for `install_update` with the number of `B`, then information about a restart.
+4. Without a restart ask for the project overview and the list of wiki articles. Expected: the server keeps working.
+5. Quit Claude Desktop completely and start it again. Expected: `server_status` shows `B`, the settings are unchanged.
+6. Run `.\ScrivenerMcp.exe rollback` and restart Claude Desktop. Expected: `A` is running, and Claude does not offer `B` again.
+7. Set `"CheckForUpdates": false` and restart. Expected: there is no `install_update` tool, and `update --check` works in the terminal.
