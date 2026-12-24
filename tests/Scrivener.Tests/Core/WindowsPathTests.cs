@@ -18,12 +18,12 @@ public sealed class WindowsPathTests
         try
         {
             Directory.CreateDirectory(directory);
-            var path = Path.Combine(directory, "Przykład sceny ż.rtf");
+            var path = Path.Combine(directory, "Sample scene ż.rtf");
             Assert.True(path.Length > 260, $"The path has only {path.Length} characters.");
 
-            File.WriteAllText(path, "treść");
+            File.WriteAllText(path, "content ść");
 
-            Assert.Equal("treść"u8.ToArray(), SharedFile.ReadAllBytes(path));
+            Assert.Equal("content ść"u8.ToArray(), SharedFile.ReadAllBytes(path));
         }
         finally
         {

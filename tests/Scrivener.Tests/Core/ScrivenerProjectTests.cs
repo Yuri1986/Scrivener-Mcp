@@ -129,11 +129,11 @@ public sealed class ScrivenerProjectTests : IDisposable
         var scene = project.Find(TestProject.Scene1);
         Assert.StartsWith("Ala", project.ReadSynopsis(scene), StringComparison.Ordinal);
 
-        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "Zmieniona źrenica");
-        File.WriteAllText(files.ScrivxPath, File.ReadAllText(files.ScrivxPath).Replace("Scena 1: Żółta łódź", "Scena 1: Nowy tytuł", StringComparison.Ordinal));
+        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "Changed źrenica");
+        File.WriteAllText(files.ScrivxPath, File.ReadAllText(files.ScrivxPath).Replace("Scena 1: Żółta łódź", "Scena 1: New title ł", StringComparison.Ordinal));
 
-        Assert.Equal("Zmieniona źrenica", project.ReadSynopsis(scene));
-        Assert.Equal("Scena 1: Nowy tytuł", project.Find(TestProject.Scene1).Title);
+        Assert.Equal("Changed źrenica", project.ReadSynopsis(scene));
+        Assert.Equal("Scena 1: New title ł", project.Find(TestProject.Scene1).Title);
     }
 
     [Fact]
@@ -175,10 +175,10 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void Mentions_CoverEndingsButNotWordMiddles()
     {
-        Assert.Matches(TextTools.MentionPattern("borys", false, false), "Rozmowa z Borysem.");
-        Assert.DoesNotMatch(TextTools.MentionPattern("Ala", false, false), "Wysoka skala.");
+        Assert.Matches(TextTools.MentionPattern("borys", false, false), "A talk with Borysem.");
+        Assert.DoesNotMatch(TextTools.MentionPattern("Ala", false, false), "A tall scala.");
         Assert.DoesNotMatch(TextTools.MentionPattern("Borys", true, false), "Borysem");
-        Assert.Equal(["Raz… Dwa!", "Trzy? „Cztery.”", "Pięć"], TextTools.Sentences("Raz… Dwa!\nTrzy? „Cztery.”\nPięć").Chunk(2)
+        Assert.Equal(["One… Two!", "Three? „Four.”", "Pięć"], TextTools.Sentences("One… Two!\nThree? „Four.”\nPięć").Chunk(2)
             .Select(c => string.Join(' ', c)));
     }
 }

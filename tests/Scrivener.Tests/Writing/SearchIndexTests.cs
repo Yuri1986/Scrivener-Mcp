@@ -39,12 +39,12 @@ public sealed class SearchIndexTests : IDisposable
     public void Synopsis_ChangesOnlyItsOwnLines()
     {
         var before = File.ReadAllText(IndexPath);
-        editor.SetSynopsis(project, TestProject.Scene2, "Wiersz \"ż\" & <b>\ndrugi");
+        editor.SetSynopsis(project, TestProject.Scene2, "Line \"ż\" & <b>\nsecond");
 
         Assert.Equal(
             before.Replace(
                 "<Synopsis>Nowa synopsa: Borys wraca nad Wisłokę. Źrebię ucieka.</Synopsis>",
-                "<Synopsis>Wiersz &quot;ż&quot; &amp; &lt;b&gt;\ndrugi</Synopsis>", StringComparison.Ordinal),
+                "<Synopsis>Line &quot;ż&quot; &amp; &lt;b&gt;\nsecond</Synopsis>", StringComparison.Ordinal),
             File.ReadAllText(IndexPath));
 
         editor.SetSynopsis(project, TestProject.Scene2, "");
@@ -54,7 +54,7 @@ public sealed class SearchIndexTests : IDisposable
     [Fact]
     public void NotesAndCustomMetadata_KeepScrivenerElementOrder()
     {
-        editor.AppendNote(project, TestProject.Scene3A, "źródło", null);
+        editor.AppendNote(project, TestProject.Scene3A, "source ź", null);
         editor.SetCustomMetadata(project, TestProject.Scene3A, "Pora dnia", "świt");
         editor.SetCustomMetadata(project, TestProject.Scene3A, "Gotowe", "yes");
         editor.SetSynopsis(project, TestProject.Scene3A, "s");
@@ -62,17 +62,17 @@ public sealed class SearchIndexTests : IDisposable
         var entry = Entry(TestProject.Scene3A)!;
         Assert.Equal(["Title", "Synopsis", "Text", "CustomMetaData", "Notes"], entry.Elements().Select(e => e.Name.LocalName));
         Assert.Equal("Yes 1", entry.Element("CustomMetaData")!.Value);
-        Assert.EndsWith("źródło", entry.Element("Notes")!.Value, StringComparison.Ordinal);
+        Assert.EndsWith("source ź", entry.Element("Notes")!.Value, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Page_IsIndexedInOrder_AndRemovedByUndo()
     {
         var original = File.ReadAllBytes(IndexPath);
-        var id = editor.CreatePage(project, "Nowa ż", "treść **strony**", "Postacie").Id;
+        var id = editor.CreatePage(project, "New ż", "content ść **of the page**", "Postacie").Id;
 
-        Assert.Equal("Nowa ż", Entry(id)!.Element("Title")!.Value);
-        Assert.Equal("treść strony", Entry(id)!.Element("Text")!.Value);
+        Assert.Equal("New ż", Entry(id)!.Element("Title")!.Value);
+        Assert.Equal("content ść of the page", Entry(id)!.Element("Text")!.Value);
         var ids = XDocument.Load(IndexPath).Descendants("Document").Select(d => (string)d.Attribute("ID")!).ToList();
         Assert.Equal(ids.Order(StringComparer.Ordinal), ids);
         Assert.Equal(15, ids.Count);
@@ -97,7 +97,7 @@ public sealed class SearchIndexTests : IDisposable
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("<ucięty")]
+    [InlineData("<truncated ę")]
     [InlineData("<Other/>")]
     public void MissingOrBrokenIndex_DoesNotBlockWrite(string? content)
     {

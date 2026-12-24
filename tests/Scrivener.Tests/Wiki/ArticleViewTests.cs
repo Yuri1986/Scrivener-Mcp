@@ -19,19 +19,19 @@ public sealed class ArticleViewTests : IDisposable
         ---
         title: Ala
         ---
-        Pływa z [[Borys]] do [[Gród Żmijowy#Brama|grodu]], zob. [[Miejsca/Gród Żmijowy]] i [[Nikt]].
-        Zwykły **[Borys](Borys.md#wiek)** i ![[Borys]].
+        Sails with [[Borys]] to [[Gród Żmijowy#Gate|the gród]], see [[Miejsca/Gród Żmijowy]] and [[Nobody]].
+        Plain **[Borys](Borys.md#age)** and ![[Borys]].
 
-        #### Ważne *dla* **fabuły**
+        #### Matters *to* **the plot ł**
 
-        > [!warning]- Uwaga na [[Borys|Borysa]]
-        > Treść
+        > [!warning]- Beware of [[Borys|old Borys]]
+        > Content ść
 
         > [!note]
-        > Bez tytułu
+        > No title ł
 
-        - [ ] zapytać [[Borys]]
-        - [x] zrobione
+        - [ ] ask [[Borys]]
+        - [x] done
 
         ```dataview
         LIST FROM [[Borys]]
@@ -56,8 +56,8 @@ public sealed class ArticleViewTests : IDisposable
     {
         root = Path.Combine(files.Root, "Wiki");
         Write(Ala, Text);
-        Write("Postacie/Borys.md", "Zna [[Ala]].\n");
-        Write("Miejsca/Gród Żmijowy.md", "Miasto.\n");
+        Write("Postacie/Borys.md", "Knows [[Ala]].\n");
+        Write("Miejsca/Gród Żmijowy.md", "A city.\n");
         project = files.Open();
         foreach (var item in project.Items(includeTrash: true).Where(i => i.Parent is not null))
         {
@@ -83,7 +83,7 @@ public sealed class ArticleViewTests : IDisposable
 
     private string Import(string path) => exchange.Import(project, store, path, null).Id;
 
-    private (string Ala, string Borys, string Gród) ImportAll()
+    private (string Ala, string Borys, string Place) ImportAll()
     {
         var (borys, place) = (Import("Postacie/Borys.md"), Import("Miejsca/Gród Żmijowy.md"));
         return (Import(Ala), borys, place);
@@ -115,13 +115,13 @@ public sealed class ArticleViewTests : IDisposable
         var (ala, borys, place) = ImportAll();
         var text = Read(ala).PlainText;
 
-        Assert.Contains("Pływa z Borys do grodu, zob. Gród Żmijowy i [[Nikt]].\nZwykły Borys i ![[Borys]].", text, StringComparison.Ordinal);
-        Assert.Contains("\nWażne *dla* fabuły\nUwaga na Borysa\nTreść\nNote\nBez tytułu\n☐ zapytać Borys\n☑ zrobione\n".Replace("*", "", StringComparison.Ordinal), text, StringComparison.Ordinal);
+        Assert.Contains("Sails with Borys to the gród, see Gród Żmijowy and [[Nobody]].\nPlain Borys and ![[Borys]].", text, StringComparison.Ordinal);
+        Assert.Contains("\nMatters *to* the plot ł\nBeware of old Borys\nContent ść\nNote\nNo title ł\n☐ ask Borys\n☑ done\n".Replace("*", "", StringComparison.Ordinal), text, StringComparison.Ordinal);
         Assert.Contains("\nLIST FROM [[Borys]]\n\n  WHERE *x*\n| [[Borys]] | b |\n[[Borys]] <!-- [[Borys]] -->", text, StringComparison.Ordinal);
         Assert.DoesNotContain("```", text, StringComparison.Ordinal);
         var links = Read(ala).Paragraphs.SelectMany(p => p.Runs).Where(r => r.Style.Link is not null).Select(r => (r.Text, r.Style.Link)).ToList();
-        Assert.Contains(("grodu", "scrivlnk://" + place), links);
-        Assert.Contains(("Borysa", "scrivlnk://" + borys), links);
+        Assert.Contains(("the gród", "scrivlnk://" + place), links);
+        Assert.Contains(("old Borys", "scrivlnk://" + borys), links);
         Assert.Equal(4, Read(ala).Paragraphs.Count(p => p.IsQuote));
         Assert.Equal((LinkState.Synced, false), (Status(ala).State, Status(ala).IsOutdated));
         Assert.Empty(IntegrityCheck.Run(project));
@@ -142,12 +142,12 @@ public sealed class ArticleViewTests : IDisposable
 
     private string Rtf(string id) => File.ReadAllText(files.DataFile(id, "content.rtf"), Encoding.Latin1);
 
-    private const string WithImages = "Początek.\n\n![[mapa żmij.png|300]]\n\nObok ![Ala](../Obrazy/ala.jpg \"Portret\") stoi.\n\n![[brak.png]] i ![x](https://example.com/x.png)\n";
+    private const string WithImages = "Beginning ą.\n\n![[map żmij.png|300]]\n\nNext to ![Ala](../Pictures/ala.jpg \"Portrait\") he stands.\n\n![[missing.png]] and ![x](https://example.com/x.png)\n";
 
     private string ImportWithImages(string text = WithImages)
     {
-        WriteImage("Obrazy/mapa żmij.png", Png(1200, 600));
-        WriteImage("Obrazy/ala.jpg", Jpeg(100, 200));
+        WriteImage("Pictures/map żmij.png", Png(1200, 600));
+        WriteImage("Pictures/ala.jpg", Jpeg(100, 200));
         Write(Ala, text);
         return Import(Ala);
     }
@@ -160,17 +160,17 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains("{\\*\\shppict{\\pict\\picw1200\\pich600\\picwgoal4500\\pichgoal2250\\pngblip 89504e47", Rtf(id), StringComparison.Ordinal);
         Assert.Contains("{\\*\\shppict{\\pict\\picw100\\pich200\\picwgoal1500\\pichgoal3000\\jpegblip ffd8", Rtf(id), StringComparison.Ordinal);
         Assert.Equal(2, Read(id).ImageCount);
-        Assert.Contains("\n\n![image]\n\nObok ![image] stoi.\n\n!", Read(id).ToMarkdown(), StringComparison.Ordinal);
-        Assert.Contains("![[brak.png]] i ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
+        Assert.Contains("\n\n![image]\n\nNext to ![image] he stands.\n\n!", Read(id).ToMarkdown(), StringComparison.Ordinal);
+        Assert.Contains("![[missing.png]] and ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
         Assert.DoesNotContain("image", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
         Assert.Empty(IntegrityCheck.Run(project));
     }
 
     [Theory]
-    [InlineData("Obok ![image] stoi.", "Tuż obok ![image] siedzi.", "Tuż obok ![Ala](../Obrazy/ala.jpg \"Portret\") siedzi.")]
-    [InlineData("Początek.\n\n![image]", "![image]\n\nPoczątek.", "![[mapa żmij.png|300]]\n\nPoczątek.")]
-    [InlineData("Obok ![image] stoi.", "Obok stoi.", "Obok stoi.")]
+    [InlineData("Next to ![image] he stands.", "Right next to ![image] he sits.", "Right next to ![Ala](../Pictures/ala.jpg \"Portrait\") he sits.")]
+    [InlineData("Beginning ą.\n\n![image]", "![image]\n\nBeginning ą.", "![[map żmij.png|300]]\n\nBeginning ą.")]
+    [InlineData("Next to ![image] he stands.", "He stands.", "He stands.")]
     public void Push_KeepsImageSource(string shown, string changed, string expected)
     {
         var id = ImportWithImages();
@@ -183,12 +183,12 @@ public sealed class ArticleViewTests : IDisposable
     [Fact]
     public void ImageInsertedInScrivener_IsNeverRemovedByPull()
     {
-        var id = ImportWithImages("Tekst.\n");
-        EditWithImages(id, "Tekst.", "Tekst.\n\n![image]");
+        var id = ImportWithImages("Text.\n");
+        EditWithImages(id, "Text.", "Text.\n\n![image]");
         var before = Rtf(id);
 
         Assert.Throws<ScrivenerException>(() => sync.Pull(project, store, id, force: true));
-        Assert.Contains("Tekst.\n\n![image]", Pushed(id), StringComparison.Ordinal);
+        Assert.Contains("Text.\n\n![image]", Pushed(id), StringComparison.Ordinal);
         Assert.Throws<ScrivenerException>(() => sync.Pull(project, store, id, force: true));
         Assert.Equal(before, Rtf(id));
     }
@@ -197,13 +197,13 @@ public sealed class ArticleViewTests : IDisposable
     public void MissingImage_AppearsAfterPull_AndRemovedFileDoesNotChangeStatus()
     {
         var id = ImportWithImages();
-        WriteImage("brak.png", Png(10, 10));
+        WriteImage("missing.png", Png(10, 10));
 
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
         sync.Pull(project, store, id, force: false);
         Assert.Equal(3, Read(id).ImageCount);
 
-        File.Delete(Path.Combine(root, "brak.png"));
+        File.Delete(Path.Combine(root, "missing.png"));
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
     }
 
@@ -211,7 +211,7 @@ public sealed class ArticleViewTests : IDisposable
     public void ForcedPull_ReadsReplacedImageAgain()
     {
         var id = ImportWithImages();
-        WriteImage("Obrazy/ala.jpg", Jpeg(300, 200));
+        WriteImage("Pictures/ala.jpg", Jpeg(300, 200));
         Assert.Contains("no change", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
 
         sync.Pull(project, store, id, force: true);
@@ -234,7 +234,7 @@ public sealed class ArticleViewTests : IDisposable
         WriteImage(".hidden/a.png", Png(1, 1));
         WriteImage("drawing.svg", Png(1, 1));
         WriteImage("good.png", Png(1, 1));
-        var id = ImportWithImages($"Tekst {embed}.\n");
+        var id = ImportWithImages($"Text {embed}.\n");
 
         Assert.Equal(0, Read(id).ImageCount);
         Assert.Contains(embed.Trim('`'), Read(id).PlainText, StringComparison.Ordinal);
@@ -260,13 +260,13 @@ public sealed class ArticleViewTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Pływa", "Żegluje", "Pływa", "Żegluje")]
-    [InlineData("[grodu]", "[miasta]", "|grodu", "|miasta")]
-    [InlineData("**Uwaga na**", "**Baczność przed**", "Uwaga na", "Baczność przed")]
-    [InlineData("**Ważne", "**Bardzo ważne", "#### Ważne *dla* **fabuły**", "#### Bardzo ważne ***dla*** fabuły")]
-    [InlineData("☐ zapytać", "☑ spytać", "[ ] zapytać", "[x] spytać")]
+    [InlineData("Sails", "Żegluje", "Sails", "Żegluje")]
+    [InlineData("[the gród]", "[the city]", "|the gród", "|the city")]
+    [InlineData("**Beware of**", "**Watch out for**", "Beware of", "Watch out for")]
+    [InlineData("**Matters", "**Really matters", "#### Matters *to* **the plot ł**", "#### Really matters ***to*** the plot ł")]
+    [InlineData("☐ ask", "☑ question", "[ ] ask", "[x] question")]
     [InlineData("LIST FROM", "TABLE FROM", "LIST FROM", "TABLE FROM")]
-    [InlineData("Bez tytułu", "Z tytułem", "Bez tytułu", "Z tytułem")]
+    [InlineData("No title ł", "With a title ł", "No title ł", "With a title ł")]
     public void Push_RestoresWikiSyntaxOfEditedParagraph(string shown, string changed, string source, string expected)
     {
         var id = ImportAll().Ala;
@@ -279,32 +279,32 @@ public sealed class ArticleViewTests : IDisposable
         var result = Pushed(id);
 
         var wanted = Text.ReplaceLineEndings("\n").Replace(source, expected, StringComparison.Ordinal);
-        Assert.Equal(wanted.Replace("***dla***", "*dla*", StringComparison.Ordinal), result.Replace("***dla***", "*dla*", StringComparison.Ordinal));
+        Assert.Equal(wanted.Replace("***to***", "*to*", StringComparison.Ordinal), result.Replace("***to***", "*to*", StringComparison.Ordinal));
     }
 
     /// <summary>In a table, unchanged rows and the alignment stay, and the link text has a backslash before the pipe.</summary>
     [Fact]
     public void Push_ChangesOnlyEditedTableRow()
     {
-        const string Table = "|Kto|Gdzie|\n|:--|--:|\n|[[Borys\\|on]]|[[Gród Żmijowy#Brama\\|gród]]|\n|[[Nikt]]|nigdzie|\n";
+        const string Table = "|Who|Where|\n|:--|--:|\n|[[Borys\\|he]]|[[Gród Żmijowy#Gate\\|gród]]|\n|[[Nobody]]|nowhere|\n";
         Write(Ala, Table);
         var (id, borys, _) = ImportAll();
-        Assert.Contains("\non\tgród\n", Read(id).PlainText + "\n", StringComparison.Ordinal);
-        Edit(id, text => text.Replace("nigdzie", $"[u niego](scrivlnk://{borys})", StringComparison.Ordinal));
-        Assert.Equal(Table.Replace("|[[Nikt]]|nigdzie|", "| [[Nikt]] | [[Borys\\|u niego]] |", StringComparison.Ordinal), Pushed(id));
+        Assert.Contains("\nhe\tgród\n", Read(id).PlainText + "\n", StringComparison.Ordinal);
+        Edit(id, text => text.Replace("nowhere", $"[at his place](scrivlnk://{borys})", StringComparison.Ordinal));
+        Assert.Equal(Table.Replace("|[[Nobody]]|nowhere|", "| [[Nobody]] | [[Borys\\|at his place]] |", StringComparison.Ordinal), Pushed(id));
 
-        Edit(id, text => text.Replace("[gród]", "[miasto]", StringComparison.Ordinal));
-        Assert.Contains("| [[Borys\\|on]] | [[Gród Żmijowy#Brama\\|miasto]] |\n", Pushed(id), StringComparison.Ordinal);
+        Edit(id, text => text.Replace("[gród]", "[city]", StringComparison.Ordinal));
+        Assert.Contains("| [[Borys\\|he]] | [[Gród Żmijowy#Gate\\|city]] |\n", Pushed(id), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Push_WritesNewLinksInWikiSyntax()
     {
         var (ala, borys, place) = ImportAll();
-        Edit(ala, text => text + $"\n\nNowy [Borys](scrivlnk://{borys}), [kolega](scrivlnk://{borys}), [miasto](scrivlnk://{place}) i [scena](scrivlnk://{TestProject.Scene1}).");
+        Edit(ala, text => text + $"\n\nNew [Borys](scrivlnk://{borys}), [friend](scrivlnk://{borys}), [city](scrivlnk://{place}) and [scene](scrivlnk://{TestProject.Scene1}).");
 
         Assert.EndsWith(
-            $"\n\nNowy [[Borys]], [[Borys|kolega]], [[Gród Żmijowy|miasto]] i [scena](scrivlnk://{TestProject.Scene1}).", Pushed(ala).TrimEnd(), StringComparison.Ordinal);
+            $"\n\nNew [[Borys]], [[Borys|friend]], [[Gród Żmijowy|city]] and [scene](scrivlnk://{TestProject.Scene1}).", Pushed(ala).TrimEnd(), StringComparison.Ordinal);
     }
 
     /// <summary>An article imported later becomes clickable after a refresh and does not look like a change by the author.</summary>
@@ -312,20 +312,20 @@ public sealed class ArticleViewTests : IDisposable
     public void LaterImport_MakesDocumentOutdated_AndPullRefreshesIt()
     {
         var id = Import(Ala);
-        Assert.Contains("z [[Borys]] do", Read(id).PlainText, StringComparison.Ordinal);
+        Assert.Contains("with [[Borys]] to", Read(id).PlainText, StringComparison.Ordinal);
         Assert.False(Status(id).IsOutdated);
         var article = store.Read(Ala).Unlinked;
 
         Import("Postacie/Borys.md");
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
         // Without a refresh, a change of another paragraph does not rewrite the links.
-        Edit(id, text => text.Replace("Bez tytułu", "Inny", StringComparison.Ordinal));
+        Edit(id, text => text.Replace("No title ł", "Another", StringComparison.Ordinal));
         Assert.Equal(LinkState.Push, Status(id).State);
         sync.Push(project, store, id, confirm: true, force: false);
-        Assert.Equal(article.Replace("Bez tytułu", "Inny", StringComparison.Ordinal), store.Read(Ala).Unlinked);
+        Assert.Equal(article.Replace("No title ł", "Another", StringComparison.Ordinal), store.Read(Ala).Unlinked);
 
         Assert.Contains("refreshed", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
-        Assert.Contains("z Borys do", Read(id).PlainText, StringComparison.Ordinal);
+        Assert.Contains("with Borys to", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
         writer.UndoLast(project);
         Assert.True(Status(id).IsOutdated);
@@ -339,7 +339,7 @@ public sealed class ArticleViewTests : IDisposable
         var (rtf, _) = RtfWriter.FromMarkdown(store.Read(Ala).Body, null, StyleSheet.Empty);
         File.WriteAllBytes(files.DataFile(id, "content.rtf"), rtf);
         File.Delete(files.DataFile(id, "content.styles"));
-        Assert.Contains("> [!warning]- Uwaga na [[Borys|Borysa]]", Read(id).PlainText, StringComparison.Ordinal);
+        Assert.Contains("> [!warning]- Beware of [[Borys|old Borys]]", Read(id).PlainText, StringComparison.Ordinal);
 
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
         sync.Pull(project, store, id, force: false);
@@ -351,17 +351,17 @@ public sealed class ArticleViewTests : IDisposable
     {
         var (ala, borys, _) = ImportAll();
         var note = project.Find("Miejsce: Gród Żmijowy");
-        Edit(note.Id, _ => $"Zob. [Borys](scrivlnk://{borys}) i [ją](scrivlnk://{ala}).");
+        Edit(note.Id, _ => $"See [Borys](scrivlnk://{borys}) and [her ą](scrivlnk://{ala}).");
 
-        exchange.Export(project, store, note.Id, "Notatki/Gród");
+        exchange.Export(project, store, note.Id, "Notes/Gród");
 
-        Assert.EndsWith("\n\nZob. [[Borys]] i [[Ala|ją]].\n", store.Read("Notatki/Gród.md").Unlinked, StringComparison.Ordinal);
+        Assert.EndsWith("\n\nSee [[Borys]] and [[Ala|her ą]].\n", store.Read("Notes/Gród.md").Unlinked, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("Postacie/Borys.md", "[x](Borys.md)")]
-    [InlineData("Miejsca/Gród (stary) #1.md", "[x](<../Miejsca/Gród (stary) %231.md>)")]
-    [InlineData("Plik.md", "[x](../Plik.md)")]
+    [InlineData("Miejsca/Gród (old) #1.md", "[x](<../Miejsca/Gród (old) %231.md>)")]
+    [InlineData("File.md", "[x](../File.md)")]
     public void MarkdownDialect_WritesRelativeLinks(string target, string expected)
     {
         var dialect = new MarkdownDialect();
@@ -375,13 +375,13 @@ public sealed class ArticleViewTests : IDisposable
     public void RandomArticles_SurviveBothDirections()
     {
         ImportAll();
-        WriteImage("mapa.png", Png(10, 10));
+        WriteImage("map.png", Png(10, 10));
         string[] lines =
         [
-            "", "", "zwykły", "z [[Borys]] i [[Borys|nim]]", "**[[Borys]]** *[[Gród Żmijowy|gród]]*", "[Borys](Borys.md) [[Nikt]]", "# Nagłówek [[Borys]]",
-            "### Trzeci", "##### *Piąty* [[Borys]]", "> [!note]", "> [!tip]+ Tytuł [[Borys]]", "> cytat", "- [ ] zadanie", "* [X] [[Borys]]", "- punkt",
-            "    - [ ] głębiej", "1. [x] numer", "```sql", "```", "~~~", "| [[Borys]] | x |", "|a|[[Borys\\|nim]]|", "|:--|--:|", "| --- | --- |", "| --- |", "| za | dużo | komórek |", "| 1 |", "z `kodem` i `` `x` ``", "<b>[[Borys]]</b>", "`[[Borys]]`", "%% [[Borys]] %%", "---", "☐ znak", "  wcięty [[Borys]]",
-            "<!--", "-->", "![[mapa.png]]", "z ![[mapa.png|20]] i ![m](../mapa.png)", "**![[mapa.png]]**", "- ![[mapa.png]]", "| ![[mapa.png\\|20]] | [[Borys]] |",
+            "", "", "plain ł", "with [[Borys]] and [[Borys|him]]", "**[[Borys]]** *[[Gród Żmijowy|gród]]*", "[Borys](Borys.md) [[Nobody]]", "# Heading ł [[Borys]]",
+            "### Third", "##### *Fifth ą* [[Borys]]", "> [!note]", "> [!tip]+ Title ł [[Borys]]", "> quote", "- [ ] task", "* [X] [[Borys]]", "- item",
+            "    - [ ] deeper ę", "1. [x] number", "```sql", "```", "~~~", "| [[Borys]] | x |", "|a|[[Borys\\|him]]|", "|:--|--:|", "| --- | --- |", "| --- |", "| too | many | cells ó |", "| 1 |", "with `code` and `` `x` ``", "<b>[[Borys]]</b>", "`[[Borys]]`", "%% [[Borys]] %%", "---", "☐ sign", "  indented ę [[Borys]]",
+            "<!--", "-->", "![[map.png]]", "with ![[map.png|20]] and ![m](../map.png)", "**![[map.png]]**", "- ![[map.png]]", "| ![[map.png\\|20]] | [[Borys]] |",
         ];
         var linked = new LinkedArticles(project, store);
         var comments = new Dictionary<string, DocumentComment>();

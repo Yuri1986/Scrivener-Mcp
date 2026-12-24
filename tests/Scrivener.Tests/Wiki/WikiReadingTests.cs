@@ -8,7 +8,7 @@ namespace Scrivener.Tests.Wiki;
 
 public sealed class WikiReadingTests : IDisposable
 {
-    private readonly string temporary = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Wiki żółta " + Guid.NewGuid().ToString("N"));
+    private readonly string temporary = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Wiki ż " + Guid.NewGuid().ToString("N"));
 
     public WikiReadingTests() => Directory.CreateDirectory(temporary);
 
@@ -32,7 +32,7 @@ public sealed class WikiReadingTests : IDisposable
 
     [Fact]
     public void List_SkipsToolFoldersAndOtherFiles() => Assert.Equal(
-        ["Linie poziome.md", "Miejsca/Gród Żmijowy.md", "Postacie/Ala.md", "Postacie/Borys.md", "Pusty.md", "Zepsuty.md"],
+        ["Broken.md", "Empty.md", "Horizontal rules.md", "Miejsca/Gród Żmijowy.md", "Postacie/Ala.md", "Postacie/Borys.md"],
         Store("markdown").List());
 
     [Fact]
@@ -53,10 +53,10 @@ public sealed class WikiReadingTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Linie poziome", false)]
+    [InlineData("Horizontal rules", false)]
     [InlineData("Miejsca/Gród Żmijowy", false)]
-    [InlineData("Pusty", false)]
-    [InlineData("Zepsuty", true)]
+    [InlineData("Empty", false)]
+    [InlineData("Broken", true)]
     public void MissingOrBrokenFrontMatter_LeavesArticleReadable(string path, bool isBroken)
     {
         var article = Store("markdown").Read(path);
@@ -110,8 +110,8 @@ public sealed class WikiReadingTests : IDisposable
     [InlineData("Postacie/..\\..\\outside")]
     [InlineData("/etc/outside.md")]
     [InlineData("C:\\Writing\\outside.md")]
-    [InlineData("Postacie/Ala.md:strumień.md")]
-    [InlineData(".narzedzie/ustawienia.md")]
+    [InlineData("Postacie/Ala.md:stream ń.md")]
+    [InlineData(".tool/settings.md")]
     [InlineData("")]
     public void Read_RefusesPathsOutsideWiki(string path) =>
         Assert.Contains("path", Assert.Throws<ScrivenerException>(() => Store("markdown").Read(path)).Message, StringComparison.Ordinal);

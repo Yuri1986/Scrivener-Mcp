@@ -68,11 +68,11 @@ public sealed class ProjectEditorTests : IDisposable
         var old = File.ReadAllBytes(path);
         var oldText = project.ReadNotes(project.Find(TestProject.Scene1)).PlainText;
 
-        editor.AppendNote(project, TestProject.Scene1, "Źdźbło {nawias} \\ukośnik\n\nPo pustym: 🙂 日本", "Pomysł ż");
+        editor.AppendNote(project, TestProject.Scene1, "Źdźbło {brace} \\backslash\n\nAfter an empty line: 🙂 日本", "Idea ż");
 
         var notes = project.ReadNotes(project.Find(TestProject.Scene1));
-        Assert.Equal(oldText + "\n\n[2026-12-23 18:30] Pomysł ż\nŹdźbło {nawias} \\ukośnik\n\nPo pustym: 🙂 日本", notes.PlainText);
-        Assert.Contains("**[2026-12-23 18:30] Pomysł ż**", notes.ToMarkdown(), StringComparison.Ordinal);
+        Assert.Equal(oldText + "\n\n[2026-12-23 18:30] Idea ż\nŹdźbło {brace} \\backslash\n\nAfter an empty line: 🙂 日本", notes.PlainText);
+        Assert.Contains("**[2026-12-23 18:30] Idea ż**", notes.ToMarkdown(), StringComparison.Ordinal);
         var bytes = File.ReadAllBytes(path);
         Assert.Equal(old[..^1], bytes[..(old.Length - 1)]);
         Assert.DoesNotContain(bytes, b => b > 127);
@@ -125,15 +125,15 @@ public sealed class ProjectEditorTests : IDisposable
     [Fact]
     public void Keywords_AreAddedDefinedAndRemoved()
     {
-        var result = editor.AddKeywords(project, TestProject.Scene3A, ["ŻEGLARSTWO", "nowy <trop> & \"cudzysłów\"", "nowy <trop> & \"cudzysłów\""]);
+        var result = editor.AddKeywords(project, TestProject.Scene3A, ["ŻEGLARSTWO", "new <trope> & \"quotes ł\"", "new <trope> & \"quotes ł\""]);
 
-        Assert.Equal(["nowy <trop> & \"cudzysłów\""], result.CreatedKeywords);
+        Assert.Equal(["new <trope> & \"quotes ł\""], result.CreatedKeywords);
         var item = project.Find(TestProject.Scene3A);
-        Assert.Equal(["retrospekcja", "Łódź Ćma", "żeglarstwo", "nowy <trop> & \"cudzysłów\""], project.Definitions.KeywordsOf(item));
+        Assert.Equal(["retrospekcja", "Łódź Ćma", "żeglarstwo", "new <trope> & \"quotes ł\""], project.Definitions.KeywordsOf(item));
         Assert.Equal("5", project.Definitions.Keywords[0].Id);
-        Assert.Contains("<Title>nowy &lt;trop&gt; &amp; &quot;cudzysłów&quot;</Title>", File.ReadAllText(files.ScrivxPath), StringComparison.Ordinal);
+        Assert.Contains("<Title>new &lt;trope&gt; &amp; &quot;quotes ł&quot;</Title>", File.ReadAllText(files.ScrivxPath), StringComparison.Ordinal);
 
-        editor.RemoveKeywords(project, TestProject.Scene3A, ["Retrospekcja", "łódź ćma", "żeglarstwo", "nowy <trop> & \"cudzysłów\""]);
+        editor.RemoveKeywords(project, TestProject.Scene3A, ["Retrospekcja", "łódź ćma", "żeglarstwo", "new <trope> & \"quotes ł\""]);
         Assert.Empty(project.Find(TestProject.Scene3A).KeywordIds);
         Assert.Equal(5, project.Definitions.Keywords.Count);
         Assert.Throws<ScrivenerException>(() => editor.RemoveKeywords(project, TestProject.Scene3A, ["żeglarstwo"]));
@@ -144,7 +144,7 @@ public sealed class ProjectEditorTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Miejsce", "Nowe & stare", "Nowe &amp; stare", "Nowe & stare")]
+    [InlineData("Miejsce", "New & old", "New &amp; old", "New & old")]
     [InlineData("Pora dnia", "ZMIERZCH", "3", "zmierzch")]
     [InlineData("Gotowe", "yes", "Yes", "Yes")]
     [InlineData("data akcji", "2024-03-12", "2024-03-12 00:00:00 ", "2024-03-12")]
@@ -167,7 +167,7 @@ public sealed class ProjectEditorTests : IDisposable
         Assert.Equal(["dataakcji", "gotowe", "miejsce", "poradnia"], project.Find(TestProject.Scene1).CustomMetadata.Keys);
 
         Assert.All(
-            new (string Field, string Value)[] { ("Pora dnia", "północ"), ("Gotowe", "może"), ("Data akcji", "12.03.2024"), ("Miejsce", "a\nb"), ("Missing", "x") },
+            new (string Field, string Value)[] { ("Pora dnia", "północ"), ("Gotowe", "maybe ż"), ("Data akcji", "12.03.2024"), ("Miejsce", "a\nb"), ("Missing", "x") },
             c => Assert.Throws<ScrivenerException>(() => editor.SetCustomMetadata(project, TestProject.Scene1, c.Field, c.Value)));
     }
 
