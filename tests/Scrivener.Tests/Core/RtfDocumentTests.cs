@@ -72,7 +72,7 @@ public class RtfDocumentTests
     /// <summary>Pliki zapisane przez Scrivenera: styl otwarty na końcu poprzedniego akapitu, tabela, obraz i oba style kodu.</summary>
     [Theory]
     [InlineData("artykul", "# Nagłówek\n\n> [!note] Callout\n>\n> Treść calloutu ^blok-1\n\n%% komentarz")]
-    [InlineData("elementy", " – `tym` – w swoim środku.\n\n```\nPierwsze zdanie Code Block.\n\nDrugie zdanie Code Block.\n```\n\n| Sprawdzenie jeden | Sprawdzenie **bold** dwa |\n| --- | --- |\n| Sprawdzenie trzy | Sprawdzenie cztery |\n\nZwykłe zdanie")]
+    [InlineData("elementy", " – `tym` – w swoim środku.\n\n```\nPierwsze zdanie Code Block.\n\nDrugie zdanie Code Block.\n```\n\n| Sprawdzenie jeden | Sprawdzenie **bold** dwa |\n| --- | --- |\n| Sprawdzenie trzy | Sprawdzenie cztery |\n\n![obraz]\n\nZwykłe zdanie")]
     public void ToMarkdown_ReadsFilesSavedByScrivener(string name, string expected)
     {
         var directory = Path.Combine(TestProject.FixturesDirectory, "style", "zapis");

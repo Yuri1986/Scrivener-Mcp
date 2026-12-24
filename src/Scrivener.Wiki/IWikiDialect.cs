@@ -20,6 +20,12 @@ public interface IWikiDialect
     /// <summary>Zastępuje te same linki, które znajduje <see cref="FindLinks"/>. <paramref name="replace"/> dostaje link i jego zapis; <c>null</c> = bez zmian.</summary>
     string ReplaceLinks(string body, Func<WikiLink, string, string?> replace);
 
+    /// <summary>Zastępuje osadzenia obrazów, na zasadach <see cref="ReplaceLinks"/>. <c>Text</c> to opis albo rozmiar obrazu.</summary>
+    string ReplaceImages(string body, Func<WikiLink, string, string?> replace);
+
+    /// <summary>Ścieżka osadzonego obrazu; <c>null</c>, gdy go nie ma.</summary>
+    string? ResolveImage(WikiLink image, string fromPath, IReadOnlyList<string> images);
+
     /// <summary>Ten sam link z innym tekstem.</summary>
     string WithText(string source, string text);
 

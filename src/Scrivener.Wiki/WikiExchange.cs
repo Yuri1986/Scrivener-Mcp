@@ -30,8 +30,9 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
 
         var id = Guid.NewGuid().ToString("D").ToUpperInvariant();
         var linked = article.WithLink(project.Identifier, id, clock.GetUtcNow());
+        var view = new LinkedArticles(project, store).View(article.Path, article.Body);
         return editor.ImportArticle(project, new ArticleImport(
-            id, article.Path, article.Title, article.Body, new LinkedArticles(project, store).View(article.Path, article.Body).Show(article.Body.ReplaceLineEndings("\n")), article.Summary, article.Tags, parent, article.Unlinked, linked.ToBytes()));
+            id, article.Path, article.Title, article.Body, view.Show(article.Body.ReplaceLineEndings("\n")), article.Summary, article.Tags, parent, article.Unlinked, linked.ToBytes(), view.Image));
     }
 
     /// <summary>Tworzy nowy artykuł z dokumentu spoza manuskryptu i wiąże go z nim.</summary>

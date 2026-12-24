@@ -289,7 +289,19 @@ internal sealed class RtfReader
             case "fonttbl":
                 state.Destination = Destination.FontTable;
                 break;
-            case "colortbl" or "stylesheet" or "info" or "pict" or "header" or "footer" or "listtable" or "listoverridetable":
+            case "pict":
+                if (state.Destination == Destination.Body)
+                {
+                    FlushBytes();
+                    runs.Append(RtfDocument.ImageCharacter, default);
+                }
+
+                state.Destination = Destination.Skip;
+                break;
+            case "shppict":
+                // Grupa z gwiazdką, ale w środku jest obraz. Jej odpowiednik nonshppict to ten sam obraz drugi raz.
+                break;
+            case "colortbl" or "stylesheet" or "info" or "nonshppict" or "header" or "footer" or "listtable" or "listoverridetable":
                 state.Destination = Destination.Skip;
                 break;
             default:

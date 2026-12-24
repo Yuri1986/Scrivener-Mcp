@@ -312,6 +312,11 @@ internal static partial class MarkdownParser
                     Copy(code);
                 }
             }
+            else if (c == '!' && Image().Match(text, i) is { Success: true } picture)
+            {
+                runs.Append(RtfDocument.ImageCharacter, new RtfStyle { Image = picture.Groups["key"].Value });
+                i += picture.Length;
+            }
             else if (c == '!' && Link().Match(text, i + 1) is { Success: true } image)
             {
                 Copy(image.Index + image.Length);
@@ -453,6 +458,10 @@ internal static partial class MarkdownParser
 
     [GeneratedRegex(@"^(?<marks>#{1,6})[ \t]+(?<text>.+?)(?:[ \t]+#+)?$")]
     private static partial Regex Heading();
+
+    // Adres nadaje serwer obrazowi, którego plik już znalazł.
+    [GeneratedRegex(@"\G!\[\]\(scrivimg://(?<key>[^\s()]+)\)")]
+    private static partial Regex Image();
 
     // Względny adres nie działa w Scrivenerze jako link, więc zostaje tekstem.
     [GeneratedRegex(@"\G\[(?<text>[^\[\]]+)\]\((?<url>(?:https?://|mailto:|scrivlnk://)(?:[^\s()""\\{}]|\([^\s()""\\{}]*\))+)\)")]

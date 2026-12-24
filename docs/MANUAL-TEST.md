@@ -119,3 +119,15 @@ Na kopii projektu testowego i kopii wiki `wikilinks`, z zamkniętym Scrivenerem 
 5. Dopisz w wiki do dowolnego powiązanego artykułu tabelę i pobierz zmianę:
    `| Kto | Gdzie |`, `| --- | --- |`, `| [[Borys]] | [[Gród Żmijowy\|gród]] |`. Oczekiwane: tabela z klikalnymi linkami w komórkach.
 6. Zmień w Scrivenerze jedno słowo w innym akapicie tych dokumentów i zamknij projekt. Oczekiwane: podgląd push pokazuje tylko to słowo.
+
+## Etap 7, część 5: obrazy
+
+Na tej samej kopii projektu i wiki, z zamkniętym Scrivenerem przy każdym zapisie.
+
+1. Skopiuj do wiki dowolny plik PNG jako `mapa.png` i JPEG jako `portret.jpg`. Dopisz w „Ali” osobny akapit `![[mapa.png|300]]`
+   i zdanie „Obok ![[portret.jpg]] stoi.”.
+2. „Pobierz zmiany z wiki”. Otwórz „Alę”. Oczekiwane: oba obrazy widoczne, mapa o szerokości około 300 pikseli.
+3. Zmień jedno słowo w zdaniu z portretem i zamknij projekt. „Pokaż, co zmieni się w wiki”. Oczekiwane: tylko to słowo;
+   zapis `![[portret.jpg]]` bez zmian.
+4. Otwórz „Alę” jeszcze raz. Oczekiwane: po zapisie przez Scrivenera oba obrazy nadal są widoczne.
+5. Wstaw własny obraz w innym akapicie i zamknij projekt. „Pobierz Alę z wiki z force”. Oczekiwane: odmowa z powodu wstawionego obrazu.

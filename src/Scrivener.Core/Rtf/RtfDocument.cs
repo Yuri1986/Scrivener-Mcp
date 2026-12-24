@@ -9,6 +9,9 @@ public readonly record struct RtfStyle(bool Bold, bool Italic, string? Link, boo
 {
     /// <summary>Tekst w stylu „Code Span”.</summary>
     public bool Code { get; init; }
+
+    /// <summary>Klucz obrazu do zapisania; w odczytanym dokumencie zawsze <c>null</c>.</summary>
+    public string? Image { get; init; }
 }
 
 public sealed record RtfRun(string Text, RtfStyle Style);
@@ -66,6 +69,12 @@ internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind,
 /// <summary>Treść dokumentu RTF Scrivenera jako akapity z formatowaniem.</summary>
 public sealed partial class RtfDocument
 {
+    /// <summary>Miejsce obrazu w tekście akapitu.</summary>
+    internal const char ImageCharacter = '\uFFFC';
+
+    /// <summary>Obraz w Markdown odczytanym z dokumentu. Dokument nie przechowuje nazwy pliku.</summary>
+    public const string ImageText = "![obraz]";
+
     private const string CommentScheme = "scrivcmt://";
 
     public static RtfDocument Empty { get; } = new([]);
@@ -75,7 +84,9 @@ public sealed partial class RtfDocument
     public IReadOnlyList<RtfParagraph> Paragraphs { get; }
 
     /// <summary>Czysty tekst: jeden akapit w wierszu, z adnotacjami, bez komentarzy, przypisów i znaków list.</summary>
-    public string PlainText => string.Join('\n', Paragraphs.Select(p => p.Text)).TrimEnd();
+    public string PlainText => string.Join('\n', Paragraphs.Select(p => p.Text.Replace(ImageCharacter.ToString(), "", StringComparison.Ordinal).TrimEnd())).TrimEnd();
+
+    public int ImageCount => Paragraphs.Sum(p => p.Text.Count(c => c == ImageCharacter));
 
     /// <param name="rtf">Treść pliku.</param>
     /// <param name="styleOf">Znaczenie stylu o tym numerze z <c>content.styles</c>.</param>
@@ -203,7 +214,7 @@ public sealed partial class RtfDocument
 
     /// <summary>Bez pogrubienia, jeśli obejmuje całość: pochodzi wtedy z roli tekstu, a nie od autora.</summary>
     private static IEnumerable<RtfRun> WithoutBold(IReadOnlyList<RtfRun> runs) =>
-        runs.All(r => r.Style.Bold || string.IsNullOrWhiteSpace(r.Text)) ? runs.Select(r => r with { Style = r.Style with { Bold = false } }) : runs;
+        runs.All(r => r.Style.Bold || r.Text.All(c => c == ImageCharacter || char.IsWhiteSpace(c))) ? runs.Select(r => r with { Style = r.Style with { Bold = false } }) : runs;
 
     /// <summary>Koniec bloku kodu, który zaczyna się w akapicie <paramref name="start"/>: w stylu „Code Block” albo z ogrodzeniem w tekście.</summary>
     private int CodeEnd(int start)
@@ -291,6 +302,7 @@ public sealed partial class RtfDocument
             formatted = $"[{formatted}]({style.Link})";
         }
 
+        formatted = formatted.Replace(ImageCharacter.ToString(), ImageText, StringComparison.Ordinal);
         line.Append(text, 0, start).Append(formatted).Append(text, start + core.Length, text.Length - start - core.Length);
     }
 

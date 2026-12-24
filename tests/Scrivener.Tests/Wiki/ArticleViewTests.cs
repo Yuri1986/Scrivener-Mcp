@@ -1,4 +1,5 @@
 using System.Text;
+using Scrivener.Core;
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
 using Scrivener.Core.Project;
@@ -126,6 +127,138 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Empty(IntegrityCheck.Run(project));
     }
 
+    /// <summary>Nagłówek pliku wystarcza: serwer czyta wymiary, a resztę przepisuje bez dekodowania.</summary>
+    private static byte[] Png(int width, int height) =>
+        [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, 0, 0, (byte)(width >> 8), (byte)width, 0, 0, (byte)(height >> 8), (byte)height, 8, 2, 0, 0, 0];
+
+    private static byte[] Jpeg(int width, int height) =>
+        [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xC0, 0, 11, 8, (byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width, 1, 1, 0x11, 0, 0xFF, 0xD9];
+
+    private void WriteImage(string path, byte[] content)
+    {
+        Write(path, "");
+        File.WriteAllBytes(Path.Combine([root, .. path.Split('/')]), content);
+    }
+
+    private string Rtf(string id) => File.ReadAllText(files.DataFile(id, "content.rtf"), Encoding.Latin1);
+
+    private const string WithImages = "Początek.\n\n![[mapa żmij.png|300]]\n\nObok ![Ala](../Obrazy/ala.jpg \"Portret\") stoi.\n\n![[brak.png]] i ![x](https://example.com/x.png)\n";
+
+    private string ImportWithImages(string text = WithImages)
+    {
+        WriteImage("Obrazy/mapa żmij.png", Png(1200, 600));
+        WriteImage("Obrazy/ala.jpg", Jpeg(100, 200));
+        Write(Ala, text);
+        return Import(Ala);
+    }
+
+    [Fact]
+    public void Import_EmbedsImages()
+    {
+        var id = ImportWithImages();
+
+        Assert.Contains("{\\*\\shppict{\\pict\\picw1200\\pich600\\picwgoal4500\\pichgoal2250\\pngblip 89504e47", Rtf(id), StringComparison.Ordinal);
+        Assert.Contains("{\\*\\shppict{\\pict\\picw100\\pich200\\picwgoal1500\\pichgoal3000\\jpegblip ffd8", Rtf(id), StringComparison.Ordinal);
+        Assert.Equal(2, Read(id).ImageCount);
+        Assert.Contains("\n\n![obraz]\n\nObok ![obraz] stoi.\n\n!", Read(id).ToMarkdown(), StringComparison.Ordinal);
+        Assert.Contains("![[brak.png]] i ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
+        Assert.DoesNotContain("obraz", Read(id).PlainText, StringComparison.Ordinal);
+        Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
+        Assert.Empty(IntegrityCheck.Run(project));
+    }
+
+    [Theory]
+    [InlineData("Obok ![obraz] stoi.", "Tuż obok ![obraz] siedzi.", "Tuż obok ![Ala](../Obrazy/ala.jpg \"Portret\") siedzi.")]
+    [InlineData("Początek.\n\n![obraz]", "![obraz]\n\nPoczątek.", "![[mapa żmij.png|300]]\n\nPoczątek.")]
+    [InlineData("Obok ![obraz] stoi.", "Obok stoi.", "Obok stoi.")]
+    public void Push_KeepsImageSource(string shown, string changed, string expected)
+    {
+        var id = ImportWithImages();
+        EditWithImages(id, shown, changed);
+
+        Assert.Contains(expected, Pushed(id), StringComparison.Ordinal);
+        Assert.DoesNotContain(RtfDocument.ImageText, store.Read(Ala).Unlinked, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ImageInsertedInScrivener_IsNeverRemovedByPull()
+    {
+        var id = ImportWithImages("Tekst.\n");
+        EditWithImages(id, "Tekst.", "Tekst.\n\n![obraz]");
+        var before = Rtf(id);
+
+        Assert.Throws<ScrivenerException>(() => sync.Pull(project, store, id, force: true));
+        Assert.Contains("Tekst.\n\n![obraz]", Pushed(id), StringComparison.Ordinal);
+        Assert.Throws<ScrivenerException>(() => sync.Pull(project, store, id, force: true));
+        Assert.Equal(before, Rtf(id));
+    }
+
+    [Fact]
+    public void MissingImage_AppearsAfterPull_AndRemovedFileDoesNotChangeStatus()
+    {
+        var id = ImportWithImages();
+        WriteImage("brak.png", Png(10, 10));
+
+        Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
+        sync.Pull(project, store, id, force: false);
+        Assert.Equal(3, Read(id).ImageCount);
+
+        File.Delete(Path.Combine(root, "brak.png"));
+        Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
+    }
+
+    [Fact]
+    public void ForcedPull_ReadsReplacedImageAgain()
+    {
+        var id = ImportWithImages();
+        WriteImage("Obrazy/ala.jpg", Jpeg(300, 200));
+        Assert.Contains("bez zmian", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
+
+        sync.Pull(project, store, id, force: true);
+
+        Assert.Contains("\\picw300\\pich200", Rtf(id), StringComparison.Ordinal);
+        Assert.Equal(LinkState.Synced, Status(id).State);
+    }
+
+    [Theory]
+    [InlineData("![[../sekret.png]]")]
+    [InlineData("![x](../../sekret.png)")]
+    [InlineData("![[uszkodzony.png]]")]
+    [InlineData("![[.ukryte/a.png]]")]
+    [InlineData("![[rysunek.svg]]")]
+    [InlineData("`![[dobry.png]]`")]
+    public void UnusableImage_StaysLiteral(string embed)
+    {
+        File.WriteAllBytes(Path.Combine(files.Root, "sekret.png"), Png(1, 1));
+        WriteImage("uszkodzony.png", [1, 2, 3]);
+        WriteImage(".ukryte/a.png", Png(1, 1));
+        WriteImage("rysunek.svg", Png(1, 1));
+        WriteImage("dobry.png", Png(1, 1));
+        var id = ImportWithImages($"Tekst {embed}.\n");
+
+        Assert.Equal(0, Read(id).ImageCount);
+        Assert.Contains(embed.Trim('`'), Read(id).PlainText, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(1024, 1024, 0, 8640, 8640)]
+    [InlineData(100, 50, 0, 1500, 750)]
+    [InlineData(100, 50, 200, 3000, 1500)]
+    [InlineData(500, 5000, 0, 1200, 12000)]
+    public void ImageSize_FitsThePage(int width, int height, int wanted, int expectedWidth, int expectedHeight) =>
+        Assert.Equal((expectedWidth, expectedHeight), (RtfImage.Read(Png(width, height))! with { DisplayWidth = wanted }).Size);
+
+    /// <summary>Edycja autora w dokumencie z obrazami; wstawia obrazy w miejsce ![obraz].</summary>
+    private void EditWithImages(string id, string shown, string changed)
+    {
+        var text = Read(id).ToMarkdown();
+        Assert.Contains(shown, text, StringComparison.Ordinal);
+        text = text.Replace(shown, changed, StringComparison.Ordinal).Replace(RtfDocument.ImageText, "![](scrivimg://x)", StringComparison.Ordinal);
+        var (rtf, styles) = RtfWriter.FromMarkdown(text, null, project.Styles, _ => RtfImage.Read(Png(1, 1)));
+        File.WriteAllBytes(files.DataFile(id, "content.rtf"), rtf);
+        File.WriteAllBytes(files.DataFile(id, "content.styles"), styles ?? []);
+    }
+
     [Theory]
     [InlineData("Pływa", "Żegluje", "Pływa", "Żegluje")]
     [InlineData("[grodu]", "[miasta]", "|grodu", "|miasta")]
@@ -242,12 +375,13 @@ public sealed class ArticleViewTests : IDisposable
     public void RandomArticles_SurviveBothDirections()
     {
         ImportAll();
+        WriteImage("mapa.png", Png(10, 10));
         string[] lines =
         [
             "", "", "zwykły", "z [[Borys]] i [[Borys|nim]]", "**[[Borys]]** *[[Gród Żmijowy|gród]]*", "[Borys](Borys.md) [[Nikt]]", "# Nagłówek [[Borys]]",
             "### Trzeci", "##### *Piąty* [[Borys]]", "> [!note]", "> [!tip]+ Tytuł [[Borys]]", "> cytat", "- [ ] zadanie", "* [X] [[Borys]]", "- punkt",
             "    - [ ] głębiej", "1. [x] numer", "```sql", "```", "~~~", "| [[Borys]] | x |", "|a|[[Borys\\|nim]]|", "|:--|--:|", "| --- | --- |", "| --- |", "| za | dużo | komórek |", "| 1 |", "z `kodem` i `` `x` ``", "<b>[[Borys]]</b>", "`[[Borys]]`", "%% [[Borys]] %%", "---", "☐ znak", "  wcięty [[Borys]]",
-            "<!--", "-->",
+            "<!--", "-->", "![[mapa.png]]", "z ![[mapa.png|20]] i ![m](../mapa.png)", "**![[mapa.png]]**", "- ![[mapa.png]]", "| ![[mapa.png\\|20]] | [[Borys]] |",
         ];
         var linked = new LinkedArticles(project, store);
         var comments = new Dictionary<string, DocumentComment>();
@@ -269,7 +403,10 @@ public sealed class ArticleViewTests : IDisposable
             Assert.Equal(Words(edited), Words(MarkdownMerge.Render(view.Show(merged), project.Styles)));
         }
 
-        // Ogrodzenia i numery zależą od sąsiadów; tekst i linki nie mogą zginąć.
-        static string Words(RtfDocument document) => string.Join('\n', document.Paragraphs.Select(p => p.Text.Trim()).Where(t => t.Length > 0));
+        // Ogrodzenia i numery zależą od sąsiadów; tekst i linki nie mogą zginąć. Obraz spoza artykułu wraca jako ![obraz].
+        // Puste bloki kodu różnią się tylko ogrodzeniem, więc zostaje zapis z artykułu.
+        static string Words(RtfDocument document) => string.Join('\n', document.Paragraphs
+            .Select(p => p.Text.Replace(RtfDocument.ImageCharacter.ToString(), RtfDocument.ImageText, StringComparison.Ordinal).Trim())
+            .Select(t => t is "~~~" or "```sql" ? "```" : t).Where(t => t.Length > 0));
     }
 }

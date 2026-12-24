@@ -1,16 +1,25 @@
 using System.Text.RegularExpressions;
+using Scrivener.Core.IO;
 
 namespace Scrivener.Wiki;
 
 /// <summary>Zwykły Markdown: linki <c>[tekst](ścieżka.md)</c>, tagi tylko we front-matter.</summary>
 public sealed partial class MarkdownDialect : IWikiDialect
 {
+    private const string Syntax =
+        @"\[(?<text>[^\[\]\n]*)\]\((?:<(?<angle>[^<>\n]+)>|(?<plain>(?:[^\s()<>]|\([^\s()]*\))+))(?:\s+(?:""[^""\n]*""|'[^'\n]*'))?\)";
+
     public string Name => "markdown";
 
     public IReadOnlyList<WikiLink> FindLinks(string body) => [.. Matches(MarkdownCode.Mask(body)).Select(m => m.Link)];
 
     public string ReplaceLinks(string body, Func<WikiLink, string, string?> replace) =>
         WikiDialects.Replace(body, Matches(MarkdownCode.Mask(body)), replace);
+
+    public string ReplaceImages(string body, Func<WikiLink, string, string?> replace) =>
+        WikiDialects.Replace(body, ImageMatches(MarkdownCode.Mask(body)), replace);
+
+    public string? ResolveImage(WikiLink image, string fromPath, IReadOnlyList<string> images) => Resolve(image, fromPath, images);
 
     public string WithText(string source, string text) => $"[{text}]{source[(source.IndexOf(']', StringComparison.Ordinal) + 1)..]}";
 
@@ -25,9 +34,16 @@ public sealed partial class MarkdownDialect : IWikiDialect
         return $"[{text}]({(path.AsSpan().ContainsAny(" ()") ? $"<{path}>" : path)})";
     }
 
-    internal static IEnumerable<(Match Match, WikiLink Link)> Matches(string masked) => LinkPattern().Matches(masked)
-        .Select(m => (m, new WikiLink(TargetPath(m.Groups["angle"].Success ? m.Groups["angle"].Value : m.Groups["plain"].Value), m.Groups["text"].Value)))
-        .Where(l => l.Item2.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && !l.Item2.Target.Contains(':', StringComparison.Ordinal));
+    internal static IEnumerable<(Match Match, WikiLink Link)> Matches(string masked) =>
+        LinkPattern().Matches(masked).Select(Read).Where(l => l.Link.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && IsLocal(l.Link));
+
+    internal static IEnumerable<(Match Match, WikiLink Link)> ImageMatches(string masked) =>
+        ImagePattern().Matches(masked).Select(Read).Where(l => WikiPaths.IsImage(l.Link.Target) && IsLocal(l.Link));
+
+    private static (Match Match, WikiLink Link) Read(Match match) => (match, new WikiLink(
+        TargetPath(match.Groups["angle"].Success ? match.Groups["angle"].Value : match.Groups["plain"].Value), match.Groups["text"].Value));
+
+    private static bool IsLocal(WikiLink link) => !link.Target.Contains(':', StringComparison.Ordinal);
 
     public IReadOnlyList<string> FindTags(string body) => [];
 
@@ -57,6 +73,9 @@ public sealed partial class MarkdownDialect : IWikiDialect
 
     private static string TargetPath(string target) => Uri.UnescapeDataString(target.Split('#')[0]);
 
-    [GeneratedRegex(@"(?<!!)\[(?<text>[^\[\]\n]*)\]\((?:<(?<angle>[^<>\n]+)>|(?<plain>(?:[^\s()<>]|\([^\s()]*\))+))(?:\s+(?:""[^""\n]*""|'[^'\n]*'))?\)")]
+    [GeneratedRegex("!" + Syntax)]
+    private static partial Regex ImagePattern();
+
+    [GeneratedRegex("(?<!!)" + Syntax)]
     private static partial Regex LinkPattern();
 }

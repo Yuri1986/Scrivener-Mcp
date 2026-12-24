@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Scrivener.Core.IO;
 
 namespace Scrivener.Wiki;
 
@@ -17,6 +18,16 @@ public sealed partial class WikilinksDialect : IWikiDialect
         return WikiDialects.Replace(body, Matches(masked).Concat(MarkdownDialect.Matches(masked)), replace);
     }
 
+    public string ReplaceImages(string body, Func<WikiLink, string, string?> replace)
+    {
+        var masked = MarkdownCode.Mask(body);
+        return WikiDialects.Replace(
+            body, Matches(masked, ImagePattern()).Where(m => WikiPaths.IsImage(m.Link.Target)).Concat(MarkdownDialect.ImageMatches(masked)), replace);
+    }
+
+    public string? ResolveImage(WikiLink image, string fromPath, IReadOnlyList<string> images) =>
+        BySuffix(image.Target.TrimStart('/'), images) ?? markdown.ResolveImage(image, fromPath, images);
+
     public string WithText(string source, string text) => source.StartsWith("[[", StringComparison.Ordinal)
         ? $"{source[..^2].Split('|')[0].TrimEnd('\\')}|{text}]]"
         : markdown.WithText(source, text);
@@ -30,7 +41,7 @@ public sealed partial class WikilinksDialect : IWikiDialect
         return shortest == text ? $"[[{shortest}]]" : $"[[{shortest}|{text}]]";
     }
 
-    private static IEnumerable<(Match Match, WikiLink Link)> Matches(string masked) => LinkPattern().Matches(masked).Select(m =>
+    private static IEnumerable<(Match Match, WikiLink Link)> Matches(string masked, Regex? pattern = null) => (pattern ?? LinkPattern()).Matches(masked).Select(m =>
     {
         // Obsidian wymaga w tabelach zapisu \|, więc ukośnik nie należy do celu.
         var target = m.Groups["target"].Value.Trim().TrimEnd('\\');
@@ -47,13 +58,19 @@ public sealed partial class WikilinksDialect : IWikiDialect
     {
         var target = link.Target.TrimStart('/');
         var suffix = target.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? target : target + ".md";
-        return articles
-            .Where(a => string.Equals(a, suffix, StringComparison.OrdinalIgnoreCase) || a.EndsWith("/" + suffix, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(a => a.Count(c => c == '/')).ThenBy(a => a.Length).FirstOrDefault()
-            ?? markdown.Resolve(link, fromPath, articles);
+        return BySuffix(suffix, articles) ?? markdown.Resolve(link, fromPath, articles);
     }
 
-    [GeneratedRegex(@"(?<!!)\[\[(?<target>[^\[\]|#\n]+)(?:#[^\[\]|\n]*)?(?:\|(?<text>[^\[\]\n]+))?\]\]")]
+    private static string? BySuffix(string suffix, IReadOnlyList<string> files) => files
+        .Where(a => string.Equals(a, suffix, StringComparison.OrdinalIgnoreCase) || a.EndsWith("/" + suffix, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(a => a.Count(c => c == '/')).ThenBy(a => a.Length).FirstOrDefault();
+
+    private const string Syntax = @"\[\[(?<target>[^\[\]|#\n]+)(?:#[^\[\]|\n]*)?(?:\|(?<text>[^\[\]\n]+))?\]\]";
+
+    [GeneratedRegex("!" + Syntax)]
+    private static partial Regex ImagePattern();
+
+    [GeneratedRegex("(?<!!)" + Syntax)]
     private static partial Regex LinkPattern();
 
     [GeneratedRegex(@"(?<![^\s(,;])#(?<tag>[\p{L}\p{M}\p{N}_/-]+)")]
