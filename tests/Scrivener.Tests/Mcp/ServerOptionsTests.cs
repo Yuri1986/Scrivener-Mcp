@@ -30,6 +30,7 @@ public class ServerOptionsTests
         Assert.NotNull(options);
         Assert.False(options.AllowWrites);
         Assert.False(options.CheckForUpdates);
+        Assert.Equal("stable", options.UpdateChannel);
         Assert.Equal(["C:\\Pisanie"], options.ProjectRoots);
         Assert.Equal("Od Claude", options.InboxFolderTitle);
     }

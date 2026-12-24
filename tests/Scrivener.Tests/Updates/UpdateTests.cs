@@ -272,11 +272,15 @@ public sealed class UpdateTests : IDisposable
     public async Task Command_UpdatesAndRollsBackRegardlessOfSettings()
     {
         gitHub.Add("1.1.0").Add("1.2.0-rc.1");
+        var channel = "stable";
 
         Assert.Equal((0, "1.0.0"), (await Run("update", "--check"), File.ReadAllText(Exe)));
         Assert.Equal((0, "1.1.0"), (await Run("update"), File.ReadAllText(Exe)));
         Assert.Equal((0, "1.0.0"), (await Run("rollback"), File.ReadAllText(Exe)));
         Assert.Equal((0, "1.2.0-rc.1"), (await Run("update", "--channel", "rc"), File.ReadAllText(Exe)));
+        Assert.Equal((0, "1.0.0"), (await Run("rollback"), File.ReadAllText(Exe)));
+        channel = "rc";
+        Assert.Equal((0, "1.2.0-rc.1"), (await Run("update"), File.ReadAllText(Exe)));
         Assert.Equal((0, "1.1.0"), (await Run("update", "1.1.0"), File.ReadAllText(Exe)));
         Assert.Equal(1, await Run("update", "2.0.0"));
         Assert.Equal(1, await Run("update", "--channel", "nightly"));
@@ -287,7 +291,7 @@ public sealed class UpdateTests : IDisposable
         async Task<int> Run(params string[] args)
         {
             Assert.True(UpdateCommand.Recognizes(args));
-            return await UpdateCommand.RunAsync(args, _ => new ServerOptions(), token => CreateUpdater(token: token), TextWriter.Null, Token);
+            return await UpdateCommand.RunAsync(args, _ => new ServerOptions { UpdateChannel = channel }, token => CreateUpdater(token: token), TextWriter.Null, Token);
         }
     }
 

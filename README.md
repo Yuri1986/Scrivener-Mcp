@@ -82,7 +82,7 @@ Exe nie jest podpisany. Inteligentna kontrola aplikacji (Smart App Control) w Wi
 
 ### Przykładowy `appsettings.json`
 
-```json
+```jsonc
 {
   "ProjectRoots": [ "C:\\Pisanie" ],
   "AllowWrites": false,
@@ -92,7 +92,12 @@ Exe nie jest podpisany. Inteligentna kontrola aplikacji (Smart App Control) w Wi
   "WikiRoot": "C:\\Pisanie\\Wiki",
   "WikiDialect": "markdown",
   "WikiFolderTitle": "Wiki",
+  // true = Claude mówi o nowych wersjach i może je instalować za Twoją zgodą
   "CheckForUpdates": false,
+  // Które wersje instalować, także komendą "ScrivenerMcp.exe update":
+  //   "stable" = tylko stabilne (np. 1.2.0)
+  //   "rc"     = kandydaci do wydania i stabilne (np. 1.2.0-rc.1)
+  //   "dev"    = wszystkie, także nocne buildy (np. 1.2.1-dev.3)
   "UpdateChannel": "stable"
 }
 ```
@@ -134,8 +139,8 @@ Po zmianie konfiguracji zamknij Claude Desktop całkowicie (także z zasobnika) 
 
 ```powershell
 cd C:\Narzedzia\ScrivenerMcp
-.\ScrivenerMcp.exe update                  # najnowsza stabilna; --check tylko sprawdza
-.\ScrivenerMcp.exe update --channel rc     # także kandydaci; dev = także nocne buildy
+.\ScrivenerMcp.exe update                  # najnowsza według UpdateChannel; --check tylko sprawdza
+.\ScrivenerMcp.exe update --channel rc     # jednorazowo inny kanał niż w ustawieniach
 .\ScrivenerMcp.exe update 1.2.0-rc.1       # podana wersja, także starsza
 .\ScrivenerMcp.exe rollback                # powrót do poprzedniej wersji
 ```
@@ -148,7 +153,7 @@ Nowa wersja działa po całkowitym zamknięciu Claude Desktop (także z zasobnik
 
 Z `"CheckForUpdates": true` serwer sprawdza GitHuba przy starcie i co 12 godzin. O nowej wersji mówi Claude w wyniku najbliższego narzędzia
 i w `server_status`, a po Twojej zgodzie wywołuje `install_update` z numerem wersji. `UpdateChannel` (`stable`, `rc`, `dev`) określa, które wersje
-wolno mu proponować i instalować. Brak sieci nie wpływa na resztę serwera.
+wolno mu proponować i instalować. Tego samego ustawienia używa `update` w terminalu. Brak sieci nie wpływa na resztę serwera.
 
 Serwer nie odróżnia Twojej zgody od decyzji Claude. Zgodą jest okno Claude Desktop z pytaniem o użycie `install_update`,
 więc nie ustawiaj dla tego narzędzia „zawsze zezwalaj”.

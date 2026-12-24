@@ -17,8 +17,8 @@ internal static class UpdateCommand
 
     private const string Usage = """
         Użycie:
-          ScrivenerMcp.exe update                    najnowsza wersja stabilna (albo z kanału UpdateChannel)
-          ScrivenerMcp.exe update --channel rc|dev   najnowsza wersja z podanego kanału
+          ScrivenerMcp.exe update                    najnowsza wersja z kanału UpdateChannel w appsettings.json (domyślnie stable)
+          ScrivenerMcp.exe update --channel rc|dev   jednorazowo inny kanał
           ScrivenerMcp.exe update 1.2.0-rc.1         podana wersja, także starsza
           ScrivenerMcp.exe update --check            tylko sprawdza, niczego nie instaluje
           ScrivenerMcp.exe rollback                  wraca do poprzedniej wersji
