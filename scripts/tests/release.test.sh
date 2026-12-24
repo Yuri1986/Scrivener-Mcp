@@ -17,6 +17,7 @@ export FAKE="$root" GITHUB_REPOSITORY=o/r RUN_URL=https://run PATH="$root/bin:$P
 cat > "$root/bin/gh" <<'GH'
 #!/usr/bin/env bash
 set -euo pipefail
+jq() { command jq "$@" | tr -d '\r'; } # jq w Windows kończy wiersze CRLF, a prawdziwy gh nie
 echo "$*" >> "$FAKE/log"
 args=("$@")
 filter=.
