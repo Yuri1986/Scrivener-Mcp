@@ -1,61 +1,63 @@
-# Format projektu Scrivener 3 dla Windows
+# Scrivener 3 project format on Windows
 
-Ustalenia z Fazy 0. Źródło: projekt testowy utworzony w Scrivenerze **3.1.6.0** (Windows 11 26H2, polski
-interfejs) i 13 zrzutów kolejnych stanów, trzymanych poza tym repozytorium. Fixture `tests/fixtures/Przykład Testowy.scriv` to stan po kroku 12.
+Findings of Phase 0. Source: a test project created in Scrivener **3.1.6.0** (Windows 11 26H2, Polish
+interface) and 13 captures of successive states, kept outside this repository. The fixture `tests/fixtures/Przykład Testowy.scriv` is the state after step 12.
 
-Oznaczenia:
+Markers:
 
-- **[Z]** zweryfikowane na plikach testowych (w nawiasie krok, jeśli wynika z porównania „przed/po”),
-- **[W]** wniosek z plików, ale nie sprawdzony wprost,
-- **[?]** nieznane; nie wolno na tym polegać w kodzie.
+- **[V]** verified on the test files (with the step in parentheses if it follows from a before/after comparison),
+- **[I]** inferred from the files, but not checked directly,
+- **[?]** unknown; code must not rely on it.
 
-## 1. Układ katalogów
+Titles and values quoted in Polish come from the test project.
+
+## 1. Directory layout
 
 ```
 Przykład Testowy.scriv/
-  Przykład Testowy.scrivx          binder, metadane, definicje (XML)
+  Przykład Testowy.scrivx          binder, metadata, definitions (XML)
   Files/
-    version.txt                    "23", bez końca linii
-    binder.autosave                zip: kopia bieżącego .scrivx
-    binder.backup                  zip: kopia .scrivx z chwili otwarcia projektu
-    search.indexes                 XML: tekst wszystkich dokumentów
-    styles.xml                     definicje stylów
-    writing.history                XML: słowa i znaki dziennie
-    user.lock                      tylko przy otwartym projekcie
+    version.txt                    "23", without a line ending
+    binder.autosave                zip: copy of the current .scrivx
+    binder.backup                  zip: copy of the .scrivx from when the project was opened
+    search.indexes                 XML: text of all documents
+    styles.xml                     style definitions
+    writing.history                XML: words and characters per day
+    user.lock                      only while the project is open
     Data/
-      docs.checksum                SHA-1 plików tekstowych z Data
+      docs.checksum                SHA-1 of the text files in Data
       <UUID>/
-        content.rtf                treść
-        content.<ext>              treść pliku nietekstowego (np. content.png)
-        content.comments           komentarze i przypisy
-        notes.rtf                  notatki
-        synopsis.txt               synopsa
-  Settings/                        stan interfejsu (ui.ini, ui-common.xml, recents.txt, projectpreferences.xml)
-  Snapshots/<UUID>.snapshots/      snapshoty dokumentu
+        content.rtf                content
+        content.<ext>              content of a non-text file (e.g. content.png)
+        content.comments           comments and footnotes
+        notes.rtf                  notes
+        synopsis.txt               synopsis
+  Settings/                        interface state (ui.ini, ui-common.xml, recents.txt, projectpreferences.xml)
+  Snapshots/<UUID>.snapshots/      snapshots of a document
 ```
 
-- **[Z]** Plik istnieje tylko wtedy, gdy jest treść. Pusty dokument i folder bez tekstu mają **pusty katalog** `Data/<UUID>/`.
-- **[Z]** Foldery główne (Draft, Research, Trash) nie mają katalogu w `Data`. Brak katalogu nie jest więc sam w sobie uszkodzeniem.
-- **[Z]** Git nie przechowuje pustych katalogów. W klonie fixture brakuje katalogów 4 pustych elementów.
-  Testy muszą je odtworzyć albo nie zakładać ich istnienia.
-- **[Z]** Nazwa pliku `.scrivx` jest taka jak nazwa folderu projektu. Tytuły dokumentów nie występują w nazwach plików.
+- **[V]** A file exists only when it has content. An empty document and a folder without text have an **empty directory** `Data/<UUID>/`.
+- **[V]** The main folders (Draft, Research, Trash) have no directory in `Data`. So a missing directory is not in itself damage.
+- **[V]** Git does not store empty directories. A clone of the fixture lacks the directories of 4 empty items.
+  Tests must recreate them or not assume that they exist.
+- **[V]** The `.scrivx` file has the same name as the project folder. Document titles do not appear in file names.
 
-## 2. Plik `.scrivx`
+## 2. The `.scrivx` file
 
-**[Z]** UTF-8 bez BOM, końce linii **LF**, wcięcia 4 spacje, na końcu nowa linia.
+**[V]** UTF-8 without BOM, **LF** line endings, 4-space indentation, a newline at the end.
 
 ```xml
 <ScrivenerProject Template="No" Version="2.0" Identifier="<UUID>" Creator="SCRWIN-3.1.6.0"
-                  Device="<nazwa komputera>" Author="..." Modified="2026-12-22 12:10:58 +0100" ModID="<UUID>">
+                  Device="<computer name>" Author="..." Modified="2026-12-22 12:10:58 +0100" ModID="<UUID>">
 ```
 
-- **[Z]** Każdy zapis bindera zmienia `Modified` i losuje nowe `ModID` (kroki 03–09, 11).
-- **[Z]** Daty mają format `yyyy-MM-dd HH:mm:ss +hhmm`, w czasie lokalnym z przesunięciem.
-- **[Z]** `Device` zawiera nazwę komputera, a `Author` autora. To dane osobowe: nie wypisywać w logach ani wynikach.
-- Sekcje w kolejności: `Binder`, `Collections`, `Keywords`, `SectionTypes`, `LabelSettings`, `StatusSettings`,
+- **[V]** Every save of the binder changes `Modified` and draws a new `ModID` (steps 03–09, 11).
+- **[V]** Dates have the format `yyyy-MM-dd HH:mm:ss +hhmm`, in local time with the offset.
+- **[V]** `Device` contains the computer name, and `Author` the author. This is personal data: do not write it to logs or results.
+- Sections in order: `Binder`, `Collections`, `Keywords`, `SectionTypes`, `LabelSettings`, `StatusSettings`,
   `CustomMetaDataSettings`, `ProjectTargets`, `RecentWritingHistory`, `PrintSettings`.
 
-### 2.1. Elementy bindera
+### 2.1. Binder items
 
 ```xml
 <BinderItem UUID="..." Type="Text" Created="..." Modified="...">
@@ -68,41 +70,41 @@ Przykład Testowy.scriv/
 </BinderItem>
 ```
 
-| `Type` | Znaczenie |
+| `Type` | Meaning |
 | --- | --- |
-| `DraftFolder` | manuskrypt; w fixture tytuł „Szkic” |
-| `ResearchFolder` | materiały; tytuł „Badania” |
-| `TrashFolder` | kosz; tytuł „Kosz” |
+| `DraftFolder` | manuscript; titled "Szkic" in the fixture |
+| `ResearchFolder` | research; titled "Badania" |
+| `TrashFolder` | trash; titled "Kosz" |
 | `Folder` | folder |
-| `Text` | dokument tekstowy; może mieć `Children` (Scena 3) |
-| `Image` | obraz; `MetaData/FileExtension` podaje rozszerzenie |
+| `Text` | text document; may have `Children` (Scena 3) |
+| `Image` | image; `MetaData/FileExtension` gives the extension |
 
-- **[Z]** Tytuły folderów głównych zależą od języka i użytkownika. **Draft rozpoznajemy wyłącznie po `Type="DraftFolder"`.**
-- **[Z]** Kolejność w XML to kolejność w binderze.
-- **[Z]** Przeniesienie do kosza to zwykłe przeniesienie elementu do `TrashFolder/Children`.
-- **[Z]** `BinderItem/@Modified` zmienia się przy zmianie synopsy, notatek, keywordu, etykiety, statusu i własnych metadanych.
-- **[?]** Inne wartości `Type` (PDF, strona WWW, dźwięk) nie wystąpiły. Parser musi przyjmować nieznane typy.
+- **[V]** The titles of the main folders depend on the language and the user. **We recognise the Draft only by `Type="DraftFolder"`.**
+- **[V]** The order in the XML is the order in the binder.
+- **[V]** Moving to the trash is an ordinary move of the item to `TrashFolder/Children`.
+- **[V]** `BinderItem/@Modified` changes when the synopsis, notes, a keyword, label, status or custom metadata change.
+- **[?]** Other values of `Type` (PDF, web page, sound) did not occur. The parser must accept unknown types.
 
-### 2.2. Metadane elementu
+### 2.2. Item metadata
 
-- **[Z] Include in Compile:** `<IncludeInCompile>Yes</IncludeInCompile>`. Odznaczenie **usuwa element** (Scena 3a ma
-  `<MetaData/>`); wartość `No` nie wystąpiła. **Brak elementu znaczy „nie”.**
-- **[Z] Label i Status:** `LabelID`, `StatusID` wskazują definicje. Brak elementu znaczy wartość domyślną (`-1`).
-- **[Z] Keywords:** `<Keywords>` jest dzieckiem `BinderItem`, a nie `MetaData`. Brak keywordów: brak elementu (krok 04).
-- **[Z]** Definicja pola tekstowego dodana przez serwer (`WikiPath`): `MetaDataField Type="Text" ID="wikipath" Wraps="No" Align="Left"`,
-  z ID utworzonym jak w polach ze Scrivenera (tytuł małymi literami, bez spacji). Scrivener pokazuje pole i zachowuje je po własnym zapisie
+- **[V] Include in Compile:** `<IncludeInCompile>Yes</IncludeInCompile>`. Unticking it **removes the element** (Scena 3a has
+  `<MetaData/>`); the value `No` did not occur. **A missing element means "no".**
+- **[V] Label and Status:** `LabelID` and `StatusID` point to definitions. A missing element means the default value (`-1`).
+- **[V] Keywords:** `<Keywords>` is a child of `BinderItem`, not of `MetaData`. No keywords: no element (step 04).
+- **[V]** Definition of a text field added by the server (`WikiPath`): `MetaDataField Type="Text" ID="wikipath" Wraps="No" Align="Left"`,
+  with an ID formed as in fields made by Scrivener (the title in lower case, without spaces). Scrivener shows the field and keeps it after its own save
   (2026-12-23).
-- **[Z] Własne metadane:** `MetaData/CustomMetaData/MetaDataItem` z `FieldID` i `Value`, w pliku posortowane po `FieldID`
-  (krok 09 wstawił nowe pola alfabetycznie). Puste pola nie są zapisywane.
+- **[V] Custom metadata:** `MetaData/CustomMetaData/MetaDataItem` with `FieldID` and `Value`, sorted by `FieldID` in the file
+  (step 09 inserted new fields alphabetically). Empty fields are not written.
 
-| Typ pola | Zapis wartości |
+| Field type | How the value is written |
 | --- | --- |
-| `Text` | tekst |
-| `Checkbox` | `Yes`; niezaznaczone nieużywane pole: brak elementu |
-| `List` | **ID opcji**, np. `3`, a nie jej tekst |
+| `Text` | text |
+| `Checkbox` | `Yes`; an unticked, unused field: no element |
+| `List` | **ID of the option**, e.g. `3`, not its text |
 | `Date` | `2021-12-03 00:00:00 +0100` |
 
-### 2.3. Definicje
+### 2.3. Definitions
 
 ```xml
 <Keyword ID="4"><Title>nowy ślad</Title><Color>0.639216 0.890196 0.949020</Color></Keyword>
@@ -113,20 +115,20 @@ Przykład Testowy.scriv/
   <ListOptions None="Żaden"><Option ID="1">świt</Option>...</ListOptions></MetaDataField>
 ```
 
-- **[Z]** Kolory to trzy liczby 0–1. `-1` oznacza brak etykiety lub statusu.
-- **[Z]** Nowy keyword dostał `ID` = maksimum + 1 i trafił **na początek** listy (krok 05).
-- **[Z]** ID pola to tytuł małymi literami bez spacji („Pora dnia” → `poradnia`), więc `WikiPath` → `wikipath`.
-- **[?]** Jak powstaje ID pola z polskich znaków i przy kolizji. Nie dotyczy `WikiPath`.
-- **[?]** Zagnieżdżone keywordy nie wystąpiły.
-- **[Z]** Nazwy domyślnych statusów są zlokalizowane i mogą mieć spacje na końcu („Skorygowany szkic ”). Porównywać po obcięciu.
+- **[V]** Colors are three numbers 0–1. `-1` means no label or no status.
+- **[V]** A new keyword got `ID` = maximum + 1 and went to the **start** of the list (step 05).
+- **[V]** The field ID is the title in lower case without spaces ("Pora dnia" → `poradnia`), so `WikiPath` → `wikipath`.
+- **[?]** How a field ID is formed from Polish characters and in case of a collision. Does not affect `WikiPath`.
+- **[?]** Nested keywords did not occur.
+- **[V]** The names of the default statuses are localized and may have trailing spaces ("Skorygowany szkic "). Compare after trimming.
 
-## 3. Pliki dokumentu
+## 3. Document files
 
 ### 3.1. `synopsis.txt`
 
-**[Z]** UTF-8 bez BOM, wiersze rozdziela LF, bez nowej linii na końcu (`tests/fixtures/style/synopsis.txt`).
+**[V]** UTF-8 without BOM, lines separated by LF, no newline at the end (`tests/fixtures/style/synopsis.txt`).
 
-### 3.2. RTF (`content.rtf`, `notes.rtf`, snapshoty)
+### 3.2. RTF (`content.rtf`, `notes.rtf`, snapshots)
 
 ```
 {\rtf1\ansi\ansicpg1252\uc1\deff0
@@ -136,137 +138,137 @@ Przykład Testowy.scriv/
 \pard\plain \ltrch\loch {\f0\fs24\b0 Tre\loch\af0\hich\af0\dbch\af0\uc1\u347\'9C\u263\'E6 nowego dokumentu}{ }}
 ```
 
-- **[Z]** Plik jest czystym ASCII, końce linii LF, brak nowej linii na końcu.
-- **[Z] Pułapka kodowania:** nagłówek podaje `\ansicpg1252`, ale zapas `\'xx` jest w **stronie 1250** (font ma `\fcharset238`):
-  `\u347\'9C` to „ś”. Znak trzeba brać z `\uN` i pominąć `\uc` znaków zapasowych. Samo `\'xx` dekodować według
-  `\fcharset` bieżącego fontu, a dopiero potem według `\ansicpg`.
-- **[Z]** Znaki spoza BMP to dwa kolejne `\uN` bez znaku minus: 🙂 = `\u55357\'3F\u56898\'3F`. Parser powinien
-  przyjmować także wartości ujemne (tak dopuszcza specyfikacja RTF).
-- **[Z]** Zapasem bywa najbliższa litera (`\u209\'4E`: „Ñ” → „N”) albo `?` (`\'3F`).
-- **[Z]** Pauza jest zapisana jako `\emdash`, a cudzysłowy „” i wielokropek jako `\uN`.
-- **[Z]** Akapity rozdziela `\par`. Po nim następuje `\plain` albo `\pard\plain`. Tabulator: `\tab`.
-- **[Z]** Pogrubienie `\b1`, kursywa `\i1`, podkreślenie `\ul\ulc0`, wyłączanie `\b0`, `\i0`. Formatowanie jest per grupa `{...}`.
-- **[Z]** Scrivener często dopisuje na końcu akapitu osobną grupę ze spacją `{ }`. Przy odczycie obcinać spacje na końcu akapitów.
-- **[Z]** Zapis nie jest stabilny bajtowo: dopisanie akapitu w notatkach (krok 07) zmieniło też kody w niezmienionym akapicie.
-  Porównywać treść, nie bajty.
-- **[Z] Style** (`tests/fixtures/style/`): znaczniki w tekście. `<$Scr_Ps::0>…<!$Scr_Ps::0>` to styl akapitu, a liczba jest indeksem
-  w pliku `content.styles`: UUID-y stylów z `Files/styles.xml` rozdzielone przecinkami. Nagłówek ma dodatkowo `<$Scr_H::1>` z poziomem.
-  Cytat blokowy to zwykły akapit ze stylem „Block Quote”. Nazwy stylów w `styles.xml` są angielskie także przy polskim interfejsie.
-- **[Z]** `content.styles` istnieje tylko, gdy dokument używa stylów, i **nie ma wpisu** w `docs.checksum`.
-- **[Z] Listy:** definicje w `{\*\listtable}` i `{\*\listoverridetable}` w nagłówku. Pierwszy element ma `\lsN\ilvl0`, następne `\par\plain \ilvl0`
-  bez `\pard`. Znak punktora lub numer jest w grupie `{\listtext …}` i nie należy do treści.
-- **[Z]** Lista zagnieżdżona zapisywana przez serwer ma własne `\lsN` z definicją poziomów aż do swojego (`\ilvl1` i dalej) i wcięciem 720 na poziom.
-  Nie jest wzorowana na pliku ze Scrivenera, ale Scrivener ją wyświetla, a Enter po ostatnim elemencie daje kolejny punktor lub numer (2026-12-23).
-- **[Z]** Styl obejmujący kilka akapitów ma jedną parę znaczników (`tests/fixtures/style/zapis/`). Początek bywa zapisany **na końcu poprzedniego
-  akapitu**: `Nagłówek<!$Scr_Ps::0><$Scr_Ps::1>}\par …`. O stylu akapitu decyduje więc styl otwarty przy jego tekście, a nie położenie znacznika.
-- **[Z]** Styl znakowy ma znaczniki `<$Scr_Cs::N>…<!$Scr_Cs::N>`, z numerem z tej samej listy `content.styles`. „Code Span” i „Code Block” używają
-  czcionki Consolas z osobnym wpisem w `\fonttbl`. Podział wiersza wewnątrz akapitu to `\line`.
-- **[Z] Tabele:** wiersz to `\trowd…\cellxN`, komórki `\pard\plain \intbl\itap1{…}\cell`, a na końcu grupa z powtórzoną definicją i `\row`.
-  Ostatni wiersz ma `\lastrow`. Tabela nie ma wiersza nagłówka.
-- **[Z] Obraz w tekście:** `{\*\shppict{\pict{\*\nisusfilename …}\picwN\pichN\picwgoalN\pichgoalN\jpegblip <hex>}}`; wymiary docelowe to piksele × 15.
-- **[?] Obraz PNG:** serwer zapisuje go tak samo, z `\pngblip`. To zapis zgodny ze specyfikacją RTF, ale niesprawdzony w Scrivenerze.
-- **[?]** Wyróżnienie markerem i przekreślenie nie wystąpiły.
+- **[V]** The file is pure ASCII, with LF line endings and no newline at the end.
+- **[V] Encoding trap:** the header says `\ansicpg1252`, but the fallback `\'xx` is in **code page 1250** (the font has `\fcharset238`):
+  `\u347\'9C` is "ś". Take the character from `\uN` and skip `\uc` fallback characters. Decode a lone `\'xx` by the
+  `\fcharset` of the current font, and only then by `\ansicpg`.
+- **[V]** Characters outside the BMP are two consecutive `\uN` without a minus sign: 🙂 = `\u55357\'3F\u56898\'3F`. The parser should
+  accept negative values too (the RTF specification allows them).
+- **[V]** The fallback is either the nearest letter (`\u209\'4E`: "Ñ" → "N") or `?` (`\'3F`).
+- **[V]** An em dash is written as `\emdash`, and the quotation marks „” and the ellipsis as `\uN`.
+- **[V]** Paragraphs are separated by `\par`. It is followed by `\plain` or `\pard\plain`. Tab: `\tab`.
+- **[V]** Bold `\b1`, italics `\i1`, underline `\ul\ulc0`, switched off with `\b0`, `\i0`. Formatting is per group `{...}`.
+- **[V]** Scrivener often adds a separate group with a space `{ }` at the end of a paragraph. Trim trailing spaces of paragraphs when reading.
+- **[V]** The output is not byte-stable: adding a paragraph to the notes (step 07) also changed the codes in an unchanged paragraph.
+  Compare content, not bytes.
+- **[V] Styles** (`tests/fixtures/style/`): markers in the text. `<$Scr_Ps::0>…<!$Scr_Ps::0>` is a paragraph style, and the number is an index
+  into the file `content.styles`: UUIDs of the styles from `Files/styles.xml` separated by commas. A heading also has `<$Scr_H::1>` with the level.
+  A block quote is an ordinary paragraph with the style "Block Quote". The style names in `styles.xml` are English even with a Polish interface.
+- **[V]** `content.styles` exists only when the document uses styles, and it **has no entry** in `docs.checksum`.
+- **[V] Lists:** definitions in `{\*\listtable}` and `{\*\listoverridetable}` in the header. The first item has `\lsN\ilvl0`, the next ones `\par\plain \ilvl0`
+  without `\pard`. The bullet or number is in a `{\listtext …}` group and is not part of the content.
+- **[V]** A nested list written by the server has its own `\lsN` that defines the levels down to its own (`\ilvl1` and deeper) and an indent of 720 per level.
+  It is not modelled on a file from Scrivener, but Scrivener displays it, and Enter after the last item gives the next bullet or number (2026-12-23).
+- **[V]** A style that spans several paragraphs has one pair of markers (`tests/fixtures/style/zapis/`). The start may be written **at the end of the previous
+  paragraph**: `Heading<!$Scr_Ps::0><$Scr_Ps::1>}\par …`. So the style of a paragraph is the one open at its text, not the one whose marker sits in it.
+- **[V]** A character style has the markers `<$Scr_Cs::N>…<!$Scr_Cs::N>`, with a number from the same `content.styles` list. "Code Span" and "Code Block" use
+  the Consolas font with a separate entry in `\fonttbl`. A line break inside a paragraph is `\line`.
+- **[V] Tables:** a row is `\trowd…\cellxN`, cells `\pard\plain \intbl\itap1{…}\cell`, and at the end a group with the definition repeated and `\row`.
+  The last row has `\lastrow`. A table has no header row.
+- **[V] Image in the text:** `{\*\shppict{\pict{\*\nisusfilename …}\picwN\pichN\picwgoalN\pichgoalN\jpegblip <hex>}}`; the target dimensions are pixels × 15.
+- **[?] PNG image:** the server writes it the same way, with `\pngblip`. This follows the RTF specification but has not been checked in Scrivener.
+- **[?]** Highlighting and strikethrough did not occur.
 
-### 3.3. Linki, komentarze, przypisy, adnotacje
+### 3.3. Links, comments, footnotes, annotations
 
-| Element | Zapis w `content.rtf` |
+| Element | How it is written in `content.rtf` |
 | --- | --- |
-| link wewnętrzny | `{\field{\*\fldinst HYPERLINK "scrivlnk://<UUID>"}{\fldrslt ...}}` |
-| komentarz i przypis | `HYPERLINK "scrivcmt://<ID>"`, treść w `content.comments` |
-| link zewnętrzny | `HYPERLINK "https://..."`; znaki spoza ASCII jako kody RTF **wewnątrz adresu** |
-| adnotacja w tekście | zwykły tekst `{\Scrv_annot \color={\R=..\G=..\B=..} \text=Adnotacja ... \end_Scrv_annot}` (z ucieczkami RTF) |
+| internal link | `{\field{\*\fldinst HYPERLINK "scrivlnk://<UUID>"}{\fldrslt ...}}` |
+| comment and footnote | `HYPERLINK "scrivcmt://<ID>"`, with the content in `content.comments` |
+| external link | `HYPERLINK "https://..."`; non-ASCII characters as RTF codes **inside the address** |
+| inline annotation | plain text `{\Scrv_annot \color={\R=..\G=..\B=..} \text=Adnotacja ... \end_Scrv_annot}` (with RTF escapes) |
 
-- **[Z]** Link wewnętrzny używa UUID elementu bindera, więc zmiana tytułu go nie psuje.
-- **[Z]** `content.comments` to XML z `<Comment ID="..." Collapsed="No" Color="...">` i osobnym RTF w CDATA. Przypis ma `Footnote="Yes"`.
-- **[Z]** Znacznik adnotacji może być podzielony między grupy RTF. Trzeba go szukać w złożonym tekście akapitu, a nie w surowym RTF.
-- **[W]** Element docelowy linku ma w `.scrivx` `<Bookmarks><Bookmark BinderUUID="<źródło>">tytuł</Bookmark></Bookmarks>`,
-  czyli prawdopodobnie automatyczny link zwrotny. Serwer go nie dopisuje; czy Scrivener to zauważa, pokaże test ręczny.
+- **[V]** An internal link uses the UUID of the binder item, so changing the title does not break it.
+- **[V]** `content.comments` is XML with `<Comment ID="..." Collapsed="No" Color="...">` and separate RTF in CDATA. A footnote has `Footnote="Yes"`.
+- **[V]** An annotation marker may be split between RTF groups. Look for it in the assembled text of the paragraph, not in the raw RTF.
+- **[I]** The target item of a link has `<Bookmarks><Bookmark BinderUUID="<source>">title</Bookmark></Bookmarks>` in the `.scrivx`,
+  which is probably an automatic back link. The server does not add it; the manual test will show whether Scrivener notices.
 
-## 4. Snapshoty
+## 4. Snapshots
 
-`Snapshots/<UUID dokumentu>.snapshots/`:
+`Snapshots/<document UUID>.snapshots/`:
 
-- **[Z]** `yyyy-MM-dd-HH-mm-ss+hhmm.rtf`: treść dokumentu z chwili snapshotu.
-- **[Z]** `index.xml`: `Snapshot` z `Title`, `Date` i kopią komentarzy oraz przypisów. Plik RTF wiąże się z wpisem przez datę.
-- **[Z]** `snapshot.indexes`: sam tekst do wyszukiwania.
-- **[Z]** Snapshot bez tytułu ma tytuł zlokalizowany ze statusem: „Bez tytułu (Do zrobienia)”.
-- **[?]** Snapshot dokumentu ze stylami: nie wiadomo, czy i gdzie zapisują się numery stylów. Serwer pokazuje w nim cytat blokowy jako zwykły akapit.
-- **[Z]** Snapshot nie zmienia `.scrivx` ani `docs.checksum` (krok 10). Nie obejmuje synopsy ani notatek.
+- **[V]** `yyyy-MM-dd-HH-mm-ss+hhmm.rtf`: content of the document at the time of the snapshot.
+- **[V]** `index.xml`: `Snapshot` with `Title`, `Date` and a copy of the comments and footnotes. The RTF file is matched to its entry by date.
+- **[V]** `snapshot.indexes`: just the text, for searching.
+- **[V]** A snapshot without a title has a localized title with the status: "Bez tytułu (Do zrobienia)".
+- **[?]** Snapshot of a document with styles: it is not known whether and where the style numbers are saved. The server shows a block quote in it as an ordinary paragraph.
+- **[V]** A snapshot changes neither the `.scrivx` nor `docs.checksum` (step 10). It covers neither the synopsis nor the notes.
 
-## 5. Otwarty projekt i autozapis
+## 5. Open project and autosave
 
-- **[Z]** `Files/user.lock` powstaje przy otwarciu i znika przy normalnym zamknięciu (kroki 01, 02, 11, 12).
-  Plik INI, UTF-8, CRLF: `platform`, `host`, `user`, `uuid`, `project_path`, `app_path`.
-- **[Z]** Po twardym zabiciu procesu (`Stop-Process -Force`, 2026-12-22) `user.lock` **zostaje**. Sam plik nie dowodzi więc, że projekt jest
-  otwarty. Kolejne otwarcie projektu przebiega bez komunikatu, a normalne zamknięcie usuwa plik.
-  Reguła: istnienie pliku = odmowa zapisu, także gdy Scrivener nie działa, bo projekt może być otwarty na innym komputerze,
-  a normalne otwarcie i zamknięcie w Scrivenerze jest po awarii bezpieczną drogą do zdjęcia blokady. Serwer nigdy nie usuwa `user.lock`.
-- **[Z]** Autozapis działa bez ręcznego zapisu: synopsa zmieniona przy otwartym projekcie trafiła do `synopsis.txt`, `.scrivx`
-  i `docs.checksum` przed zamknięciem, w ciągu kilku sekund od zmiany (krok 11; interwał autozapisu 2 s). Odczyt otwartego projektu daje niemal aktualne dane.
-- **[Z]** Samo otwarcie i zamknięcie **nie zmienia treści** `.scrivx` ani `Data/` (krok 02).
+- **[V]** `Files/user.lock` is created on opening and disappears on a normal close (steps 01, 02, 11, 12).
+  An INI file, UTF-8, CRLF: `platform`, `host`, `user`, `uuid`, `project_path`, `app_path`.
+- **[V]** After the process is killed (`Stop-Process -Force`, 2026-12-22) `user.lock` **stays**. So the file alone does not prove that the project is
+  open. The next opening of the project shows no message, and a normal close removes the file.
+  Rule: the file exists = refuse to write, even when Scrivener is not running, because the project may be open on another computer,
+  and opening and closing it normally in Scrivener is a safe way to release the lock after a crash. The server never deletes `user.lock`.
+- **[V]** Autosave works without a manual save: a synopsis changed in an open project reached `synopsis.txt`, the `.scrivx`
+  and `docs.checksum` before closing, within a few seconds of the change (step 11; autosave interval 2 s). Reading an open project gives nearly current data.
+- **[V]** Opening and closing alone **does not change the content** of the `.scrivx` or `Data/` (step 02).
 
-## 6. Pliki pomocnicze i co z nimi robić przy zapisie
+## 6. Auxiliary files and what to do with them when writing
 
-| Plik | Ustalenie | Zasada dla serwera |
+| File | Finding | Rule for the server |
 | --- | --- | --- |
-| `Data/docs.checksum` | **[Z]** linie `<UUID>/<plik>=<sha1>`, SHA-1 bajtów pliku, sortowane, LF; bez `content.png`. Zgodne we wszystkich 13 zrzutach | przy zmianie pliku w `Data` zaktualizować wpis. **[Z]** Nieaktualny wpis nie wywołuje komunikatu, a Scrivener sam go nie poprawia |
-| `search.indexes` | **[Z]** zapisywany dopiero przy zamknięciu; przy otwartym projekcie nieaktualny (krok 11). **[Z]** Tablica korkowa po otwarciu bierze stąd synopsy: po zmianie samego `synopsis.txt` karta miała stary tekst do chwili jej wskazania, a po zmianie obu plików od razu nowy | nigdy nie czytać jako źródła treści; przy zapisie zaktualizować wpis zmienionego dokumentu. Brakujący lub nieczytelny plik zostawić bez zmian |
-| `binder.autosave` | **[Z]** zip z kopią identyczną z bieżącym `.scrivx` | **[Z]** różnica po zapisie serwera nie wywołuje komunikatu; nie ruszać |
-| `binder.backup` | **[Z]** zip z `.scrivx` z chwili ostatniego otwarcia | nie ruszać |
-| `writing.history`, `Settings/*` | statystyki i stan okien | nie ruszać |
-| `styles.xml`, `version.txt` | **[Z]** bez zmian we wszystkich krokach | nie ruszać; nieznana wersja = tylko odczyt |
+| `Data/docs.checksum` | **[V]** lines `<UUID>/<file>=<sha1>`, SHA-1 of the file's bytes, sorted, LF; without `content.png`. Correct in all 13 captures | update the entry when a file in `Data` changes. **[V]** An outdated entry causes no message, and Scrivener does not correct it by itself |
+| `search.indexes` | **[V]** written only on closing; outdated while the project is open (step 11). **[V]** The corkboard takes synopses from here after opening: when only `synopsis.txt` had changed, the card showed the old text until it was selected, and when both files had changed, the new text right away | never read it as a source of content; update the entry of the changed document when writing. Leave a missing or unreadable file unchanged |
+| `binder.autosave` | **[V]** zip with a copy identical to the current `.scrivx` | **[V]** a difference after a write by the server causes no message; leave it alone |
+| `binder.backup` | **[V]** zip with the `.scrivx` from the last opening | leave it alone |
+| `writing.history`, `Settings/*` | statistics and window state | leave them alone |
+| `styles.xml`, `version.txt` | **[V]** unchanged in all steps | leave them alone; unknown version = read only |
 
-**Co zmienia Scrivener w każdej operacji** (poza `binder.*`, `Settings/*` i nagłówkiem `.scrivx`):
+**What Scrivener changes in each operation** (apart from `binder.*`, `Settings/*` and the `.scrivx` header):
 
-| Operacja | Zmiany |
+| Operation | Changes |
 | --- | --- |
-| synopsa (03) | `synopsis.txt`, `docs.checksum`, `Modified` elementu |
-| keyword istniejący (04) | `.scrivx`: `Keywords` elementu |
-| keyword nowy (05) | jak wyżej i nowa definicja `Keyword` |
-| nowy dokument (06) | nowy `BinderItem`, katalog `Data/<UUID>` z `content.rtf`, `docs.checksum`, historia pisania |
-| notatka (07) | `notes.rtf`, `docs.checksum`, `NotesTextSelection` |
-| label i status (08) | `.scrivx`: `LabelID`, `StatusID` |
-| własne metadane (09) | `.scrivx`: `CustomMetaData` |
-| snapshot (10) | tylko katalog `Snapshots/` |
+| synopsis (03) | `synopsis.txt`, `docs.checksum`, `Modified` of the item |
+| existing keyword (04) | `.scrivx`: `Keywords` of the item |
+| new keyword (05) | as above, plus a new `Keyword` definition |
+| new document (06) | new `BinderItem`, directory `Data/<UUID>` with `content.rtf`, `docs.checksum`, writing history |
+| note (07) | `notes.rtf`, `docs.checksum`, `NotesTextSelection` |
+| label and status (08) | `.scrivx`: `LabelID`, `StatusID` |
+| custom metadata (09) | `.scrivx`: `CustomMetaData` |
+| snapshot (10) | only the `Snapshots/` directory |
 
-**Układ `search.indexes` [Z]:** `Document` posortowane po `ID` (foldery główne pominięte, kosz uwzględniony), w nim kolejno `Title`, `Synopsis`, `Text`,
-`CustomMetaData` (surowe wartości pól po spacji, w kolejności ID pola), `Notes`, `Comments`. Puste elementy są pomijane.
+**Layout of `search.indexes` [V]:** `Document` elements sorted by `ID` (main folders omitted, trash included), each with, in order, `Title`, `Synopsis`, `Text`,
+`CustomMetaData` (raw field values separated by spaces, in the order of field IDs), `Notes`, `Comments`. Empty elements are omitted.
 
-## 7. Liczby słów
+## 7. Word counts
 
-Scrivener ma dwa różne liczniki i dają różne wyniki dla tego samego tekstu:
+Scrivener has two different counters, and they give different results for the same text:
 
-| Miejsce | Scena 1 | Reguła odtwarzająca wynik |
+| Place | Scena 1 | Rule that reproduces the result |
 | --- | --- | --- |
-| pasek pod edytorem, `writing.history`, `RecentWritingHistory` | **56** | ciągi liter i cyfr; „12,50” to jedno słowo, samodzielne „—”, „€” i „🙂” się nie liczą |
-| okno Statystyki | **59** | podział po białych znakach |
+| bar below the editor, `writing.history`, `RecentWritingHistory` | **56** | runs of letters and digits; "12,50" is one word, a lone "—", "€" and "🙂" do not count |
+| Statistics window | **59** | splitting on white space |
 
-**[Z]** Pierwsza reguła daje dla całego manuskryptu 119 słów, dokładnie tyle, ile zapisał Scrivener w `writing.history` (`dwc="119"`).
-Ta suma obejmuje także Scenę 3a, wyłączoną z kompilacji. Serwer używa pierwszej reguły, bo tę liczbę autor widzi podczas pisania.
-**[?]** Słowa z łącznikiem i apostrofem oraz pismo bez spacji: próbka jest za mała, żeby potwierdzić regułę.
+**[V]** The first rule gives 119 words for the whole manuscript, exactly what Scrivener recorded in `writing.history` (`dwc="119"`).
+That total also includes Scena 3a, which is excluded from compile. The server uses the first rule, because it is the number the author sees while writing.
+**[?]** Words with a hyphen or an apostrophe, and scripts without spaces: the sample is too small to confirm the rule.
 
-**[?]** Wynik „Skompilowane” (124 słowa) jest większy niż suma tekstów z włączoną kompilacją (110). Różnica to prawdopodobnie
-tytuły, przypis i ustawienia zakładki *Opcje*. Serwer będzie podawał sumę tekstów, a nie wynik kompilacji.
+**[?]** The "Compiled" result (124 words) is higher than the total of the texts included in compile (110). The difference is probably
+the titles, the footnote and the settings of the *Options* tab. The server reports the total of the texts, not the compile result.
 
-## 8. Otwarte pytania
+## 8. Open questions
 
-Nie blokują etapu 2 (odczyt):
+They do not block stage 2 (reading):
 
-1. Czy zakładka (Bookmark) do Sceny 1 przy „Miejsce: Gród Żmijowy” powstała sama po dodaniu linku?
+1. Did the bookmark to Scena 1 at "Miejsce: Gród Żmijowy" appear by itself after the link was added?
 
-Do sprawdzenia przed zapisem (etapy 3–5):
+To be checked before writing (stages 3–5):
 
-2. Jak Scrivener reaguje na pliki zmienione z zewnątrz i czy nie ostrzega o różnicy z `binder.autosave`.
-   Sprawdzone 2026-12-23: **[Z]** zmiany `synopsis.txt`, `notes.rtf` i `.scrivx` przyjmuje bez komunikatu. Etykieta na karcie jest od razu nowa,
-   a synopsa dopiero po wskazaniu karty, dlatego serwer aktualizuje też `search.indexes`. **[Z]** To wystarcza.
-3. Czy nowy element dodany z zewnątrz do `.scrivx` pojawia się w binderze i w wyszukiwaniu bez dodatkowych kroków.
-   Sprawdzone 2026-12-23: **[Z]** tak, razem z folderem nadrzędnym, stylami i trafieniem w wyszukiwaniu (wpis w `search.indexes` dodał serwer).
+2. How Scrivener reacts to files changed from outside, and whether it warns about a difference from `binder.autosave`.
+   Checked 2026-12-23: **[V]** it accepts changes of `synopsis.txt`, `notes.rtf` and the `.scrivx` without a message. The label on the card is new right away,
+   but the synopsis only after the card is selected, which is why the server also updates `search.indexes`. **[V]** That is enough.
+3. Whether a new item added to the `.scrivx` from outside appears in the binder and in search without further steps.
+   Checked 2026-12-23: **[V]** yes, together with its parent folder, styles and a search hit (the server added the entry in `search.indexes`).
 
-Snapshoty i kontrola spójności (etap 6):
+Snapshots and integrity check (stage 6):
 
-4. Czy Scrivener usuwa katalog snapshotów po opróżnieniu kosza. Serwer zgłasza taki katalog tylko jako uwagę.
+4. Whether Scrivener removes the snapshot directory after the trash is emptied. The server reports such a directory only as a remark.
 
-## 9. Różnice materiałów względem instrukcji
+## 9. Differences between the material and the instructions
 
-Fixture nie zawiera: tekstu „Śmieć.” w dokumencie z kosza, zdania „Ostatnie zdanie.” w Scenie 1 (bieżąca treść jest równa drugiemu
-snapshotowi) ani nazwy „Rękopis”. „Data akcji” Sceny 1 to 2021-12-03, a nie 2024-03-12. Testy muszą odpowiadać fixture, nie instrukcji.
+The fixture does not contain: the text "Śmieć." in the document in the trash, the sentence "Ostatnie zdanie." in Scena 1 (its current content equals the second
+snapshot), or the name "Rękopis". "Data akcji" of Scena 1 is 2021-12-03, not 2024-03-12. Tests must match the fixture, not the instructions.

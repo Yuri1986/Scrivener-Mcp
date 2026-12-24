@@ -10,22 +10,22 @@ namespace Scrivener.Wiki;
 
 public sealed record ExportResult(string Document, string WikiPath);
 
-/// <summary>Wymiana artykułów między wiki a projektem. Każda operacja zmienia obie strony w jednym zapisie, który można cofnąć.</summary>
+/// <summary>Exchange of articles between the wiki and the project. Each operation changes both sides in a single write that can be undone.</summary>
 public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider clock)
 {
-    /// <summary>Tworzy dokument z artykułu i wiąże go z nim.</summary>
+    /// <summary>Creates a document from an article and links the two.</summary>
     public PageResult Import(ScrivenerProject project, IWikiStore store, string path, string? parent)
     {
         var article = store.Read(path);
         if (Linked(project, article.Path) is { } existing)
         {
-            throw new ScrivenerException($"Artykuł {article.Path} jest już powiązany z dokumentem „{existing.Path}” ({existing.Id}).");
+            throw new ScrivenerException($"The article {article.Path} is already linked to the document “{existing.Path}” ({existing.Id}).");
         }
 
-        // Dokument usunięty z projektu albo leżący w koszu nie blokuje ponownego importu.
+        // A document removed from the project or lying in the trash does not block another import.
         if (article.Link is { } link && !Same(link.Project, project.Identifier))
         {
-            throw new ScrivenerException($"Artykuł {article.Path} jest powiązany z innym projektem. Najpierw usuń tamto powiązanie.");
+            throw new ScrivenerException($"The article {article.Path} is linked to another project. Remove that link first.");
         }
 
         var id = Guid.NewGuid().ToString("D").ToUpperInvariant();
@@ -35,29 +35,29 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
             id, article.Path, article.Title, article.Body, view.Show(article.Body.ReplaceLineEndings("\n")), article.Summary, article.Tags, parent, article.Unlinked, linked.ToBytes(), view.Image));
     }
 
-    /// <summary>Tworzy nowy artykuł z dokumentu spoza manuskryptu i wiąże go z nim.</summary>
+    /// <summary>Creates a new article from a document outside the manuscript and links the two.</summary>
     public ExportResult Export(ScrivenerProject project, IWikiStore store, string document, string? path)
     {
         var item = project.Find(document);
         if (item.IsInDraft)
         {
-            throw new ScrivenerException($"„{item.Title}” leży w manuskrypcie, a proza nie trafia do wiki.");
+            throw new ScrivenerException($"“{item.Title}” is in the manuscript, and prose does not go to the wiki.");
         }
 
         if (item.IsInTrash || item.Parent is null && item.Type is BinderItemTypes.Research or BinderItemTypes.Trash)
         {
-            throw new ScrivenerException($"„{item.Title}” to folder główny albo element kosza, więc nie można z niego utworzyć artykułu.");
+            throw new ScrivenerException($"“{item.Title}” is a main folder or an item in the trash, so no article can be made from it.");
         }
 
         if (project.Definitions.WikiPath(item) is { } current)
         {
-            throw new ScrivenerException($"„{item.Title}” jest już powiązany z artykułem {current}.");
+            throw new ScrivenerException($"“{item.Title}” is already linked to the article {current}.");
         }
 
         var target = WikiPaths.ForNewFile(string.IsNullOrWhiteSpace(path) ? WikiPaths.FileName(item.Title) : path);
         if (store.Exists(target))
         {
-            throw new ScrivenerException($"Artykuł {target} już istnieje. Podaj inną ścieżkę albo zaimportuj go przez import_from_wiki.");
+            throw new ScrivenerException($"The article {target} already exists. Give another path or import it with import_from_wiki.");
         }
 
         var article = WikiArticle.Parse(target, Encoding.UTF8.GetBytes(NewArticle(project, item, new LinkedArticles(project, store).View(target, ""))));
@@ -66,12 +66,12 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
         return new ExportResult(item.Path, target);
     }
 
-    /// <summary>Usuwa powiązanie po obu stronach. Działa też, gdy artykułu już nie ma.</summary>
+    /// <summary>Removes the link on both sides. Also works when the article is gone.</summary>
     public ExportResult Unlink(ScrivenerProject project, IWikiStore store, string document)
     {
         var item = project.Find(document);
-        var path = project.Definitions.WikiPath(item) ?? throw new ScrivenerException($"„{item.Title}” nie jest powiązany z artykułem wiki.");
-        // Powiązanie w artykule może już wskazywać inny dokument; wtedy go nie ruszamy.
+        var path = project.Definitions.WikiPath(item) ?? throw new ScrivenerException($"“{item.Title}” is not linked to a wiki article.");
+        // The link in the article may already point to another document; it is then left alone.
         var article = store.Exists(path) ? store.Read(path) : null;
         var isMine = article?.Link is { } link && Same(link.DocumentId, item.Id) && Same(link.Project, project.Identifier);
         editor.Unlink(project, item, path, isMine ? article!.WithoutLink().ToBytes() : null);

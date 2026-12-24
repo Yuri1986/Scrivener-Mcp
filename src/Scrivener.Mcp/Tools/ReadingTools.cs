@@ -12,20 +12,20 @@ using Scrivener.Mcp.Hosting;
 
 namespace Scrivener.Mcp.Tools;
 
-/// <summary>Czytanie i przeszukiwanie tekstu.</summary>
+/// <summary>Reading and searching text.</summary>
 [McpServerToolType]
 public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions> options)
 {
     private const string ScopeDescription =
-        "all = cały projekt bez kosza (domyślnie), draft = manuskrypt, research = materiały, albo UUID, tytuł lub ścieżka folderu";
+        "all = the whole project without the trash (default), draft = manuscript, research = research, or the UUID, title or path of a folder";
 
     [McpServerTool(Name = "read_document", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Treść jednego dokumentu jako Markdown, z przypisami i komentarzami.")]
+    [Description("Content of one document as Markdown, with footnotes and comments.")]
     public string ReadDocument(
-        [Description("UUID, tytuł albo ścieżka w binderze, np. Szkic/Rozdział 1/Scena 1")] string document,
-        [Description("Dołącz synopsę")] bool includeSynopsis = false,
-        [Description("Dołącz notatki")] bool includeNotes = false,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("UUID, title or path in the binder, e.g. Draft/Chapter 1/Scene 1")] string document,
+        [Description("Include the synopsis")] bool includeSynopsis = false,
+        [Description("Include the notes")] bool includeNotes = false,
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var text = new StringBuilder();
         AppendDocument(text, project, project.Find(document), "#", includeSynopsis, includeNotes);
@@ -33,10 +33,10 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
     });
 
     [McpServerTool(Name = "read_folder", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Rozdział lub folder ze wszystkimi dokumentami, w kolejności bindera, jako Markdown.")]
+    [Description("A chapter or folder with all its documents, in binder order, as Markdown.")]
     public string ReadFolder(
-        [Description("UUID, tytuł albo ścieżka folderu")] string folder,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("UUID, title or path of the folder")] string folder,
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var text = new StringBuilder();
         Append(project.Find(folder), 1);
@@ -53,13 +53,13 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
     });
 
     [McpServerTool(Name = "search", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Szuka dosłownego tekstu w tytułach, treści, synopsach, notatkach, komentarzach i przypisach. Zwraca akapity z lokalizacją.")]
+    [Description("Searches for literal text in titles, content, synopses, notes, comments and footnotes. Returns paragraphs with their location.")]
     public string Search(
-        [Description("Szukany tekst")] string query,
+        [Description("Text to search for")] string query,
         [Description(ScopeDescription)] string scope = "all",
-        [Description("Rozróżniaj wielkość liter")] bool caseSensitive = false,
-        [Description("Ile akapitów kontekstu przed trafieniem i po nim")] int contextParagraphs = 0,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("Match case")] bool caseSensitive = false,
+        [Description("How many paragraphs of context before and after a match")] int contextParagraphs = 0,
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var needle = Required(query, nameof(query)).Normalize(NormalizationForm.FormC);
         var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
@@ -94,18 +94,18 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
             }
         }
 
-        return Page(text.Insert(0, $"Akapitów z „{query}”: {hits}\n"), page);
+        return Page(text.Insert(0, $"Paragraphs with “{query}”: {hits}\n"), page);
     });
 
     [McpServerTool(Name = "find_mentions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Wszystkie zdania z danym terminem, do sprawdzania spójności postaci, miejsc i nazw. Obejmuje końcówki odmiany " +
-        "(Borys → Borysem), ale nie zmianę tematu słowa (łódź → łodzi): wtedy podaj sam wspólny początek albo szukaj każdej formy osobno.")]
+    [Description("All sentences with a given term, for checking the consistency of characters, places and names. Covers inflected endings " +
+        "(Borys → Borysem), but not changes of the word stem (łódź → łodzi): in that case give only the common beginning or search for each form separately.")]
     public string FindMentions(
-        [Description("Imię, nazwa albo początek słowa")] string term,
+        [Description("A name or the beginning of a word")] string term,
         [Description(ScopeDescription)] string scope = "all",
-        [Description("Tylko dokładnie to słowo, bez końcówek")] bool wholeWord = false,
-        [Description("Rozróżniaj wielkość liter")] bool caseSensitive = false,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("Only this exact word, without endings")] bool wholeWord = false,
+        [Description("Match case")] bool caseSensitive = false,
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var pattern = TextTools.MentionPattern(Required(term, nameof(term)), wholeWord, caseSensitive);
         var text = new StringBuilder();
@@ -123,18 +123,18 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
             }
         }
 
-        return Page(text.Insert(0, $"Zdań z „{term}”: {hits}\n"), page);
+        return Page(text.Insert(0, $"Sentences with “{term}”: {hits}\n"), page);
     });
 
     [McpServerTool(Name = "word_counts", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Liczba słów w dokumentach i suma. Liczy jak pasek pod edytorem Scrivenera; okno Statystyki daje nieco inne wartości.")]
+    [Description("Word counts of documents and their total. Counts like the bar under Scrivener's editor; the Statistics window gives slightly different values.")]
     public string WordCounts(
         [Description(ScopeDescription)] string scope = "draft",
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var counts = InScope(project, scope).Select(i => (Item: i, Words: project.CountWords(i))).ToList();
-        var text = new StringBuilder($"Razem: {counts.Sum(c => c.Words)} słów");
-        text.Append(CultureInfo.InvariantCulture, $" (z włączoną kompilacją: {counts.Where(c => c.Item.IncludeInCompile).Sum(c => c.Words)})\n\n");
+        var text = new StringBuilder($"Total: {counts.Sum(c => c.Words)} words");
+        text.Append(CultureInfo.InvariantCulture, $" (included in compile: {counts.Where(c => c.Item.IncludeInCompile).Sum(c => c.Words)})\n\n");
         text.AppendJoin('\n', counts.Where(c => c.Words > 0).Select(c => $"- {c.Item.Path}: {c.Words}"));
         return Page(text, page);
     });
@@ -149,13 +149,13 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
 
     private static IEnumerable<(string Place, string Text)> Texts(ScrivenerProject project, BinderItem item)
     {
-        yield return ("tytuł", item.Title);
-        yield return ("treść", project.ReadContent(item).PlainText);
-        yield return ("synopsa", project.ReadSynopsis(item));
-        yield return ("notatki", project.ReadNotes(item).PlainText);
+        yield return ("title", item.Title);
+        yield return ("content", project.ReadContent(item).PlainText);
+        yield return ("synopsis", project.ReadSynopsis(item));
+        yield return ("notes", project.ReadNotes(item).PlainText);
         foreach (var comment in project.ReadComments(item).Values)
         {
-            yield return (comment.IsFootnote ? "przypis" : "komentarz", comment.Text);
+            yield return (comment.IsFootnote ? "footnote" : "comment", comment.Text);
         }
     }
 
@@ -163,11 +163,11 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
         StringBuilder text, ScrivenerProject project, BinderItem item, string heading, bool includeSynopsis, bool includeNotes)
     {
         text.Append(CultureInfo.InvariantCulture, $"{heading} {item.Title}\n\n");
-        Section("Synopsa", includeSynopsis ? project.ReadSynopsis(item) : "");
+        Section("Synopsis", includeSynopsis ? project.ReadSynopsis(item) : "");
         // Otherwise a PDF or an image would look like an empty document.
         Section(null, item.HasReadableText ? "" : $"_{item.Type} file: this server does not read its content._");
         Section(null, project.ReadContent(item).ToMarkdown(project.ReadComments(item)));
-        Section("Notatki", includeNotes ? project.ReadNotes(item).ToMarkdown() : "");
+        Section("Notes", includeNotes ? project.ReadNotes(item).ToMarkdown() : "");
 
         void Section(string? title, string content)
         {
@@ -179,7 +179,7 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
     }
 
     private static string Required(string value, string name) =>
-        string.IsNullOrWhiteSpace(value) ? throw new ScrivenerException($"Parametr {name} nie może być pusty.") : value;
+        string.IsNullOrWhiteSpace(value) ? throw new ScrivenerException($"The parameter {name} must not be empty.") : value;
 
     private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, options.Value.MaxResultChars);
 }

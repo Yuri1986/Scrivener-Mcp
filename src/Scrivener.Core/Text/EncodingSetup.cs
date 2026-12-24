@@ -3,8 +3,8 @@ using System.Text;
 namespace Scrivener.Core.Text;
 
 /// <summary>
-/// Rejestruje <see cref="CodePagesEncodingProvider"/>, żeby dekodować RTF zapisany w stronach
-/// kodowych Windows (np. 1250, 1252). Wywołanie jest idempotentne i bezpieczne wątkowo.
+/// Registers <see cref="CodePagesEncodingProvider"/> to decode RTF saved in Windows code pages
+/// (e.g. 1250, 1252). The call is idempotent and thread-safe.
 /// </summary>
 public static class EncodingSetup
 {
@@ -18,7 +18,7 @@ public static class EncodingSetup
         }
     }
 
-    /// <summary>Zwraca kodowanie dla strony kodowej (np. z <c>\ansicpg1250</c>).</summary>
+    /// <summary>Returns the encoding of a code page (e.g. from <c>\ansicpg1250</c>).</summary>
     public static Encoding GetCodePage(int codePage)
     {
         EnsureRegistered();

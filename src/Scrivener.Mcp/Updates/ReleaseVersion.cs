@@ -5,7 +5,7 @@ using Scrivener.Core;
 
 namespace Scrivener.Mcp.Updates;
 
-/// <summary>Rodzaj wydania. Kolejność ma znaczenie: przy tym samym X.Y.Z wyższy rodzaj jest nowszą wersją.</summary>
+/// <summary>Kind of release. The order matters: with the same X.Y.Z, a higher kind is a newer version.</summary>
 internal enum ReleaseKind
 {
     Local,
@@ -14,17 +14,17 @@ internal enum ReleaseKind
     Stable,
 }
 
-/// <summary>Numer wersji z docs/RELEASING.md: X.Y.Z, X.Y.Z-rc.N albo X.Y.Z-dev.N.</summary>
+/// <summary>Version number from docs/RELEASING.md: X.Y.Z, X.Y.Z-rc.N or X.Y.Z-dev.N.</summary>
 internal sealed partial record ReleaseVersion(int Major, int Minor, int Patch, ReleaseKind Kind, int Number) : IComparable<ReleaseVersion>
 {
-    /// <summary>Wersja działającego serwera. Build lokalny albo próbny (0.0.0-local) jest starszy od każdego wydania.</summary>
+    /// <summary>Version of the running server. A local or trial build (0.0.0-local) is older than any release.</summary>
     public static ReleaseVersion Running { get; } = TryParse(RunningText) ?? new(0, 0, 0, ReleaseKind.Local, 0);
 
-    /// <summary>Wersja działającego serwera bez identyfikatora commita.</summary>
+    /// <summary>Version of the running server without the commit identifier.</summary>
     public static string RunningText =>
         (typeof(ReleaseVersion).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?").Split('+')[0];
 
-    /// <summary>Przyjmuje też tag (v1.2.3) i wersję z identyfikatorem commita po „+”. Inny zapis daje <c>null</c>.</summary>
+    /// <summary>Also accepts a tag (v1.2.3) and a version with a commit identifier after "+". Any other form gives <c>null</c>.</summary>
     public static ReleaseVersion? TryParse(string? text)
     {
         var match = Pattern().Match(text?.Trim() ?? "");
@@ -40,15 +40,15 @@ internal sealed partial record ReleaseVersion(int Major, int Minor, int Patch, R
     }
 
     public static ReleaseVersion Parse(string? text) => TryParse(text)
-        ?? throw new ScrivenerException($"„{text}” nie jest numerem wersji. Przykłady: 1.2.0, 1.2.0-rc.1, 1.2.1-dev.3.");
+        ?? throw new ScrivenerException($"“{text}” is not a version number. Examples: 1.2.0, 1.2.0-rc.1, 1.2.1-dev.3.");
 
-    /// <summary>Najniższy rodzaj wydań, o których ma mówić kanał: stable, rc (także stabilne) albo dev (wszystkie).</summary>
+    /// <summary>The lowest kind of release a channel covers: stable, rc (stable ones too) or dev (all).</summary>
     public static ReleaseKind ParseChannel(string? channel) => channel?.Trim().ToLowerInvariant() switch
     {
         null or "" or "stable" => ReleaseKind.Stable,
         "rc" => ReleaseKind.Rc,
         "dev" => ReleaseKind.Dev,
-        _ => throw new ScrivenerException($"Nieznany kanał aktualizacji „{channel}”. Dozwolone: stable, rc, dev."),
+        _ => throw new ScrivenerException($"Unknown update channel “{channel}”. Allowed: stable, rc, dev."),
     };
 
     public int CompareTo(ReleaseVersion? other) => other is null
@@ -59,7 +59,7 @@ internal sealed partial record ReleaseVersion(int Major, int Minor, int Patch, R
 
     public override string ToString() => Kind switch
     {
-        ReleaseKind.Local => "lokalna",
+        ReleaseKind.Local => "local",
         ReleaseKind.Stable => $"{Major}.{Minor}.{Patch}",
         ReleaseKind.Rc => $"{Major}.{Minor}.{Patch}-rc.{Number}",
         _ => $"{Major}.{Minor}.{Patch}-dev.{Number}",

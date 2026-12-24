@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Przygotowanie środowiska w chmurze (kontener Linux): .NET 10 SDK + dotnet restore.
-# Idempotentny: jeśli SDK 10.x już jest, tylko przywraca pakiety.
+# Prepares the cloud environment (Linux container): .NET 10 SDK + dotnet restore.
+# Idempotent: if SDK 10.x is already there, it only restores the packages.
 #
-# Kolejność źródeł SDK:
-#   1. oficjalny dotnet-install.sh (kanał 10.0) z builds.dotnet.microsoft.com,
-#   2. pakiet dotnet-sdk-10.0 z archiwum Ubuntu (apt), gdy (1) jest niedostępne.
-# Wymagany dostęp sieciowy: patrz README, sekcja "Rozwój w chmurze".
+# SDK sources, in order:
+#   1. the official dotnet-install.sh (channel 10.0) from builds.dotnet.microsoft.com,
+#   2. the dotnet-sdk-10.0 package from the Ubuntu archive (apt), when (1) is unavailable.
+# Required network access: see README, section "Development in the cloud".
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,9 +24,9 @@ if [[ -x "${DOTNET_LOCAL}/dotnet" ]]; then
 fi
 
 if has_sdk10; then
-  echo "[cloud-setup] .NET SDK 10 już zainstalowany: $(dotnet --version)"
+  echo "[cloud-setup] .NET SDK 10 already installed: $(dotnet --version)"
 else
-  echo "[cloud-setup] Instaluję .NET SDK 10..."
+  echo "[cloud-setup] Installing .NET SDK 10..."
   installed=0
   tmp_script="$(mktemp)"
   if curl -fsSL --max-time 60 https://builds.dotnet.microsoft.com/dotnet/scripts/v1/dotnet-install.sh -o "${tmp_script}"; then
@@ -35,7 +35,7 @@ else
       installed=1
     fi
   else
-    echo "[cloud-setup] dotnet-install.sh niedostępny (sieć?). Próbuję apt."
+    echo "[cloud-setup] dotnet-install.sh unavailable (network?). Trying apt."
   fi
   rm -f "${tmp_script}"
 
@@ -47,10 +47,10 @@ else
   fi
 
   if ! has_sdk10; then
-    echo "[cloud-setup] BŁĄD: nie udało się zainstalować .NET SDK 10. Sprawdź listę dozwolonych domen (README)." >&2
+    echo "[cloud-setup] ERROR: could not install .NET SDK 10. Check the list of allowed domains (README)." >&2
     exit 1
   fi
-  echo "[cloud-setup] Zainstalowano .NET SDK $(dotnet --version)"
+  echo "[cloud-setup] Installed .NET SDK $(dotnet --version)"
 fi
 
 if [[ -x "${DOTNET_LOCAL}/dotnet" ]] && ! grep -q '.dotnet' "${HOME}/.bashrc" 2>/dev/null; then
@@ -62,4 +62,4 @@ done
 
 cd "${REPO_ROOT}"
 dotnet restore ScrivenerMcp.slnx
-echo "[cloud-setup] Gotowe. Dalej: dotnet build && dotnet test"
+echo "[cloud-setup] Done. Next: dotnet build && dotnet test"

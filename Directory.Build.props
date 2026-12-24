@@ -1,8 +1,8 @@
 <Project>
   <!--
-    Wspólne ustawienia wszystkich projektów.
-    Celujemy w net10.0 (nie net10.0-windows), żeby build i testy działały w kontenerze Linux.
-    RuntimeIdentifier (win-x64) ustawiany wyłącznie przy publikacji (publish.ps1 / CI).
+    Settings shared by all projects.
+    The target is net10.0 (not net10.0-windows), so that the build and tests work in a Linux container.
+    RuntimeIdentifier (win-x64) is set only when publishing (publish.ps1 / CI).
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -13,7 +13,7 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Brak dokumentacji XML na publicznych typach nie jest błędem na tym etapie. -->
+    <!-- Missing XML documentation on public types is not an error at this stage. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <InvariantGlobalization>false</InvariantGlobalization>
     <Deterministic>true</Deterministic>

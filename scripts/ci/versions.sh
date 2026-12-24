@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# Numery wersji (docs/RELEASING.md). Trzy rodzaje wydań, każde pod tagiem v<wersja>:
-#   stable  vX.Y.Z         ręcznie (Actions → Release)
-#   rc      vX.Y.Z-rc.N    ręcznie (Actions → Release)
-#   dev     vX.Y.Z-dev.N   automatycznie, w przebiegu nocnym (nightly.yml)
+# Version numbers (docs/RELEASING.md). Three kinds of release, each under the tag v<version>:
+#   stable  vX.Y.Z         manually (Actions → Release)
+#   rc      vX.Y.Z-rc.N    manually (Actions → Release)
+#   dev     vX.Y.Z-dev.N   automatically, in the nightly run (nightly.yml)
 #
-#   scripts/ci/versions.sh kind <wersja>
-#       Wypisuje stable, rc albo dev. Kod 1 dla innego sufiksu i dla tekstu, który nie jest wersją.
-#   <tagi> | scripts/ci/versions.sh next-dev [<następna wersja>]
-#       Wersja następnego buildu nocnego. X.Y.Z to najwyższa z: ostatnia stabilna z numerem poprawki + 1; najnowsze
-#       rc lub dev powyżej niej; podana następna wersja, jeśli jest wyższa niż stabilna. N to najwyższe istniejące N + 1.
-#   <tagi> | scripts/ci/versions.sh next-release <X.Y.Z> <stable|rc>
-#       Wersja ręcznego wydania: X.Y.Z albo X.Y.Z-rc.N z następnym wolnym N. Kod 1 z komunikatem, gdy stabilna X.Y.Z
-#       już istnieje albo X.Y.Z jest niższa niż ostatnia stabilna.
-#   <tagi> | scripts/ci/versions.sh prune <tag>
-#       Tagi do usunięcia po wydaniu <tag>: dla stabilnej wszystkie rc i dev nie wyższe od niej, dla rc i dev nic.
-#   <tagi> | scripts/ci/versions.sh notes-base <tag>
-#       Tag, od którego liczą się informacje o wydaniu: poprzednie wydanie tego samego rodzaju i tej samej X.Y.Z,
-#       a gdy go nie ma, ostatnia niższa stabilna. Pusto oznacza historię od początku projektu.
+#   scripts/ci/versions.sh kind <version>
+#       Prints stable, rc or dev. Code 1 for any other suffix and for text that is not a version.
+#   <tags> | scripts/ci/versions.sh next-dev [<next version>]
+#       Version of the next nightly build. X.Y.Z is the highest of: the last stable with patch + 1; the newest
+#       rc or dev above it; the given next version, if higher than the stable. N is the highest existing N + 1.
+#   <tags> | scripts/ci/versions.sh next-release <X.Y.Z> <stable|rc>
+#       Version of a manual release: X.Y.Z or X.Y.Z-rc.N with the next free N. Code 1 with a message when the stable
+#       X.Y.Z already exists or X.Y.Z is lower than the last stable.
+#   <tags> | scripts/ci/versions.sh prune <tag>
+#       Tags to delete after releasing <tag>: for a stable, every rc and dev not above it; for rc and dev, nothing.
+#   <tags> | scripts/ci/versions.sh notes-base <tag>
+#       Tag from which the release notes count: the previous release of the same kind and the same X.Y.Z or,
+#       if there is none, the last lower stable. Empty means the history from the start of the project.
 #
-# <tagi>: po jednym w wierszu na stdin, w dowolnej kolejności.
+# <tags>: one per line on stdin, in any order.
 set -euo pipefail
 
 core_re='[0-9]+\.[0-9]+\.[0-9]+'
@@ -34,16 +34,16 @@ kind() {
 
 core_of() { local v="${1#v}"; echo "${v%%-*}"; }
 
-# Najwyższy z argumentów X.Y.Z (puste są pomijane).
+# The highest of the X.Y.Z arguments (empty ones are skipped).
 max_core() { printf '%s\n' "$@" | { grep -E "^${core_re}$" || true; } | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1; }
 
-# Kod 0, gdy $1 jest wyższe niż $2.
+# Code 0 when $1 is higher than $2.
 core_gt() { [ "$1" != "$2" ] && [ "$(max_core "$1" "$2")" = "$1" ]; }
 
 next_dev() {
   local next="${1:-}" tags stable_max base rc_max candidates core n
   if [ -n "$next" ] && ! [[ "$next" =~ ^${core_re}$ ]]; then
-    echo "następna wersja „${next}” nie ma postaci X.Y.Z" >&2
+    echo "next version '${next}' is not of the form X.Y.Z" >&2
     return 1
   fi
   tags="$(cat)"
@@ -62,18 +62,18 @@ next_dev() {
 next_release() {
   local core="${1#v}" want="$2" tags stable_max n
   if ! [[ "$core" =~ ^${core_re}$ ]]; then
-    echo "„${1}” nie ma postaci X.Y.Z (trzy liczby bez sufiksu; -rc.N doda wybrany rodzaj)" >&2
+    echo "'${1}' is not of the form X.Y.Z (three numbers without a suffix; the chosen kind adds -rc.N)" >&2
     return 1
   fi
-  case "$want" in stable|rc) ;; *) echo "rodzaj „${want}” to nie stable ani rc (dev powstają w przebiegu nocnym)" >&2; return 1 ;; esac
+  case "$want" in stable|rc) ;; *) echo "kind '${want}' is neither stable nor rc (dev builds come from the nightly run)" >&2; return 1 ;; esac
   tags="$(cat)"
   if grep -qxF "v$core" <<< "$tags"; then
-    echo "wersja $core jest już wydana jako stabilna, podaj wyższą" >&2
+    echo "version $core is already released as stable, give a higher one" >&2
     return 1
   fi
   stable_max="$(max_core $(printf '%s\n' "$tags" | grep -E "^v${core_re}$" | sed 's/^v//' || true))"
   if [ -n "$stable_max" ] && core_gt "$stable_max" "$core"; then
-    echo "wersja $core jest niższa niż ostatnia stabilna $stable_max, podaj wyższą" >&2
+    echo "version $core is lower than the last stable $stable_max, give a higher one" >&2
     return 1
   fi
   if [ "$want" = stable ]; then echo "$core"; return 0; fi
@@ -83,7 +83,7 @@ next_release() {
 
 prune() {
   local tag="$1" new_kind new_core t k
-  new_kind="$(kind "$tag")" || { echo "„${tag}” nie jest tagiem stable, rc ani dev" >&2; return 1; }
+  new_kind="$(kind "$tag")" || { echo "'${tag}' is not a stable, rc or dev tag" >&2; return 1; }
   new_core="$(core_of "$tag")"
   while read -r t; do
     [ -z "$t" ] || [ "$t" = "$tag" ] && continue
@@ -100,7 +100,7 @@ prune() {
 
 notes_base() {
   local tag="$1" want core n t k best_n="" stable_max=""
-  want="$(kind "$tag")" || { echo "„${tag}” nie jest tagiem stable, rc ani dev" >&2; return 1; }
+  want="$(kind "$tag")" || { echo "'${tag}' is not a stable, rc or dev tag" >&2; return 1; }
   core="$(core_of "$tag")"
   n="${tag##*.}"
   while read -r t; do

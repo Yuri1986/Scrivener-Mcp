@@ -10,56 +10,56 @@ using Scrivener.Wiki;
 
 namespace Scrivener.Mcp.Tools;
 
-/// <summary>Wymiana artykułów między wiki a projektem.</summary>
+/// <summary>Exchange of articles between the wiki and the project.</summary>
 [McpServerToolType]
 public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiReminder reminder, IOptions<ServerOptions> options)
 {
-    private const string Requirements = " Wymaga AllowWrites=true i projektu zamkniętego w Scrivenerze. Można cofnąć przez undo_last_change.";
-    private const string DocumentDescription = "UUID, tytuł albo ścieżka w binderze";
+    private const string Requirements = " Requires AllowWrites=true and the project closed in Scrivener. Can be undone with undo_last_change.";
+    private const string DocumentDescription = "UUID, title or path in the binder";
 
     [McpServerTool(Name = "import_from_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Tworzy w projekcie dokument z artykułu wiki (w folderze WikiFolderTitle) i wiąże go z artykułem. " +
-        "Streszczenie staje się synopsą, a tagi keywordami. Linki do artykułów, które są już w projekcie, stają się klikalne. W artykule przybywa tylko blok scrivener we front-matter." + Requirements)]
+    [Description("Creates a document in the project from a wiki article (in the WikiFolderTitle folder) and links it to the article. " +
+        "The summary becomes the synopsis, and the tags become keywords. Links to articles that are already in the project become clickable. Only the scrivener block in front matter is added to the article." + Requirements)]
     public ImportSummary Import(
-        [Description("Ścieżka artykułu względem katalogu wiki, np. Postacie/Ala.md")] string wikiPath,
-        [Description("Podfolder w folderze wiki w binderze: UUID, tytuł albo ścieżka. Nieznany tytuł tworzy podfolder")] string? parent = null) =>
+        [Description("Article path relative to the wiki directory, e.g. Characters/Ala.md")] string wikiPath,
+        [Description("Subfolder in the wiki folder of the binder: UUID, title or path. An unknown title creates a subfolder")] string? parent = null) =>
         Use((project, store) =>
         {
             var result = ImportSummary.From(exchange.Import(project, store, wikiPath, parent));
-            // Nowy artykuł może być celem linków w dokumentach zaimportowanych wcześniej.
+            // The new article may be a link target in documents imported earlier.
             return result with { Reminder = reminder.Pending(project) };
         });
 
     [McpServerTool(Name = "export_to_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Tworzy nowy artykuł wiki z dokumentu spoza manuskryptu i wiąże go z dokumentem. Istniejącego artykułu nie nadpisuje." + Requirements)]
+    [Description("Creates a new wiki article from a document outside the manuscript and links the two. Does not overwrite an existing article." + Requirements)]
     public ExportResult Export(
         [Description(DocumentDescription)] string document,
-        [Description("Ścieżka nowego artykułu; puste = tytuł dokumentu w głównym katalogu wiki")] string? wikiPath = null) =>
+        [Description("Path of the new article; empty = the document title in the main wiki directory")] string? wikiPath = null) =>
         Use((project, store) => exchange.Export(project, store, document, wikiPath));
 
     [McpServerTool(Name = "unlink", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Usuwa powiązanie dokumentu z artykułem wiki. Treść zostaje po obu stronach." + Requirements)]
+    [Description("Removes the link between a document and its wiki article. The content stays on both sides." + Requirements)]
     public ExportResult Unlink([Description(DocumentDescription)] string document) =>
         Use((project, store) => exchange.Unlink(project, store, document));
 
     [McpServerTool(Name = "link_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Stan powiązań z wiki: zsynchronizowane, do pull (zmieniła się wiki), do świadomego push (zmienił się Scrivener), konflikt, zerwane.")]
+    [Description("State of the links to the wiki: in sync, to pull (the wiki changed), to push deliberately (Scrivener changed), conflict, broken.")]
     public string Status(
-        [Description(DocumentDescription + "; puste = wszystkie")] string? document = null,
-        [Description("Ścieżka artykułu, zamiast dokumentu")] string? wikiPath = null,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => Use((project, store) =>
+        [Description(DocumentDescription + "; empty = all")] string? document = null,
+        [Description("Article path, instead of a document")] string? wikiPath = null,
+        [Description("Page number of the result, from 1")] int page = 1) => Use((project, store) =>
     {
         var pairs = sync.Status(project, store, document, wikiPath);
-        var text = new StringBuilder($"Powiązań: {pairs.Count}\n");
+        var text = new StringBuilder($"Links: {pairs.Count}\n");
         foreach (var group in pairs.GroupBy(p => p.State).OrderByDescending(g => g.Key))
         {
             text.Append("\n## ").Append(group.Key switch
             {
-                LinkState.Synced => "Zsynchronizowane",
-                LinkState.Pull => "Do pull (zmieniła się wiki)",
-                LinkState.Push => "Do świadomego push (zmienił się Scrivener)",
-                LinkState.Conflict => "Konflikt (zmieniły się obie strony)",
-                _ => "Zerwane powiązanie",
+                LinkState.Synced => "In sync",
+                LinkState.Pull => "To pull (the wiki changed)",
+                LinkState.Push => "To push deliberately (Scrivener changed)",
+                LinkState.Conflict => "Conflict (both sides changed)",
+                _ => "Broken link",
             }).Append('\n').AppendJoin("", group.Select(p => $"- {p.Document} ↔ {p.WikiPath}{(p.Detail.Length > 0 ? $" — {p.Detail}" : "")}\n"));
         }
 
@@ -67,16 +67,16 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
     });
 
     [McpServerTool(Name = "pull_from_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Aktualizuje powiązany dokument z artykułu wiki: treść, synopsę i keywordy. Podaj document albo all=true. " +
-        "Gdy zmieniły się obie strony, niczego nie nadpisuje, tylko zapisuje wersję ze Scrivenera obok artykułu i pokazuje różnicę." + Requirements)]
+    [Description("Updates a linked document from its wiki article: content, synopsis and keywords. Give document or all=true. " +
+        "When both sides have changed, it overwrites nothing, only saves the version from Scrivener next to the article and shows the difference." + Requirements)]
     public string Pull(
         [Description(DocumentDescription)] string? document = null,
-        [Description("true = wszystkie dokumenty, których artykuł się zmienił albo których wygląd można odświeżyć")] bool all = false,
-        [Description("true odrzuca zmiany zrobione w Scrivenerze; tylko za zgodą autora i tylko dla jednego dokumentu. Przy zgodnych stronach wczytuje artykuł jeszcze raz, np. po podmianie pliku obrazu")] bool force = false) => Use((project, store) =>
+        [Description("true = all documents whose article has changed or whose look can be refreshed")] bool all = false,
+        [Description("true discards the changes made in Scrivener; only with the author's consent and only for one document. When both sides match, loads the article again, e.g. after an image file was replaced")] bool force = false) => Use((project, store) =>
     {
         if (all == !string.IsNullOrWhiteSpace(document) || (all && force))
         {
-            throw new ScrivenerException("Podaj document albo all=true. Parametr force działa tylko z document.");
+            throw new ScrivenerException("Give document or all=true. The force parameter works only with document.");
         }
 
         if (!all)
@@ -94,24 +94,24 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
             }
             catch (ScrivenerException e)
             {
-                // Odmowa dla jednego dokumentu nie zatrzymuje pozostałych; wcześniejsze są już zapisane.
+                // A refusal for one document does not stop the others; the earlier ones are already written.
                 outcome = e.Message;
             }
 
             text.Append("- ").Append(pair.Document).Append(" ↔ ").Append(pair.WikiPath).Append(": ").Append(outcome).Append('\n');
         }
 
-        return text.Length > 0 ? Shortened(text.ToString().TrimEnd()) : "Nie ma nic do pobrania z wiki.";
+        return text.Length > 0 ? Shortened(text.ToString().TrimEnd()) : "There is nothing to pull from the wiki.";
     });
 
     [McpServerTool(Name = "push_to_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Przenosi zmiany z dokumentu do istniejącego artykułu wiki. Wiki jest źródłem prawdy, więc najpierw wywołaj bez confirm, " +
-        "pokaż autorowi podgląd i dopiero po jego zgodzie powtórz z confirm=true. Niezmienione akapity zachowują zapis z wiki." + Requirements)]
+    [Description("Transfers changes from a document to its existing wiki article. The wiki is the source of truth, so call it without confirm first, " +
+        "show the author the preview and repeat with confirm=true only once they agree. Unchanged paragraphs keep their form from the wiki." + Requirements)]
     public string Push(
         [Description(DocumentDescription)] string document,
-        [Description("false = tylko podgląd; true = zapis, za zgodą autora")] bool confirm = false,
-        [Description("true odrzuca zmiany zrobione w wiki; tylko za zgodą autora")] bool force = false,
-        [Description("Numer strony podglądu, od 1")] int page = 1) =>
+        [Description("false = preview only; true = write, with the author's consent")] bool confirm = false,
+        [Description("true discards the changes made in the wiki; only with the author's consent")] bool force = false,
+        [Description("Page number of the preview, from 1")] int page = 1) =>
         Use((project, store) =>
         {
             var result = sync.Push(project, store, document, confirm, force);
@@ -120,13 +120,13 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
 
     private string Describe(SyncResult result) => Shortened(Text(result));
 
-    /// <summary>Wynik zapisu nie ma stron: prośba o następną powtórzyłaby zapis.</summary>
+    /// <summary>The result of a write has no pages: asking for the next one would repeat the write.</summary>
     private string Shortened(string text) => text.Length <= options.Value.MaxResultChars
         ? text
-        : text[..options.Value.MaxResultChars] + "\n… (skrócono; całość jest w dzienniku zmian)";
+        : text[..options.Value.MaxResultChars] + "\n… (shortened; the whole text is in the change journal)";
 
     private static string Text(SyncResult result) =>
-        $"{result.Document} ↔ {result.WikiPath}\n{result.Outcome}" + (result.Difference.Length > 0 ? $"\n\nZmiany w artykule:\n{result.Difference}" : "");
+        $"{result.Document} ↔ {result.WikiPath}\n{result.Outcome}" + (result.Difference.Length > 0 ? $"\n\nChanges in the article:\n{result.Difference}" : "");
 
     private T Use<T>(Func<Core.Project.ScrivenerProject, IWikiStore, T> operation) =>
         wiki.Use(store => session.Use(project => operation(project, store)));

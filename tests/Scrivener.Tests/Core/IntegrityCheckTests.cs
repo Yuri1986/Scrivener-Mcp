@@ -13,7 +13,7 @@ public sealed class IntegrityCheckTests : IDisposable
 
     public IntegrityCheckTests()
     {
-        // Git nie przechowuje pustych katalogów, które Scrivener tworzy dla pustych dokumentów.
+        // Git does not store the empty directories that Scrivener creates for empty documents.
         foreach (var item in files.Open().Items(includeTrash: true).Where(i => i.Parent is not null))
         {
             Directory.CreateDirectory(files.DataFile(item.Id, ""));
@@ -46,7 +46,7 @@ public sealed class IntegrityCheckTests : IDisposable
     [Fact]
     public void DuplicateUuid()
     {
-        // Scena 2 i 3a wskazują to samo; po Scenie 3a zostaje osierocony katalog.
+        // Scene 2 and 3a point to the same content; an orphaned directory is left of Scene 3a.
         EditBinder(xml => Element(xml, TestProject.Scene3A).SetAttributeValue("UUID", TestProject.Scene2));
 
         var problems = Check();
@@ -54,12 +54,12 @@ public sealed class IntegrityCheckTests : IDisposable
         Assert.Equal(2, problems.Count);
         Assert.Equal(ProblemSeverity.Error, problems[0].Severity);
         Assert.Contains("Scena 3a: Wspomnienie", problems[0].Message, StringComparison.Ordinal);
-        Assert.Contains($"Osierocony katalog Files/Data/{TestProject.Scene3A}", problems[1].Message, StringComparison.Ordinal);
+        Assert.Contains($"Orphaned directory Files/Data/{TestProject.Scene3A}", problems[1].Message, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(null, "nie ma UUID")]
-    [InlineData("../../x", "nieprawidłowy UUID")]
+    [InlineData(null, "has no UUID")]
+    [InlineData("../../x", "invalid UUID")]
     public void MissingOrInvalidUuid(string? value, string expected)
     {
         EditBinder(xml => Element(xml, TestProject.Scene3A).SetAttributeValue("UUID", value));
@@ -72,7 +72,7 @@ public sealed class IntegrityCheckTests : IDisposable
     {
         EditBinder(xml => xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("Type") == "DraftFolder").SetAttributeValue("Type", "Folder"));
 
-        // Zwykły folder musi mieć katalog danych, więc jest też druga uwaga.
+        // An ordinary folder must have a data directory, so there is a second warning too.
         Assert.Contains(Check(), p => p.Severity == ProblemSeverity.Error && p.Message.Contains("DraftFolder", StringComparison.Ordinal));
     }
 
@@ -81,7 +81,7 @@ public sealed class IntegrityCheckTests : IDisposable
     {
         File.Delete(files.DataFile(TestProject.Scene2, "notes.rtf"));
 
-        AssertProblem(ProblemSeverity.Error, "Scena 2", "brakuje pliku notes.rtf");
+        AssertProblem(ProblemSeverity.Error, "Scena 2", "the file notes.rtf is missing");
     }
 
     [Theory]
@@ -95,7 +95,7 @@ public sealed class IntegrityCheckTests : IDisposable
 
         var problems = Check();
 
-        // Drugi wpis to niezgodna suma kontrolna.
+        // The second entry is a checksum mismatch.
         Assert.Equal([ProblemSeverity.Error, ProblemSeverity.Warning], problems.Select(p => p.Severity));
         Assert.All(problems, p => Assert.Contains("Scena 1", p.Message, StringComparison.Ordinal));
     }
@@ -103,9 +103,9 @@ public sealed class IntegrityCheckTests : IDisposable
     [Fact]
     public void ChangedFile()
     {
-        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "Zmiana spoza Scrivenera");
+        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "A change from outside Scrivener");
 
-        AssertProblem(ProblemSeverity.Warning, "Scena 1", "synopsis.txt", "sumę kontrolną");
+        AssertProblem(ProblemSeverity.Warning, "Scena 1", "synopsis.txt", "checksum");
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class IntegrityCheckTests : IDisposable
     {
         Directory.Delete(files.DataFile(files.Open().Find("Rozdział 1 - Początek").Id, ""));
 
-        AssertProblem(ProblemSeverity.Warning, "Rozdział 1", "nie ma katalogu danych");
+        AssertProblem(ProblemSeverity.Warning, "Rozdział 1", "has no data directory");
     }
 
     [Fact]
@@ -136,9 +136,9 @@ public sealed class IntegrityCheckTests : IDisposable
         var problems = Check();
 
         Assert.Equal(3, problems.Count);
-        Assert.Contains("nie ma pliku z treścią", problems[0].Message, StringComparison.Ordinal);
-        Assert.Contains(problems, p => p.Message.Contains("Osierocone snapshoty (1)", StringComparison.Ordinal));
-        Assert.Contains(problems, p => p.Message.Contains("nie ma wpisu w index.xml", StringComparison.Ordinal));
+        Assert.Contains("content file is missing", problems[0].Message, StringComparison.Ordinal);
+        Assert.Contains(problems, p => p.Message.Contains("Orphaned snapshots (1)", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Message.Contains("has no entry in index.xml", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -16,8 +16,8 @@ env:
 
 jobs:
   windows:
-    # Jedyne miarodajne źródło informacji, czy wszystko działa (łącznie z testami WindowsOnly).
-    name: Windows (pełne testy)
+    # The only authoritative source on whether everything works (including the WindowsOnly tests).
+    name: Windows (full tests)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,7 +26,7 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Test skryptów CI
+      - name: Test CI scripts
         shell: bash
         run: for test in scripts/tests/*.test.sh; do echo "== $test"; "$test"; done
 
@@ -36,7 +36,7 @@ jobs:
       - name: Build
         run: dotnet build ScrivenerMcp.slnx --no-restore --configuration Release
 
-      - name: Test (wszystkie, łącznie z WindowsOnly)
+      - name: Test (all, including WindowsOnly)
         run: >
           dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release
           --report-xunit-trx --results-directory TestResults
@@ -60,5 +60,5 @@ jobs:
         with:
           name: ScrivenerMcp-win-x64
           path: publish/win-x64
-          # Do codziennego użytku są wydania z Nightly i Release, a miejsce na artefakty jest ograniczone.
+          # Nightly and Release provide the builds for daily use, and artifact storage is limited.
           retention-days: 7

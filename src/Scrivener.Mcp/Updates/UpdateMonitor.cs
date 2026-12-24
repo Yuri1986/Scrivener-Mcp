@@ -6,7 +6,7 @@ using Scrivener.Core.Configuration;
 namespace Scrivener.Mcp.Updates;
 
 /// <summary>
-/// Sprawdza w tle, czy jest nowa wersja, przy starcie i potem co 12 godzin. Brak sieci trafia tylko do logu: nie opóźnia startu ani narzędzi.
+/// Checks in the background for a new version, at the start and then every 12 hours. A missing network only reaches the log: it delays neither the start nor the tools.
 /// </summary>
 internal sealed partial class UpdateMonitor(Updater updater, IOptions<ServerOptions> options, ILogger<UpdateMonitor> logger) : BackgroundService
 {
@@ -19,10 +19,10 @@ internal sealed partial class UpdateMonitor(Updater updater, IOptions<ServerOpti
     /// <summary>Why the last check failed; <c>null</c> when it succeeded or has not finished yet.</summary>
     public string? Failure => failure;
 
-    /// <summary>Informacja o nowej wersji; <c>null</c>, gdy nie ma czego proponować.</summary>
+    /// <summary>Information about a new version; <c>null</c> when there is nothing to offer.</summary>
     public string? Notice => latest is { } release && updater.ShouldOffer(release) ? Describe(release) : null;
 
-    /// <summary>To samo co <see cref="Notice"/>, ale tylko raz po każdym sprawdzeniu, żeby nie powtarzać się przy każdym narzędziu.</summary>
+    /// <summary>The same as <see cref="Notice"/>, but only once after each check, so that it is not repeated with every tool.</summary>
     public string? TakeNotice() => Interlocked.Exchange(ref announced, 1) == 0 ? Notice : null;
 
     public async Task CheckAsync(CancellationToken cancellationToken)
@@ -50,7 +50,7 @@ internal sealed partial class UpdateMonitor(Updater updater, IOptions<ServerOpti
             {
                 await CheckAsync(stoppingToken).ConfigureAwait(false);
             }
-#pragma warning disable CA1031 // Wyjątek z usługi w tle zatrzymałby cały serwer.
+#pragma warning disable CA1031 // An exception from a background service would stop the whole server.
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
 #pragma warning restore CA1031
             {
@@ -64,12 +64,12 @@ internal sealed partial class UpdateMonitor(Updater updater, IOptions<ServerOpti
 
     private string Describe(Release release)
     {
-        var notes = release.Notes.ReplaceLineEndings("\n").Split("\n## Instalacja")[0].Trim();
+        var notes = release.Notes.ReplaceLineEndings("\n").Split("\n## Installation")[0].Trim();
         notes = notes.Length > MaxNotesChars ? notes[..MaxNotesChars] + "…" : notes;
-        return $"Jest nowa wersja serwera Scrivenera: {release.Version} (działa {updater.Running}). Powiedz o tym autorowi, streść zmiany i zapytaj, czy ją " +
-            $"zainstalować. Bez jego wyraźnej zgody nie wywołuj install_update.\n{release.Url}\n\n{notes}";
+        return $"There is a new version of the Scrivener server: {release.Version} (running: {updater.Running}). Tell the author, summarize the changes and ask whether to " +
+            $"install it. Do not call install_update without their explicit consent.\n{release.Url}\n\n{notes}";
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Nie sprawdzono, czy jest nowa wersja: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not check for a new version: {Reason}")]
     private static partial void LogFailure(ILogger logger, string reason);
 }

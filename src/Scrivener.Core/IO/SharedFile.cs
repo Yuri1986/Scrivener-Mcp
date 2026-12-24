@@ -1,8 +1,8 @@
 namespace Scrivener.Core.IO;
 
 /// <summary>
-/// Odczyt plików bez blokowania innych procesów (Scrivener, OneDrive, antywirus):
-/// zawsze <see cref="FileShare.ReadWrite"/> | <see cref="FileShare.Delete"/>.
+/// Reads files without locking out other processes (Scrivener, OneDrive, antivirus):
+/// always <see cref="FileShare.ReadWrite"/> | <see cref="FileShare.Delete"/>.
 /// </summary>
 public static class SharedFile
 {

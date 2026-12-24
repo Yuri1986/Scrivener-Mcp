@@ -6,7 +6,7 @@ using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
 
-/// <summary>Testy na prawdziwym projekcie ze Scrivenera 3.1.6 dla Windows.</summary>
+/// <summary>Tests on a real project from Scrivener 3.1.6 for Windows.</summary>
 public sealed class ScrivenerProjectTests : IDisposable
 {
     private readonly TestProject files = new();
@@ -58,7 +58,7 @@ public sealed class ScrivenerProjectTests : IDisposable
         Assert.Contains("ZAŻÓŁĆ GĘŚLĄ JAŹŃ. Znaki spoza polskiego: Ñandú, Straße, Привет, 日本語, 🙂.", text, StringComparison.Ordinal);
     }
 
-    /// <summary>Niezależne źródło: tekst, który sam Scrivener zapisał w search.indexes.</summary>
+    /// <summary>An independent source: the text that Scrivener itself saved in search.indexes.</summary>
     [Fact]
     public void ContentNotesAndSynopsis_MatchScrivenersOwnIndex()
     {
@@ -93,14 +93,14 @@ public sealed class ScrivenerProjectTests : IDisposable
         Assert.Contains("**łodzią**", markdown, StringComparison.Ordinal);
         Assert.Contains("[Gród](scrivlnk://8F400E8E-8CA0-4242-BDDF-41C785D81DAC)", markdown, StringComparison.Ordinal);
         Assert.Contains("Żmijowy.[^1]", markdown, StringComparison.Ordinal);
-        Assert.EndsWith("[^1]: Przypis: Przypis ąę: zmyślony.", markdown, StringComparison.Ordinal);
+        Assert.EndsWith("[^1]: Footnote: Przypis ąę: zmyślony.", markdown, StringComparison.Ordinal);
 
         markdown = project.ReadContent(scene2).ToMarkdown(project.ReadComments(scene2));
         Assert.Contains("[przykładowa strona](https://example.com/ąę)", markdown, StringComparison.Ordinal);
-        Assert.EndsWith("[Adnotacja: Adnotacja ółć]", markdown, StringComparison.Ordinal);
+        Assert.EndsWith("[Annotation: Adnotacja ółć]", markdown, StringComparison.Ordinal);
 
         markdown = project.ReadContent(scene3).ToMarkdown(project.ReadComments(scene3));
-        Assert.EndsWith("[^1]: Komentarz: Komentarz źdźbło.", markdown, StringComparison.Ordinal);
+        Assert.EndsWith("[^1]: Comment: Komentarz źdźbło.", markdown, StringComparison.Ordinal);
         Assert.Contains("\n\nAkapit z wcięciem", markdown, StringComparison.Ordinal);
     }
 
@@ -129,7 +129,7 @@ public sealed class ScrivenerProjectTests : IDisposable
     {
         var project = files.Open();
 
-        // 56: pasek pod edytorem; 119: writing.history z 2026-12-21.
+        // 56: the bar under the editor; 119: writing.history of 2026-12-21.
         Assert.Equal(56, project.CountWords(project.Find(TestProject.Scene1)));
         Assert.Equal(119, project.Items().Where(i => i.IsInDraft).Sum(project.CountWords));
     }
@@ -154,14 +154,14 @@ public sealed class ScrivenerProjectTests : IDisposable
         File.WriteAllText(files.ScrivxPath, File.ReadAllText(files.ScrivxPath).Replace("Scena 4: Pusta", "Scena 3a: Wspomnienie", StringComparison.Ordinal));
         var project = files.Open();
 
-        Assert.Contains("Nie znaleziono", Assert.Throws<ScrivenerException>(() => project.Find("brak")).Message, StringComparison.Ordinal);
+        Assert.Contains("not found", Assert.Throws<ScrivenerException>(() => project.Find("missing")).Message, StringComparison.Ordinal);
         Assert.Contains(TestProject.Scene3A, Assert.Throws<ScrivenerException>(() => project.Find("scena 3A: wspomnienie")).Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void ItemIdOutsideGuidFormat_NeverBecomesPath()
     {
-        File.WriteAllText(Path.Combine(files.DirectoryPath, "synopsis.txt"), "poza Data");
+        File.WriteAllText(Path.Combine(files.DirectoryPath, "synopsis.txt"), "outside Data");
         File.WriteAllText(files.ScrivxPath, File.ReadAllText(files.ScrivxPath).Replace(TestProject.Scene3A, "../..", StringComparison.Ordinal));
         var project = files.Open();
 

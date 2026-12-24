@@ -16,7 +16,7 @@ public sealed class SearchIndexTests : IDisposable
 
     public SearchIndexTests()
     {
-        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "kopie") };
+        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "backups") };
         writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter());
         editor = new ProjectEditor(writer, options, TimeProvider.System);
         project = files.Open();
@@ -56,7 +56,7 @@ public sealed class SearchIndexTests : IDisposable
     {
         editor.AppendNote(project, TestProject.Scene3A, "źródło", null);
         editor.SetCustomMetadata(project, TestProject.Scene3A, "Pora dnia", "świt");
-        editor.SetCustomMetadata(project, TestProject.Scene3A, "Gotowe", "tak");
+        editor.SetCustomMetadata(project, TestProject.Scene3A, "Gotowe", "yes");
         editor.SetSynopsis(project, TestProject.Scene3A, "s");
 
         var entry = Entry(TestProject.Scene3A)!;
@@ -85,20 +85,20 @@ public sealed class SearchIndexTests : IDisposable
     public void Undo_WorksAfterScrivenerRewroteIndex_AndKeepsItsOtherChanges()
     {
         var old = project.ReadSynopsis(project.Find(TestProject.Scene2));
-        editor.SetSynopsis(project, TestProject.Scene2, "nowa");
-        File.WriteAllText(IndexPath, File.ReadAllText(IndexPath).Replace("Opis zmyślonego grodu.", "Zmiana Scrivenera", StringComparison.Ordinal));
+        editor.SetSynopsis(project, TestProject.Scene2, "new");
+        File.WriteAllText(IndexPath, File.ReadAllText(IndexPath).Replace("Opis zmyślonego grodu.", "Change by Scrivener", StringComparison.Ordinal));
 
         writer.UndoLast(project);
 
         Assert.Equal(old, Entry(TestProject.Scene2)!.Element("Synopsis")!.Value);
-        Assert.Contains("Zmiana Scrivenera", File.ReadAllText(IndexPath), StringComparison.Ordinal);
+        Assert.Contains("Change by Scrivener", File.ReadAllText(IndexPath), StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("<ucięty")]
-    [InlineData("<Inny/>")]
+    [InlineData("<Other/>")]
     public void MissingOrBrokenIndex_DoesNotBlockWrite(string? content)
     {
         File.Delete(IndexPath);
@@ -107,7 +107,7 @@ public sealed class SearchIndexTests : IDisposable
             File.WriteAllText(IndexPath, content);
         }
 
-        Assert.NotNull(editor.SetSynopsis(project, TestProject.Scene2, "nowa").Entry);
+        Assert.NotNull(editor.SetSynopsis(project, TestProject.Scene2, "new").Entry);
         Assert.Equal(content, File.Exists(IndexPath) ? File.ReadAllText(IndexPath) : null);
     }
 }

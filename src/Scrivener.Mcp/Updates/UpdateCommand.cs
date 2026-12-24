@@ -6,8 +6,8 @@ using Scrivener.Core.Configuration;
 namespace Scrivener.Mcp.Updates;
 
 /// <summary>
-/// Aktualizacja z terminala, bez Claude i bez protokołu MCP. Działa niezależnie od CheckForUpdates i przy uszkodzonym appsettings.json,
-/// żeby dało się nią naprawić serwer, który nie wstaje. Tylko tutaj stdout służy do zwykłych komunikatów.
+/// Update from a terminal, without Claude and the MCP protocol. Works regardless of CheckForUpdates and with a damaged appsettings.json,
+/// so that it can repair a server that does not start. Only here does stdout carry ordinary messages.
 /// </summary>
 internal static class UpdateCommand
 {
@@ -16,13 +16,13 @@ internal static class UpdateCommand
     private const string UpdateArgument = "update";
 
     private const string Usage = """
-        Użycie:
-          ScrivenerMcp.exe update                    najnowsza wersja z kanału UpdateChannel w appsettings.json (domyślnie stable)
-          ScrivenerMcp.exe update --channel rc|dev   jednorazowo inny kanał
-          ScrivenerMcp.exe update 1.2.0-rc.1         podana wersja, także starsza
-          ScrivenerMcp.exe update --check            tylko sprawdza, niczego nie instaluje
-          ScrivenerMcp.exe rollback                  wraca do poprzedniej wersji
-          ScrivenerMcp.exe --version                 wypisuje wersję
+        Usage:
+          ScrivenerMcp.exe update                    newest version from the UpdateChannel in appsettings.json (stable by default)
+          ScrivenerMcp.exe update --channel rc|dev   another channel, this time only
+          ScrivenerMcp.exe update 1.2.0-rc.1         the given version, also an older one
+          ScrivenerMcp.exe update --check            only checks, installs nothing
+          ScrivenerMcp.exe rollback                  returns to the previous version
+          ScrivenerMcp.exe --version                 prints the version
         """;
 
     public static bool Recognizes(string[] args) => args is [VersionArgument or RollbackArgument or UpdateArgument, ..];
@@ -58,7 +58,7 @@ internal static class UpdateCommand
                     await output.WriteLineAsync(ReleaseVersion.RunningText).ConfigureAwait(false);
                     return 0;
                 case [RollbackArgument]:
-                    // Bez ustawień i sieci: powrót nie może zależeć od niczego, co mogło się zepsuć.
+                    // Without settings and network: a rollback must not depend on anything that may be broken.
                     await output.WriteLineAsync(createUpdater(null).Rollback()).ConfigureAwait(false);
                     return 0;
                 case [UpdateArgument, .. var rest] when ParseUpdate(rest) is { } request:
@@ -72,19 +72,19 @@ internal static class UpdateCommand
         }
         catch (Exception e) when (e is ScrivenerException or IOException or UnauthorizedAccessException)
         {
-            await output.WriteLineAsync($"Błąd: {e.Message}").ConfigureAwait(false);
+            await output.WriteLineAsync($"Error: {e.Message}").ConfigureAwait(false);
             return 1;
         }
         catch (OperationCanceledException)
         {
-            await output.WriteLineAsync("Przerwano. Niczego nie zmieniono.").ConfigureAwait(false);
+            await output.WriteLineAsync("Interrupted. Nothing was changed.").ConfigureAwait(false);
             return 1;
         }
     }
 
     private static async Task UpdateAsync(Request request, ServerOptions options, Updater updater, TextWriter output, CancellationToken cancellationToken)
     {
-        await output.WriteLineAsync($"Uruchomiona wersja: {ReleaseVersion.RunningText}").ConfigureAwait(false);
+        await output.WriteLineAsync($"Running version: {ReleaseVersion.RunningText}").ConfigureAwait(false);
         Release? release;
         if (request.Version is { } version)
         {
@@ -95,21 +95,21 @@ internal static class UpdateCommand
             release = await updater.FindLatestAsync(ReleaseVersion.ParseChannel(request.Channel ?? options.UpdateChannel), cancellationToken).ConfigureAwait(false);
             if (release is null)
             {
-                await output.WriteLineAsync("W tym kanale nie ma jeszcze żadnego wydania. Inne kanały: --channel rc albo --channel dev.").ConfigureAwait(false);
+                await output.WriteLineAsync("This channel has no releases yet. Other channels: --channel rc or --channel dev.").ConfigureAwait(false);
                 return;
             }
 
             if (!release.Version.IsNewerThan(updater.Running))
             {
-                await output.WriteLineAsync($"Nie ma nowszej wersji. Najnowsza w tym kanale: {release.Version}.").ConfigureAwait(false);
+                await output.WriteLineAsync($"There is no newer version. The newest in this channel: {release.Version}.").ConfigureAwait(false);
                 return;
             }
         }
 
-        await output.WriteLineAsync($"Wydanie: {release.Version}, {release.Url}").ConfigureAwait(false);
+        await output.WriteLineAsync($"Release: {release.Version}, {release.Url}").ConfigureAwait(false);
         if (!request.CheckOnly)
         {
-            await output.WriteLineAsync("Pobieranie i sprawdzanie…").ConfigureAwait(false);
+            await output.WriteLineAsync("Downloading and verifying…").ConfigureAwait(false);
             await output.WriteLineAsync(await updater.InstallAsync(release, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
         }
     }
@@ -144,7 +144,7 @@ internal static class UpdateCommand
         return new Updater(new GitHubReleases(token), UpdateInstaller.ForCurrentProcess, ReleaseVersion.Running);
     }
 
-    /// <summary>Uszkodzony plik ustawień nie może zablokować naprawy, więc zostają wtedy zmienne środowiskowe i wartości domyślne.</summary>
+    /// <summary>A damaged settings file must not block a repair, so what remains then are environment variables and default values.</summary>
     private static ServerOptions LoadOptions(TextWriter output)
     {
         try
@@ -153,11 +153,11 @@ internal static class UpdateCommand
         }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            output.WriteLine("Uwaga: pominięto appsettings.json, bo nie da się go wczytać.");
+            output.WriteLine("Warning: appsettings.json was skipped, because it cannot be loaded.");
             return Bind(new ConfigurationBuilder());
         }
 
-        // Tylko te dwa ustawienia: błędna wartość innego nie ma tu znaczenia.
+        // Only these two settings: an invalid value of another one does not matter here.
         static ServerOptions Bind(IConfigurationBuilder builder)
         {
             var configuration = builder.AddEnvironmentVariables(prefix: "SCRIVENERMCP_").Build();

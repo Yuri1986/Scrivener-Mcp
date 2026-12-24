@@ -1,6 +1,6 @@
 namespace Scrivener.Core.Model;
 
-/// <summary>Wartości atrybutu <c>Type</c> elementu bindera (docs/FORMAT.md, 2.1). Inne typy są dozwolone.</summary>
+/// <summary>Values of the <c>Type</c> attribute of a binder item (docs/FORMAT.md, 2.1). Other types are allowed.</summary>
 public static class BinderItemTypes
 {
     public const string Draft = "DraftFolder";
@@ -10,7 +10,7 @@ public static class BinderItemTypes
     public const string Text = "Text";
 }
 
-/// <summary>Element bindera. Kolejność <see cref="Children"/> to kolejność w Scrivenerze.</summary>
+/// <summary>Binder item. The order of <see cref="Children"/> is the order in Scrivener.</summary>
 public sealed class BinderItem
 {
     private readonly List<BinderItem> children = [];
@@ -25,7 +25,7 @@ public sealed class BinderItem
 
     public string? Modified { get; init; }
 
-    /// <summary>Brak elementu w .scrivx oznacza „nie”.</summary>
+    /// <summary>A missing element in .scrivx means "no".</summary>
     public bool IncludeInCompile { get; init; }
 
     public string? LabelId { get; init; }
@@ -34,17 +34,17 @@ public sealed class BinderItem
 
     public IReadOnlyList<string> KeywordIds { get; init; } = [];
 
-    /// <summary>Surowe wartości własnych metadanych: ID pola → wartość z pliku.</summary>
+    /// <summary>Raw custom metadata values: field ID → value from the file.</summary>
     public IReadOnlyDictionary<string, string> CustomMetadata { get; init; } = new Dictionary<string, string>();
 
     public BinderItem? Parent { get; private set; }
 
     public IReadOnlyList<BinderItem> Children => children;
 
-    /// <summary>Element najwyższego poziomu, w którym leży ten element.</summary>
+    /// <summary>The top-level item that contains this item.</summary>
     public BinderItem Root => Parent?.Root ?? this;
 
-    /// <summary>Czy element należy do manuskryptu. Decyduje typ korzenia, nigdy tytuł.</summary>
+    /// <summary>Whether the item belongs to the manuscript. The type of the root decides, never the title.</summary>
     public bool IsInDraft => Root.Type == BinderItemTypes.Draft;
 
     /// <summary>Whether the content is text; <c>false</c> for imported files such as Image or PDF.</summary>

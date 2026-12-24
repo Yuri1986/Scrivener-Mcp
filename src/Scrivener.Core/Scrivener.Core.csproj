@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Model i parser formatu Scrivenera. Bez zależności od MCP. -->
+  <!-- Model and parser of the Scrivener format. No dependency on MCP. -->
   <PropertyGroup>
     <RootNamespace>Scrivener.Core</RootNamespace>
   </PropertyGroup>

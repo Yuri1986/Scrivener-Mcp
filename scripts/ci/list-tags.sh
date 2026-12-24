@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Wypisuje tagi v* oraz tagi wydań, po jednym w wierszu. Liczą się oba źródła, więc numer nie wróci,
-# dopóki istnieje tag albo wydanie. Wymaga GH_TOKEN i GITHUB_REPOSITORY.
+# Prints the v* tags and the tags of releases, one per line. Both sources count, so a number is never reused
+# while its tag or release exists. Requires GH_TOKEN and GITHUB_REPOSITORY.
 set -euo pipefail
 : "${GITHUB_REPOSITORY:?}"
 

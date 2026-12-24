@@ -10,39 +10,39 @@ using Scrivener.Core.Text;
 namespace Scrivener.Core.Writing;
 
 /// <summary>
-/// Jedyne miejsce, w którym zapada decyzja, czy wolno zapisać. Ocenia gotowy zestaw zmian plików, a nie deklarację narzędzia,
-/// więc błąd w narzędziu nie wystarczy, żeby naruszyć manuskrypt. Domyślna odpowiedź to odmowa.
+/// The only place that decides whether a write is allowed. It judges the finished set of file changes, not what a tool declares,
+/// so a bug in a tool is not enough to violate the manuscript. The default answer is a refusal.
 /// </summary>
 public sealed partial class WritePolicy(ServerOptions options, ProjectAccess access)
 {
-    /// <summary>Część nazwy pliku, po której poznaje się kopię konfliktową.</summary>
+    /// <summary>Part of a file name that identifies a conflict copy.</summary>
     public const string ConflictMark = ".conflict-";
 
-    /// <summary>Warunki wstępne każdego zapisu: włączone zapisy, znany format, zamknięty projekt w dozwolonym katalogu.</summary>
+    /// <summary>Preconditions of every write: writes enabled, a known format, a closed project in an allowed directory.</summary>
     public void DemandWritable(string projectDirectory)
     {
         if (!options.AllowWrites)
         {
-            throw Denied("zapisy są wyłączone (AllowWrites=false w konfiguracji serwera)");
+            throw Denied("writes are disabled (AllowWrites=false in the server configuration)");
         }
 
         access.Authorize(projectDirectory);
         switch (access.GetOpenState(projectDirectory))
         {
             case OpenState.Open:
-                throw Denied("projekt jest otwarty w Scrivenerze. Zamknij go i spróbuj ponownie");
+                throw Denied("the project is open in Scrivener. Close it and try again");
             case OpenState.Locked:
-                throw Denied("istnieje Files/user.lock, choć Scrivener tu nie działa. Jeśli to ślad po awarii, otwórz projekt " +
-                    "w Scrivenerze i zamknij go normalnie. Jeśli projekt jest otwarty na innym komputerze, zamknij go tam");
+                throw Denied("Files/user.lock exists, although Scrivener is not running here. If it is left over from a crash, open the project " +
+                    "in Scrivener and close it normally. If the project is open on another computer, close it there");
         }
 
         if (!ProjectAccess.HasKnownFormat(projectDirectory))
         {
-            throw Denied("nieznana wersja formatu projektu (Files/version.txt)");
+            throw Denied("unknown version of the project format (Files/version.txt)");
         }
     }
 
-    /// <summary>Sprawdza cały zestaw zmian. O tym, czy operacja może zmienić treść dokumentu z tej historii, mówi <paramref name="isServerPage"/>.</summary>
+    /// <summary>Checks the whole set of changes. <paramref name="isServerPage"/> tells whether the operation may change the content of a document with this history.</summary>
     internal void Demand(
         WriteOperation operation,
         string documentId,
@@ -69,23 +69,23 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         }
     }
 
-    /// <summary>Artykuły zmieniają tylko operacje wymiany, a manuskrypt nigdy nie trafia do wiki.</summary>
+    /// <summary>Only exchange operations change articles, and the manuscript never goes to the wiki.</summary>
     private void DemandArticle(WriteOperation operation, string documentId, FileChange change, ScrivxContent after)
     {
         if (string.IsNullOrWhiteSpace(options.WikiRoot))
         {
-            throw Denied("nie skonfigurowano WikiRoot");
+            throw Denied("WikiRoot is not configured");
         }
 
         WikiPaths.Locate(options.WikiRoot, change.Path[WikiPaths.Prefix.Length..]);
         if (change.After is null)
         {
-            throw Denied("serwer nie usuwa artykułów wiki");
+            throw Denied("the server does not delete wiki articles");
         }
 
         if (after.Items.FirstOrDefault(i => i.Id == documentId) is not { IsInDraft: false, IsInTrash: false })
         {
-            throw Denied("do wiki trafiają tylko dokumenty spoza manuskryptu i kosza");
+            throw Denied("only documents outside the manuscript and the trash go to the wiki");
         }
 
         switch (operation)
@@ -97,7 +97,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                 when change.Before is not null && WithoutLink(change.Before) == WithoutLink(change.After):
                 return;
             default:
-                throw Denied($"operacja {operation} nie może tak zmienić artykułu {change.Path}");
+                throw Denied($"the operation {operation} may not change the article {change.Path} this way");
         }
 
         static string WithoutLink(byte[] article) => FrontMatter.RemoveLink(Encoding.UTF8.GetString(article).TrimStart('\uFEFF'));
@@ -109,32 +109,32 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         var match = DocumentFile().Match(change.Path);
         if (!match.Success)
         {
-            throw Denied($"serwer nie zapisuje pliku {change.Path}");
+            throw Denied($"the server does not write the file {change.Path}");
         }
 
         var id = match.Groups["id"].Value;
         List<BinderItem> items = [.. before.Items.Concat(after.Items).Where(i => i.Id == id)];
         if (items.Count == 0)
         {
-            throw Denied($"dokumentu {id} nie ma w binderze");
+            throw Denied($"document {id} is not in the binder");
         }
 
         var isNew = !before.Items.Any(i => i.Id == id);
         var item = items[^1];
         switch (match.Groups["file"].Value)
         {
-            // Ta reguła jest pierwsza i nie zależy od operacji ani ustawień.
+            // This rule comes first and does not depend on the operation or the settings.
             case "content.rtf" or "content.styles" when items.Exists(i => i.IsInDraft):
-                throw Denied($"„{item.Title}” leży w manuskrypcie, a jego treści serwer nigdy nie zmienia");
+                throw Denied($"“{item.Title}” is in the manuscript, whose content the server never changes");
 
-            // Styli dokument może już nie używać, ale treści serwer nigdy nie usuwa.
+            // A document may stop using styles, but the server never deletes content.
             case "content.rtf" or "content.styles" when (change.After is not null || match.Groups["file"].Value == "content.styles")
                 && TargetFolder(operation) is { } folder
                 && items.TrueForAll(i => IsInside(i, folder)) && (isNew || IsUpdatable(operation, id, isServerPage)):
                 return;
 
             case "content.rtf" or "content.styles":
-                throw Denied($"treść dokumentu „{item.Title}” nie należy do stron, które ta operacja może zmieniać");
+                throw Denied($"the content of “{item.Title}” is not among the pages this operation may change");
 
             case "synopsis.txt" when operation == WriteOperation.SetSynopsis
                 || (TargetFolder(operation) is { } folder && items.TrueForAll(i => IsInside(i, folder))):
@@ -144,10 +144,10 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                 return;
 
             case "notes.rtf" when operation == WriteOperation.AppendNote:
-                throw Denied("do notatek wolno tylko dopisywać, a ta zmiana usunęłaby istniejącą treść");
+                throw Denied("notes may only be appended to, and this change would remove existing content");
 
             default:
-                throw Denied($"operacja {operation} nie może zmieniać pliku {change.Path}");
+                throw Denied($"the operation {operation} may not change the file {change.Path}");
         }
     }
 
@@ -155,13 +155,13 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
     {
         if (before.Identifier != after.Identifier)
         {
-            throw Denied("zmiana identyfikatora projektu");
+            throw Denied("the project identifier would change");
         }
 
         var duplicate = after.Items.GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         if (duplicate is not null)
         {
-            throw Denied($"UUID {duplicate.Key} powtarza się w binderze");
+            throw Denied($"the UUID {duplicate.Key} is duplicated in the binder");
         }
 
         DemandDefinitionsKept(before.Definitions, after.Definitions);
@@ -178,14 +178,14 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
             List<BinderItem> kept = [.. current.Where(i => known.Contains(i.Id))];
             if (!kept.Select(i => i.Id).SequenceEqual(old.Select(i => i.Id)))
             {
-                throw Denied("serwer nie przenosi ani nie usuwa elementów bindera");
+                throw Denied("the server does not move or delete binder items");
             }
 
             foreach (var (o, c) in old.Zip(kept))
             {
                 if ((o.Title, o.Type, o.IncludeInCompile) != (c.Title, c.Type, c.IncludeInCompile))
                 {
-                    throw Denied($"serwer nie zmienia tytułu, typu ani udziału w kompilacji („{o.Title}”)");
+                    throw Denied($"the server does not change the title, type or inclusion in compile (“{o.Title}”)");
                 }
 
                 var allowed = operation switch
@@ -198,7 +198,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                 };
                 if (!allowed)
                 {
-                    throw Denied($"operacja {operation} nie może zmieniać metadanych („{o.Title}”)");
+                    throw Denied($"the operation {operation} may not change metadata (“{o.Title}”)");
                 }
 
                 DemandSameLevel(o.Children, c.Children);
@@ -214,7 +214,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                 && item.Children.All(c => !known.Contains(c.Id));
             if (!allowed)
             {
-                throw Denied($"nowe elementy wolno tworzyć tylko w folderze „{TargetFolder(operation) ?? options.InboxFolderTitle}” („{item.Title}”)");
+                throw Denied($"new items may be created only in the folder “{TargetFolder(operation) ?? options.InboxFolderTitle}” (“{item.Title}”)");
             }
 
             foreach (var child in item.Children)
@@ -233,7 +233,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                 (a.Id, a.Title, a.Type) == (f.Id, f.Title, f.Type) && f.Options.All(a.Options.Contains)));
         if (!kept)
         {
-            throw Denied("serwer nie usuwa ani nie zmienia istniejących etykiet, statusów, keywordów i pól własnych");
+            throw Denied("the server does not delete or change existing labels, statuses, keywords and custom fields");
         }
     }
 
@@ -257,11 +257,11 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
         _ => null,
     };
 
-    /// <summary>Folder serwera to zwykły folder najwyższego poziomu; Draft, Research i Kosz mają inne typy.</summary>
+    /// <summary>The server's folder is an ordinary top-level folder; Draft, Research and Trash have other types.</summary>
     private static bool IsInside(BinderItem item, string folderTitle) =>
         item.Root.Type == BinderItemTypes.Folder && item.Root.Title == folderTitle;
 
-    private static ScrivenerException Denied(string reason) => new($"Odmowa zapisu: {reason}.");
+    private static ScrivenerException Denied(string reason) => new($"Write refused: {reason}.");
 
     [GeneratedRegex(@"^Files/Data/(?<id>[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/(?<file>[a-z.]+)\z", RegexOptions.ExplicitCapture)]
     private static partial Regex DocumentFile();

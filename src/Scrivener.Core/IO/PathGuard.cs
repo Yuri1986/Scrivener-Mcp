@@ -1,6 +1,6 @@
 namespace Scrivener.Core.IO;
 
-/// <summary>Porównywanie ścieżek i pilnowanie, żeby nie wyszły poza dozwolony katalog.</summary>
+/// <summary>Compares paths and makes sure they do not leave the allowed directory.</summary>
 public static class PathGuard
 {
     public static readonly StringComparison Comparison =
@@ -8,11 +8,11 @@ public static class PathGuard
 
     private static readonly string[] OneDriveVariables = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 
-    /// <summary>Czy po rozwinięciu dowiązań ścieżka leży w katalogu <paramref name="root"/> albo jest nim samym.</summary>
+    /// <summary>Whether the path, after resolving links, lies in the directory <paramref name="root"/> or is that directory.</summary>
     public static bool IsReallyInside(string path, string root) =>
         IsInside(ResolveLinks(Path.GetFullPath(path)), ResolveLinks(Path.GetFullPath(root)));
 
-    /// <summary>Porównanie samych ścieżek, bez rozwijania dowiązań.</summary>
+    /// <summary>Compares the paths alone, without resolving links.</summary>
     public static bool IsInside(string path, string root)
     {
         root = Path.TrimEndingDirectorySeparator(root);

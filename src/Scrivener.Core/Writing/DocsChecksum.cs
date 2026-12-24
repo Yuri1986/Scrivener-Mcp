@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Scrivener.Core.Writing;
 
-/// <summary>Plik <c>Files/Data/docs.checksum</c>: posortowane linie <c>UUID/plik=sha1</c> (docs/FORMAT.md, 6).</summary>
+/// <summary>The <c>Files/Data/docs.checksum</c> file: sorted <c>UUID/file=sha1</c> lines (docs/FORMAT.md, 6).</summary>
 internal static class DocsChecksum
 {
     public const string Path = "Files/Data/docs.checksum";
@@ -12,9 +12,9 @@ internal static class DocsChecksum
 
     public static byte[] Update(byte[] current, IEnumerable<FileChange> changes)
     {
-        var entries = Parse(current) ?? throw new ScrivenerException("Plik docs.checksum ma nieznany format, więc zapis jest wstrzymany.");
+        var entries = Parse(current) ?? throw new ScrivenerException("The docs.checksum file has an unknown format, so writing is on hold.");
         foreach (var change in changes.Where(c => c.Path.StartsWith(DataPrefix, StringComparison.Ordinal)
-            // Tego pliku Scrivener nie obejmuje sumą kontrolną.
+            // Scrivener does not include this file in the checksums.
             && !c.Path.EndsWith("/content.styles", StringComparison.Ordinal)))
         {
             var key = change.Path[DataPrefix.Length..];
@@ -31,7 +31,7 @@ internal static class DocsChecksum
         return Encoding.UTF8.GetBytes(string.Concat(entries.Select(e => $"{e.Key}={e.Value}\n")));
     }
 
-    /// <summary>Wpisy <c>UUID/plik</c> → SHA-1; <c>null</c>, gdy format jest nieznany.</summary>
+    /// <summary><c>UUID/file</c> → SHA-1 entries; <c>null</c> when the format is unknown.</summary>
     public static SortedDictionary<string, string>? Parse(byte[] content)
     {
         var entries = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -49,6 +49,6 @@ internal static class DocsChecksum
         return entries;
     }
 
-    [SuppressMessage("Security", "CA5350", Justification = "Format Scrivenera wymaga SHA-1; to suma kontrolna, nie zabezpieczenie.")]
+    [SuppressMessage("Security", "CA5350", Justification = "Scrivener's format requires SHA-1; it is a checksum, not a security measure.")]
     public static string Sha1(byte[] content) => Convert.ToHexStringLower(SHA1.HashData(content));
 }

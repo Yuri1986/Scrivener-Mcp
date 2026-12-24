@@ -6,26 +6,26 @@ using Scrivener.Core.Rtf;
 namespace Scrivener.Core.Text;
 
 /// <summary>
-/// Różnica między zapisem w pliku a tym, co widać w dokumencie, np. link wiki pokazany jako link wewnętrzny.
+/// The difference between the text in the file and what the document shows, e.g. a wiki link shown as an internal link.
 /// </summary>
 public interface IMarkdownView
 {
-    /// <summary>Markdown do pokazania. Zachowuje liczbę i kolejność wierszy; zastosowany drugi raz niczego nie zmienia.</summary>
+    /// <summary>Markdown to show. Keeps the number and order of lines; applying it a second time changes nothing.</summary>
     string Show(string markdown);
 
-    /// <summary>Zapis zmienionego akapitu do pliku.</summary>
-    /// <param name="shown">Akapit z dokumentu.</param>
-    /// <param name="original">Zapis akapitu w pliku przed zmianą; <c>null</c> dla nowego akapitu.</param>
+    /// <summary>The form in which a changed paragraph is written to the file.</summary>
+    /// <param name="shown">Paragraph from the document.</param>
+    /// <param name="original">The paragraph as it was in the file before the change; <c>null</c> for a new paragraph.</param>
     string Restore(string shown, string? original);
 }
 
 /// <summary>
-/// Przenosi treść dokumentu do istniejącego Markdown. Akapity, które w dokumencie się nie zmieniły, zostają w pliku
-/// znak w znak, razem z odstępami między nimi: Scrivener nie przechowuje np. rodzaju punktora ani podziału na wiersze.
+/// Transfers document content to existing Markdown. Paragraphs that did not change in the document stay in the file character
+/// for character, with the spacing between them: Scrivener does not store e.g. the kind of bullet or line breaks.
 /// </summary>
 public static partial class MarkdownMerge
 {
-    /// <summary>Akapit źródła: jego postać po przejściu przez Scrivenera i miejsce w pliku.</summary>
+    /// <summary>Source paragraph: its form after a pass through Scrivener and its place in the file.</summary>
     private sealed record Source(string Rendered, int Start, int End, MarkdownLineKind Kind);
 
     public static string Apply(
@@ -36,7 +36,7 @@ public static partial class MarkdownMerge
         var shown = Shown(target, view, styles);
         var source = Paragraphs(markdown, view, styles);
         var newLine = markdown.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var pieces = TextDiff.Compare([.. source.Select(s => s.Rendered)], shown);
+        var pieces = TextDiff.Compare([.. source.Select(s => PolishMarkers.ToEnglish(s.Rendered))], [.. shown.Select(PolishMarkers.ToEnglish)]);
 
         var output = new StringBuilder(source.Count > 0 ? markdown[..source[0].Start] : "");
         MarkdownLine? previous = null;
@@ -58,7 +58,7 @@ public static partial class MarkdownMerge
             var added = block.Count - removed;
             for (var i = 0; i < added; i++)
             {
-                // Zmieniony akapit zajmuje miejsce starego i przejmuje jego odstępy, wcięcie i punktor.
+                // A changed paragraph takes the place of the old one and inherits its spacing, indentation and bullet.
                 var line = target[to++];
                 var old = i < removed ? source[from + i] : null;
                 Emit(line, old is null ? -1 : from + i, Changed(line, old).Replace("\n", newLine, StringComparison.Ordinal), isChanged: true);
@@ -81,7 +81,7 @@ public static partial class MarkdownMerge
         {
             if (previous is { } last)
             {
-                // Zmienione wiersze z kreską na początku nie mogą się przypadkiem złożyć w tabelę.
+                // Changed lines that start with a pipe must not form a table by accident.
                 var mayFormTable = last.Kind == MarkdownLineKind.Paragraph && line.Kind == MarkdownLineKind.Paragraph
                     && (isChanged || previousChanged) && last.Text.StartsWith('|') && text.StartsWith('|');
                 output.Append(sourceIndex > 0 && previousSource == sourceIndex - 1 && !mayFormTable
@@ -112,7 +112,7 @@ public static partial class MarkdownMerge
             return old is null ? text : WithMarker(old, text);
         }
 
-        // Niezmienione wiersze tabeli i wyrównanie kolumn zostają takie jak w pliku.
+        // Unchanged table rows and the column alignment stay as they are in the file.
         string Table(string text, string? original, string? rendered)
         {
             var rows = text.Split('\n');
@@ -137,14 +137,14 @@ public static partial class MarkdownMerge
         }
     }
 
-    /// <summary>Ogrodzenie bloku kodu, który zaczyna się w tym wierszu; <c>null</c>, gdy się nie zaczyna.</summary>
+    /// <summary>Fence of the code block that starts in this line; <c>null</c> when none starts.</summary>
     public static string? FenceOf(string line) => MarkdownParser.FenceOf(line);
 
-    /// <summary>Liczba wierszy tabeli, która zaczyna się w wierszu <paramref name="start"/>; 0, gdy to nie tabela.</summary>
+    /// <summary>Number of rows of the table that starts in line <paramref name="start"/>; 0 when it is not a table.</summary>
     public static int TableLength(IReadOnlyList<string> lines, int start) =>
         MarkdownParser.TableLength(i => start + i < lines.Count ? lines[start + i] : null);
 
-    /// <summary>Blok kodu z językiem i ogrodzeniem z pliku, o ile nowy kod go nie zamyka.</summary>
+    /// <summary>Code block with the language and fence from the file, unless the new code would close it.</summary>
     private static string WithFence(string original, string text)
     {
         var old = original.ReplaceLineEndings("\n").Split('\n');
@@ -154,10 +154,10 @@ public static partial class MarkdownMerge
             : text;
     }
 
-    /// <summary>Postać do porównania: dokument z literalnym zapisem i z pokazanym znaczą to samo.</summary>
+    /// <summary>Form for comparison: a document with the literal form and one with the shown form mean the same.</summary>
     private static string[] Shown(List<MarkdownLine> lines, IMarkdownView? view, StyleSheet styles)
     {
-        // Komentarz albo kod może obejmować kilka akapitów, więc widok dostaje cały tekst.
+        // A comment or code may span several paragraphs, so the view gets the whole text.
         var joined = string.Join('\n', lines.Select(l => l.Text));
         var all = (view?.Show(joined) ?? joined).Split('\n');
         var result = new List<string>();
@@ -173,7 +173,7 @@ public static partial class MarkdownMerge
         return [.. result];
     }
 
-    /// <summary>Widok mógł złożyć pogrubienia inaczej, niż odczyta je serwer. Wcięcie listy ma sens tylko w całym dokumencie.</summary>
+    /// <summary>The view may have combined bold differently than the server will read it. List indentation only makes sense in the whole document.</summary>
     private static string Normalized(string text, StyleSheet styles)
     {
         var marker = ListMarker().Match(text).Value;
@@ -186,7 +186,7 @@ public static partial class MarkdownMerge
         return $"```\n{string.Join('\n', lines[1..^1]).Trim('\n')}\n```";
     }
 
-    /// <summary>Treść, jaką dokument będzie miał po zapisaniu w nim <paramref name="markdown"/>.</summary>
+    /// <summary>The content a document will have after <paramref name="markdown"/> is written to it.</summary>
     public static RtfDocument Render(string markdown, StyleSheet styles)
     {
         var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, styles, _ => RtfImage.Placeholder);
@@ -194,7 +194,7 @@ public static partial class MarkdownMerge
         return RtfDocument.Parse(rtf, styles.Resolver(ids));
     }
 
-    /// <summary>Niepuste akapity źródła. To, co między nimi (puste wiersze, sam znak <c>&gt;</c>), jest odstępem.</summary>
+    /// <summary>Non-empty source paragraphs. What lies between them (empty lines, a lone <c>&gt;</c>) is spacing.</summary>
     private static List<Source> Paragraphs(string markdown, IMarkdownView? view, StyleSheet styles)
     {
         var visible = view?.Show(markdown.ReplaceLineEndings("\n")) ?? markdown;
@@ -205,7 +205,7 @@ public static partial class MarkdownMerge
         var keys = Shown(rendered, view, styles);
         for (var i = 0; i < rendered.Count; i++)
         {
-            // Puste wiersze na końcu kodu nie są akapitami dokumentu, ale należą do bloku.
+            // Empty lines at the end of code are not document paragraphs, but they belong to the block.
             var last = rendered[i].Last;
             while (blocks[last].Kind == BlockKind.Code && last + 1 < blocks.Count && blocks[last + 1].Kind == BlockKind.Code)
             {
@@ -233,7 +233,7 @@ public static partial class MarkdownMerge
         return result;
     }
 
-    /// <summary>Te same końce wierszy, które rozpoznaje <see cref="string.ReplaceLineEndings()"/>.</summary>
+    /// <summary>The same line endings that <see cref="string.ReplaceLineEndings()"/> recognizes.</summary>
     [GeneratedRegex(@"\r\n|[\r\n\f\u0085\u2028\u2029]")]
     private static partial Regex LineEnd();
 

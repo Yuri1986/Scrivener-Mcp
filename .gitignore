@@ -64,12 +64,12 @@ TestResults/
 *.user
 *.binlog
 
-# --- Konfiguracja lokalna: w repo tylko appsettings.example.json ---
+# --- Local configuration: only appsettings.example.json belongs in the repo ---
 appsettings.json
 appsettings.*.json
 !appsettings.example.json
 
-# --- Dane robocze serwera: nigdy w repozytorium ---
+# --- Server working data: never in the repository ---
 /backups/
 /logs/
 /state/
@@ -78,7 +78,7 @@ appsettings.*.json
 changelog*.jsonl
 *.state.json
 
-# --- Kopie konfliktów wiki ---
+# --- Wiki conflict copies ---
 *.conflict-*.md
 
 # --- System ---
@@ -86,7 +86,7 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# --- Projekty Scrivenera: tylko syntetyczny fixture, zawsze w całości ---
+# --- Scrivener projects: only the synthetic fixture, always complete ---
 *.scriv/
 !/tests/fixtures/*.scriv/
 !/tests/fixtures/**

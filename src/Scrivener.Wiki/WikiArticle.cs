@@ -7,11 +7,11 @@ using YamlDotNet.RepresentationModel;
 
 namespace Scrivener.Wiki;
 
-/// <summary>Powiązanie z dokumentem Scrivenera zapisane we front-matter pod kluczem <c>scrivener</c>.</summary>
+/// <summary>Link to a Scrivener document, stored in front matter under the <c>scrivener</c> key.</summary>
 public sealed record ScrivenerLink(string Project, string DocumentId, string? LastSync, string? SyncHash);
 
 /// <summary>
-/// Artykuł wiki: opcjonalny front-matter YAML i treść Markdown. Przechowuje oryginalny tekst, więc odczyt niczego nie normalizuje.
+/// Wiki article: optional YAML front matter and Markdown content. Keeps the original text, so reading normalizes nothing.
 /// </summary>
 public sealed class WikiArticle
 {
@@ -27,29 +27,29 @@ public sealed class WikiArticle
         Body = body;
     }
 
-    /// <summary>Ścieżka względem katalogu wiki, z ukośnikami <c>/</c>.</summary>
+    /// <summary>Path relative to the wiki directory, with <c>/</c>.</summary>
     public string Path { get; }
 
     public bool HasBom { get; }
 
-    /// <summary>Front-matter dosłownie, razem z wierszami <c>---</c>; pusty, gdy go nie ma.</summary>
+    /// <summary>Front matter literally, including the <c>---</c> lines; empty when there is none.</summary>
     public string FrontMatter { get; }
 
     public string Body { get; }
 
     public string Text => FrontMatter + Body;
 
-    /// <summary>Pole <c>title</c>, a gdy go nie ma, nazwa pliku.</summary>
+    /// <summary>The <c>title</c> field, or the file name when there is none.</summary>
     public string Title { get; private init; } = "";
 
     public string Summary { get; private init; } = "";
 
-    /// <summary>Tagi z front-matter. Tagi w treści rozpoznaje dialekt.</summary>
+    /// <summary>Tags from front matter. The dialect recognizes tags in the content.</summary>
     public IReadOnlyList<string> Tags { get; private init; } = [];
 
     public ScrivenerLink? Link { get; private init; }
 
-    /// <summary>Dlaczego front-matter jest nieczytelny; <c>null</c>, gdy jest poprawny albo go nie ma.</summary>
+    /// <summary>Why the front matter is unreadable; <c>null</c> when it is valid or absent.</summary>
     public string? FrontMatterError { get; private init; }
 
     public static WikiArticle Parse(string path, byte[] content)
@@ -62,7 +62,7 @@ public sealed class WikiArticle
         }
         catch (DecoderFallbackException e)
         {
-            throw new ScrivenerException($"Artykuł {path} nie jest zapisany w UTF-8.", e);
+            throw new ScrivenerException($"The article {path} is not encoded in UTF-8.", e);
         }
 
         var name = System.IO.Path.GetFileNameWithoutExtension(path);
@@ -77,7 +77,7 @@ public sealed class WikiArticle
             return new WikiArticle(path, hasBom, text[..length], text[length..]) { Title = name, FrontMatterError = e.Message };
         }
 
-        // Dwie poziome linie w treści wyglądają jak front-matter, ale nie ma między nimi pól.
+        // Two horizontal rules in the content look like front matter, but there are no fields between them.
         if (length == 0 || root is not (null or YamlMappingNode))
         {
             return new WikiArticle(path, hasBom, "", text) { Title = name };
@@ -94,20 +94,20 @@ public sealed class WikiArticle
         };
     }
 
-    /// <summary>Zawartość pliku. Bez zmian w artykule jest identyczna z odczytaną.</summary>
+    /// <summary>File content. Without changes to the article it is identical to what was read.</summary>
     public byte[] ToBytes() => Bytes(Text);
 
-    /// <summary>Artykuł bez bloku <c>scrivener:</c>, z końcami linii <c>\n</c>: podstawa skrótu i porównań.</summary>
+    /// <summary>The article without the <c>scrivener:</c> block, with <c>\n</c> line endings: the basis of the hash and comparisons.</summary>
     public string Unlinked => Core.Text.FrontMatter.RemoveLink(Text).ReplaceLineEndings("\n");
 
     public string SyncHash => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Unlinked)));
 
-    /// <summary>Ten sam artykuł z nowym powiązaniem. Reszta pliku zostaje bez zmian, co jest sprawdzane.</summary>
+    /// <summary>The same article with a new link. The rest of the file stays unchanged, which is verified.</summary>
     public WikiArticle WithLink(string project, string documentId, DateTimeOffset time)
     {
         if (FrontMatterError is not null)
         {
-            throw new ScrivenerException($"Front-matter artykułu {Path} jest nieczytelny, więc nie można w nim zapisać powiązania. {FrontMatterError}");
+            throw new ScrivenerException($"The front matter of the article {Path} is unreadable, so the link cannot be written to it. {FrontMatterError}");
         }
 
         var text = Core.Text.FrontMatter.SetLink(Text, FrontMatter.Length > 0,
@@ -118,10 +118,10 @@ public sealed class WikiArticle
         var linked = Parse(Path, Bytes(text));
         return linked.Link?.DocumentId == documentId && linked.Unlinked == Unlinked && SameFields(linked, "scrivener")
             ? linked
-            : throw new ScrivenerException($"Front-matter artykułu {Path} ma układ, w którym nie da się bezpiecznie dopisać powiązania.");
+            : throw new ScrivenerException($"The front matter of the article {Path} is laid out in a way that makes it unsafe to add the link.");
     }
 
-    /// <summary>Artykuł z nową treścią i polami. <c>null</c> zostawia pole bez zmian; pozostałe pola nie zmieniają się nigdy, co jest sprawdzane.</summary>
+    /// <summary>The article with new content and fields. <c>null</c> leaves a field unchanged; other fields never change, which is verified.</summary>
     public WikiArticle With(string body, string? title, string? summary, IReadOnlyList<string>? tags)
     {
         var text = FrontMatter + body;
@@ -134,7 +134,7 @@ public sealed class WikiArticle
             && (title is null || result.Title == title) && (summary is null || result.Summary == summary)
             && (tags is null || result.Tags.SequenceEqual(tags))
             ? result
-            : throw new ScrivenerException($"Front-matter artykułu {Path} ma układ, w którym nie da się bezpiecznie zmienić pól: {string.Join(", ", changed)}.");
+            : throw new ScrivenerException($"The front matter of the article {Path} is laid out in a way that makes it unsafe to change the fields: {string.Join(", ", changed)}.");
 
         void Set<T>(string name, T? value, Func<T, IReadOnlyList<string>?> lines)
             where T : class
@@ -172,7 +172,7 @@ public sealed class WikiArticle
 
     private static string? Scalar(YamlMappingNode? fields, string name) => (Field(fields, name) as YamlScalarNode)?.Value?.Trim();
 
-    /// <summary>Narzędzia wiki zapisują tagi jako listę albo jako tekst rozdzielony przecinkami, czasem ze znakiem <c>#</c>.</summary>
+    /// <summary>Wiki tools write tags as a list or as comma-separated text, sometimes with a <c>#</c>.</summary>
     private static string[] ReadTags(YamlNode? node)
     {
         var values = node switch

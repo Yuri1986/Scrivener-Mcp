@@ -4,7 +4,7 @@ using System.Xml.Linq;
 
 namespace Scrivener.Core.Writing;
 
-/// <summary>XML w układzie Scrivenera: 4 spacje, LF, bez BOM, <c>&amp;quot;</c> w tekście. Odczyt i zapis bez zmian daje te same bajty.</summary>
+/// <summary>XML laid out like Scrivener's: 4 spaces, LF, no BOM, <c>&amp;quot;</c> in text. Reading and writing without changes gives the same bytes.</summary>
 internal static class ScrivenerXml
 {
     public static XDocument Load(byte[] content)
@@ -37,7 +37,7 @@ internal static class ScrivenerXml
         }
 
         text.Append('>');
-        // Białe znaki między elementami to tylko wcięcia. W elemencie z samym tekstem są treścią.
+        // White space between elements is only indentation. In an element with text alone it is content.
         var indented = element.HasElements && element.Nodes().OfType<XText>().All(t => string.IsNullOrWhiteSpace(t.Value));
         foreach (var node in element.Nodes().Where(n => !indented || n is not XText))
         {

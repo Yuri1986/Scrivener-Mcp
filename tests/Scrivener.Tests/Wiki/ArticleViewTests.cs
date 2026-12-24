@@ -11,7 +11,7 @@ using Scrivener.Wiki;
 
 namespace Scrivener.Tests.Wiki;
 
-/// <summary>Artykuły w postaci do czytania i ich powrót do składni wiki.</summary>
+/// <summary>Articles in their readable form and their return to wiki syntax.</summary>
 public sealed class ArticleViewTests : IDisposable
 {
     private const string Ala = "Postacie/Ala.md";
@@ -64,7 +64,7 @@ public sealed class ArticleViewTests : IDisposable
             Directory.CreateDirectory(files.DataFile(item.Id, ""));
         }
 
-        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "kopie"), WikiRoot = root };
+        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "backups"), WikiRoot = root };
         writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter());
         var editor = new ProjectEditor(writer, options, TimeProvider.System);
         exchange = new WikiExchange(editor, TimeProvider.System);
@@ -93,7 +93,7 @@ public sealed class ArticleViewTests : IDisposable
 
     private LinkStatus Status(string id) => Assert.Single(sync.Status(project, store, id, null));
 
-    /// <summary>Edycja autora: ten sam dokument z innym Markdown.</summary>
+    /// <summary>An edit by the author: the same document with different Markdown.</summary>
     private void Edit(string id, Func<string, string> change)
     {
         var (rtf, styles) = RtfWriter.FromMarkdown(change(Read(id).ToMarkdown()), null, project.Styles);
@@ -127,7 +127,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Empty(IntegrityCheck.Run(project));
     }
 
-    /// <summary>Nagłówek pliku wystarcza: serwer czyta wymiary, a resztę przepisuje bez dekodowania.</summary>
+    /// <summary>The file header is enough: the server reads the dimensions and copies the rest without decoding.</summary>
     private static byte[] Png(int width, int height) =>
         [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, 0, 0, (byte)(width >> 8), (byte)width, 0, 0, (byte)(height >> 8), (byte)height, 8, 2, 0, 0, 0];
 
@@ -160,17 +160,17 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains("{\\*\\shppict{\\pict\\picw1200\\pich600\\picwgoal4500\\pichgoal2250\\pngblip 89504e47", Rtf(id), StringComparison.Ordinal);
         Assert.Contains("{\\*\\shppict{\\pict\\picw100\\pich200\\picwgoal1500\\pichgoal3000\\jpegblip ffd8", Rtf(id), StringComparison.Ordinal);
         Assert.Equal(2, Read(id).ImageCount);
-        Assert.Contains("\n\n![obraz]\n\nObok ![obraz] stoi.\n\n!", Read(id).ToMarkdown(), StringComparison.Ordinal);
+        Assert.Contains("\n\n![image]\n\nObok ![image] stoi.\n\n!", Read(id).ToMarkdown(), StringComparison.Ordinal);
         Assert.Contains("![[brak.png]] i ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
-        Assert.DoesNotContain("obraz", Read(id).PlainText, StringComparison.Ordinal);
+        Assert.DoesNotContain("image", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
         Assert.Empty(IntegrityCheck.Run(project));
     }
 
     [Theory]
-    [InlineData("Obok ![obraz] stoi.", "Tuż obok ![obraz] siedzi.", "Tuż obok ![Ala](../Obrazy/ala.jpg \"Portret\") siedzi.")]
-    [InlineData("Początek.\n\n![obraz]", "![obraz]\n\nPoczątek.", "![[mapa żmij.png|300]]\n\nPoczątek.")]
-    [InlineData("Obok ![obraz] stoi.", "Obok stoi.", "Obok stoi.")]
+    [InlineData("Obok ![image] stoi.", "Tuż obok ![image] siedzi.", "Tuż obok ![Ala](../Obrazy/ala.jpg \"Portret\") siedzi.")]
+    [InlineData("Początek.\n\n![image]", "![image]\n\nPoczątek.", "![[mapa żmij.png|300]]\n\nPoczątek.")]
+    [InlineData("Obok ![image] stoi.", "Obok stoi.", "Obok stoi.")]
     public void Push_KeepsImageSource(string shown, string changed, string expected)
     {
         var id = ImportWithImages();
@@ -184,11 +184,11 @@ public sealed class ArticleViewTests : IDisposable
     public void ImageInsertedInScrivener_IsNeverRemovedByPull()
     {
         var id = ImportWithImages("Tekst.\n");
-        EditWithImages(id, "Tekst.", "Tekst.\n\n![obraz]");
+        EditWithImages(id, "Tekst.", "Tekst.\n\n![image]");
         var before = Rtf(id);
 
         Assert.Throws<ScrivenerException>(() => sync.Pull(project, store, id, force: true));
-        Assert.Contains("Tekst.\n\n![obraz]", Pushed(id), StringComparison.Ordinal);
+        Assert.Contains("Tekst.\n\n![image]", Pushed(id), StringComparison.Ordinal);
         Assert.Throws<ScrivenerException>(() => sync.Pull(project, store, id, force: true));
         Assert.Equal(before, Rtf(id));
     }
@@ -212,7 +212,7 @@ public sealed class ArticleViewTests : IDisposable
     {
         var id = ImportWithImages();
         WriteImage("Obrazy/ala.jpg", Jpeg(300, 200));
-        Assert.Contains("bez zmian", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
+        Assert.Contains("no change", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
 
         sync.Pull(project, store, id, force: true);
 
@@ -221,19 +221,19 @@ public sealed class ArticleViewTests : IDisposable
     }
 
     [Theory]
-    [InlineData("![[../sekret.png]]")]
-    [InlineData("![x](../../sekret.png)")]
-    [InlineData("![[uszkodzony.png]]")]
-    [InlineData("![[.ukryte/a.png]]")]
-    [InlineData("![[rysunek.svg]]")]
-    [InlineData("`![[dobry.png]]`")]
+    [InlineData("![[../secret.png]]")]
+    [InlineData("![x](../../secret.png)")]
+    [InlineData("![[damaged.png]]")]
+    [InlineData("![[.hidden/a.png]]")]
+    [InlineData("![[drawing.svg]]")]
+    [InlineData("`![[good.png]]`")]
     public void UnusableImage_StaysLiteral(string embed)
     {
-        File.WriteAllBytes(Path.Combine(files.Root, "sekret.png"), Png(1, 1));
-        WriteImage("uszkodzony.png", [1, 2, 3]);
-        WriteImage(".ukryte/a.png", Png(1, 1));
-        WriteImage("rysunek.svg", Png(1, 1));
-        WriteImage("dobry.png", Png(1, 1));
+        File.WriteAllBytes(Path.Combine(files.Root, "secret.png"), Png(1, 1));
+        WriteImage("damaged.png", [1, 2, 3]);
+        WriteImage(".hidden/a.png", Png(1, 1));
+        WriteImage("drawing.svg", Png(1, 1));
+        WriteImage("good.png", Png(1, 1));
         var id = ImportWithImages($"Tekst {embed}.\n");
 
         Assert.Equal(0, Read(id).ImageCount);
@@ -248,7 +248,7 @@ public sealed class ArticleViewTests : IDisposable
     public void ImageSize_FitsThePage(int width, int height, int wanted, int expectedWidth, int expectedHeight) =>
         Assert.Equal((expectedWidth, expectedHeight), (RtfImage.Read(Png(width, height))! with { DisplayWidth = wanted }).Size);
 
-    /// <summary>Edycja autora w dokumencie z obrazami; wstawia obrazy w miejsce ![obraz].</summary>
+    /// <summary>An edit by the author in a document with images; inserts images in place of ![image].</summary>
     private void EditWithImages(string id, string shown, string changed)
     {
         var text = Read(id).ToMarkdown();
@@ -282,7 +282,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Equal(wanted.Replace("***dla***", "*dla*", StringComparison.Ordinal), result.Replace("***dla***", "*dla*", StringComparison.Ordinal));
     }
 
-    /// <summary>W tabeli niezmienione wiersze i wyrównanie zostają, a tekst linku ma ukośnik przed kreską.</summary>
+    /// <summary>In a table, unchanged rows and the alignment stay, and the link text has a backslash before the pipe.</summary>
     [Fact]
     public void Push_ChangesOnlyEditedTableRow()
     {
@@ -307,7 +307,7 @@ public sealed class ArticleViewTests : IDisposable
             $"\n\nNowy [[Borys]], [[Borys|kolega]], [[Gród Żmijowy|miasto]] i [scena](scrivlnk://{TestProject.Scene1}).", Pushed(ala).TrimEnd(), StringComparison.Ordinal);
     }
 
-    /// <summary>Artykuł zaimportowany później staje się klikalny po odświeżeniu, a nie wygląda na zmianę autora.</summary>
+    /// <summary>An article imported later becomes clickable after a refresh and does not look like a change by the author.</summary>
     [Fact]
     public void LaterImport_MakesDocumentOutdated_AndPullRefreshesIt()
     {
@@ -318,20 +318,20 @@ public sealed class ArticleViewTests : IDisposable
 
         Import("Postacie/Borys.md");
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
-        // Bez odświeżenia zmiana innego akapitu nie przepisuje linków.
+        // Without a refresh, a change of another paragraph does not rewrite the links.
         Edit(id, text => text.Replace("Bez tytułu", "Inny", StringComparison.Ordinal));
         Assert.Equal(LinkState.Push, Status(id).State);
         sync.Push(project, store, id, confirm: true, force: false);
         Assert.Equal(article.Replace("Bez tytułu", "Inny", StringComparison.Ordinal), store.Read(Ala).Unlinked);
 
-        Assert.Contains("odświeżono", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
+        Assert.Contains("refreshed", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
         Assert.Contains("z Borys do", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
         writer.UndoLast(project);
         Assert.True(Status(id).IsOutdated);
     }
 
-    /// <summary>Dokument z wersji serwera, która pokazywała całą składnię dosłownie.</summary>
+    /// <summary>A document from a server version that showed all syntax literally.</summary>
     [Fact]
     public void LiteralDocument_IsSyncedButOutdated()
     {
@@ -370,7 +370,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Equal(target, dialect.Resolve(Assert.Single(dialect.FindLinks(expected)), Ala, [target]));
     }
 
-    /// <summary>Losowe układy: bez zmian plik zostaje identyczny, a po edycji ponowny import daje to, co w dokumencie.</summary>
+    /// <summary>Random layouts: without changes the file stays identical, and after an edit importing again gives what the document has.</summary>
     [Fact]
     public void RandomArticles_SurviveBothDirections()
     {
@@ -403,8 +403,8 @@ public sealed class ArticleViewTests : IDisposable
             Assert.Equal(Words(edited), Words(MarkdownMerge.Render(view.Show(merged), project.Styles)));
         }
 
-        // Ogrodzenia i numery zależą od sąsiadów; tekst i linki nie mogą zginąć. Obraz spoza artykułu wraca jako ![obraz].
-        // Puste bloki kodu różnią się tylko ogrodzeniem, więc zostaje zapis z artykułu.
+        // Fences and numbers depend on the neighbors; text and links must not be lost. An image from outside the article comes back as ![image].
+        // Empty code blocks differ only in the fence, so the form from the article stays.
         static string Words(RtfDocument document) => string.Join('\n', document.Paragraphs
             .Select(p => p.Text.Replace(RtfDocument.ImageCharacter.ToString(), RtfDocument.ImageText, StringComparison.Ordinal).Trim())
             .Select(t => t is "~~~" or "```sql" ? "```" : t).Where(t => t.Length > 0));

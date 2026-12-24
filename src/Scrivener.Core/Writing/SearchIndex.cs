@@ -9,25 +9,25 @@ using Scrivener.Core.Rtf;
 namespace Scrivener.Core.Writing;
 
 /// <summary>
-/// Plik <c>Files/search.indexes</c>. Scrivener po otwarciu projektu bierze stąd synopsy na tablicę korkową i tekst do wyszukiwania,
-/// więc bez aktualizacji pokazuje stan sprzed zapisu serwera (docs/FORMAT.md, 6). To dane pochodne: nigdy nie są źródłem treści.
+/// The <c>Files/search.indexes</c> file. After opening a project, Scrivener takes from it the synopses for the corkboard and the text for
+/// searching, so without an update it shows the state from before the server's write (docs/FORMAT.md, 6). This is derived data, never a source of content.
 /// </summary>
 internal static partial class SearchIndex
 {
     public const string Path = "Files/search.indexes";
 
-    // Kolejność elementów taka jak w Scrivenerze.
+    // The same order of elements as in Scrivener.
     private static readonly string[] Fields = ["Title", "Synopsis", "Text", "CustomMetaData", "Notes", "Comments"];
 
     /// <summary>
-    /// Uwzględnia w indeksie podane zmiany plików i bindera, a wpisów innych dokumentów nie rusza.
-    /// Zwraca <c>null</c>, gdy indeksu nie da się odczytać: nie może on blokować zapisu właściwych danych.
+    /// Applies the given file and binder changes to the index and leaves the entries of other documents alone.
+    /// Returns <c>null</c> when the index cannot be read: it must not block the writing of the actual data.
     /// </summary>
-    /// <param name="current">Bieżący indeks.</param>
-    /// <param name="changes">Zmiany plików projektu.</param>
-    /// <param name="before">Binder przed zmianą.</param>
-    /// <param name="after">Binder po zmianie.</param>
-    /// <param name="read">Czyta plik w stanie po zmianie.</param>
+    /// <param name="current">Current index.</param>
+    /// <param name="changes">Changes of project files.</param>
+    /// <param name="before">Binder before the change.</param>
+    /// <param name="after">Binder after the change.</param>
+    /// <param name="read">Reads a file in its state after the change.</param>
     public static byte[]? Update(
         byte[] current, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after, Func<string, byte[]?> read)
     {
@@ -91,7 +91,7 @@ internal static partial class SearchIndex
                 next.AddBeforeSelf(document);
             }
 
-            // Bez wpisu nie ma czego uzupełniać, więc powstaje cały.
+            // Without an entry there is nothing to complete, so a whole one is created.
             fields = ["Title", "Synopsis", "Text", "CustomMetaData", "Notes"];
         }
 
@@ -135,7 +135,7 @@ internal static partial class SearchIndex
     private static XElement? Find(XElement documents, string id) =>
         documents.Elements("Document").FirstOrDefault(d => (string?)d.Attribute("ID") == id);
 
-    /// <summary>Surowe wartości pól własnych w kolejności ID pola, tak jak zapisuje je Scrivener.</summary>
+    /// <summary>Raw values of custom fields in the order of field IDs, the way Scrivener writes them.</summary>
     private static string Custom(BinderItem item) =>
         string.Join(' ', item.CustomMetadata.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => m.Value));
 

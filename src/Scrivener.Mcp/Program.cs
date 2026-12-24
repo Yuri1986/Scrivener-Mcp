@@ -19,16 +19,16 @@ using Scrivener.Wiki;
 
 EncodingSetup.EnsureRegistered();
 
-// Aktualizacja z terminala działa bez MCP i niezależnie od ustawień.
+// Updating from a terminal works without MCP and regardless of the settings.
 if (UpdateCommand.Recognizes(args))
 {
     return await UpdateCommand.RunAsync(args).ConfigureAwait(false);
 }
 
-// Exe może zostać podmieniony w trakcie pracy, także z terminala.
+// The exe may be replaced while running, also from a terminal.
 UpdateInstaller.PreloadAssemblies();
 
-// Content root = katalog exe, bo Claude Desktop uruchamia serwer z nieokreślonym katalogiem roboczym.
+// Content root = the exe directory, because Claude Desktop starts the server in an unspecified working directory.
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
     Args = args,
@@ -41,14 +41,14 @@ builder.Configuration
     .AddEnvironmentVariables(prefix: "SCRIVENERMCP_")
     .AddCommandLine(args);
 
-// stdout należy wyłącznie do protokołu MCP. Logi na stderr i do pliku.
+// stdout belongs to the MCP protocol alone. Logs go to stderr and to a file.
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
 builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory));
 builder.Logging.SetMinimumLevel(LogLevel.Information);
 
 builder.Services.AddOptions<ServerOptions>().Bind(builder.Configuration)
-    .Validate(o => o.MaxResultChars >= 200, "MaxResultChars musi wynosić co najmniej 200.")
+    .Validate(o => o.MaxResultChars >= 200, "MaxResultChars must be at least 200.")
     .ValidateOnStart();
 builder.Services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetector>();
 builder.Services.AddSingleton(sp => new ProjectAccess(
@@ -67,7 +67,7 @@ builder.Services.AddSingleton(sp => new ProjectEditor(
 builder.Services.AddSingleton(sp => new WikiExchange(sp.GetRequiredService<ProjectEditor>(), TimeProvider.System));
 builder.Services.AddSingleton(sp => new WikiSync(sp.GetRequiredService<ProjectEditor>(), TimeProvider.System));
 
-// Wyniki narzędzi bez escapowania polskich znaków (\u0105 itd.), żeby Claude widział czysty tekst.
+// Tool results do not escape Polish characters (\u0105 etc.), so that Claude sees plain text.
 var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
 {
     Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -75,9 +75,9 @@ var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
 
 var mcp = builder.Services
     .AddMcpServer(o => o.ServerInstructions =
-        "Wiki i projekt nie synchronizują się same. Po każdej zmianie powiązanego dokumentu lub artykułu, także zrobionej innym narzędziem, " +
-        "powiedz autorowi, że druga strona ma starą wersję, i zaproponuj przeniesienie zmiany: pull_from_wiki z wiki do projektu, push_to_wiki w odwrotną stronę. " +
-        "Gdy wynik narzędzia ma pole reminder, przekaż je autorowi.")
+        "The wiki and the project do not sync by themselves. After every change to a linked document or article, also one made with another tool, " +
+        "tell the author that the other side has the old version and suggest transferring the change: pull_from_wiki from the wiki to the project, push_to_wiki the other way. " +
+        "When a tool result has a reminder field, pass it on to the author.")
     .WithStdioServerTransport()
     .WithToolsFromAssembly(serializerOptions: toolJsonOptions);
 

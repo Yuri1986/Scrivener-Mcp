@@ -14,21 +14,21 @@ using Scrivener.Mcp.Updates;
 
 namespace Scrivener.Mcp.Tools;
 
-/// <summary>Projekt jako całość: wyszukiwanie, otwieranie, struktura, stan serwera.</summary>
+/// <summary>The project as a whole: finding, opening, structure, server status.</summary>
 [McpServerToolType]
 public sealed class ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IServiceProvider services)
 {
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Szuka projektów Scrivenera (.scriv) w skonfigurowanych katalogach ProjectRoots.")]
+    [Description("Finds Scrivener projects (.scriv) in the configured ProjectRoots directories.")]
     public IReadOnlyList<string> FindProjects() => ProjectSession.Guard(access.FindProjects);
 
     [McpServerTool(Name = "open_project", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Wybiera projekt do dalszej pracy. Zmiany zapisane w Scrivenerze są potem widoczne same, bez ponownego otwierania.")]
-    public ProjectInfo OpenProject([Description("Pełna ścieżka folderu .scriv")] string path) =>
+    [Description("Selects the project to work on. Changes saved in Scrivener then show up by themselves, without opening it again.")]
+    public ProjectInfo OpenProject([Description("Full path of the .scriv folder")] string path) =>
         ProjectSession.Guard(() => Describe(session.Open(path)));
 
     [McpServerTool(Name = "server_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Stan serwera: bieżący projekt, czy jest otwarty w Scrivenerze, czy zapisy są włączone, katalogi, wersja i ostatnie zmiany.")]
+    [Description("Server status: the current project, whether it is open in Scrivener, whether writes are enabled, directories, version and recent changes.")]
     public ServerStatus GetServerStatus() => ProjectSession.Guard(() =>
     {
         var o = options.Value;
@@ -46,8 +46,8 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
     });
 
     [McpServerTool(Name = "project_overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Przegląd projektu: struktura z liczbą słów, etykietą, statusem, synopsą i pierwszym zdaniem każdego dokumentu. Bez kosza.")]
-    public string ProjectOverview([Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+    [Description("Project overview: the structure with the word count, label, status, synopsis and first sentence of each document. Without the trash.")]
+    public string ProjectOverview([Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var text = new StringBuilder($"# {project.Name}\n\n");
         foreach (var root in project.Roots.Where(r => r.Type != BinderItemTypes.Trash))
@@ -63,15 +63,15 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
             var content = project.ReadContent(item).PlainText;
             string?[] facts =
             [
-                $"{TextTools.CountWords(content)} słów",
+                $"{TextTools.CountWords(content)} words",
                 project.Definitions.Label(item),
                 project.Definitions.Status(item),
-                item.IsInDraft && !item.IncludeInCompile ? "poza kompilacją" : null,
+                item.IsInDraft && !item.IncludeInCompile ? "not in compile" : null,
             ];
             text.Append(indent).Append("- **").Append(item.Title).Append("** (")
                 .AppendJoin("; ", facts.Where(f => f is not null)).Append(") `").Append(item.Id).Append("`\n");
-            AppendLine("Synopsa: ", project.ReadSynopsis(item).ReplaceLineEndings(" "));
-            AppendLine("Początek: ", TextTools.Sentences(content).FirstOrDefault() ?? "");
+            AppendLine("Synopsis: ", project.ReadSynopsis(item).ReplaceLineEndings(" "));
+            AppendLine("Beginning: ", TextTools.Sentences(content).FirstOrDefault() ?? "");
             foreach (var child in item.Children)
             {
                 Append(child, depth + 1);
@@ -88,11 +88,11 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
     });
 
     [McpServerTool(Name = "get_binder", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Drzewo bindera: tytuły, typy i UUID. Pokazuje też kosz.")]
+    [Description("Binder tree: titles, types and UUIDs. Shows the trash too.")]
     public string GetBinder(
-        [Description("UUID, tytuł albo ścieżka folderu; puste = cały projekt")] string? folder = null,
-        [Description("Ile poziomów w głąb; 0 = bez ograniczeń")] int depth = 0,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("UUID, title or path of a folder; empty = the whole project")] string? folder = null,
+        [Description("How many levels deep; 0 = no limit")] int depth = 0,
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var text = new StringBuilder();
         foreach (var item in string.IsNullOrWhiteSpace(folder) ? project.Roots : [project.Find(folder)])
@@ -104,11 +104,11 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
 
         void Append(BinderItem item, int level)
         {
-            text.Append(' ', level * 2).Append("- ").Append(item.Title.Length > 0 ? item.Title : "(bez tytułu)")
+            text.Append(' ', level * 2).Append("- ").Append(item.Title.Length > 0 ? item.Title : "(untitled)")
                 .Append(" [").Append(item.Type).Append("] `").Append(item.Id).Append('`');
             if (depth > 0 && level + 1 >= depth && item.Children.Count > 0)
             {
-                text.Append(" (elementów w środku: ").Append(item.SelfAndDescendants().Count() - 1).Append(")\n");
+                text.Append(" (items inside: ").Append(item.SelfAndDescendants().Count() - 1).Append(")\n");
                 return;
             }
 
@@ -125,11 +125,11 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
         project.DirectoryPath,
         access.GetOpenState(project.DirectoryPath) switch
         {
-            OpenState.Open => "otwarty w Scrivenerze (istnieje Files/user.lock)",
-            OpenState.Locked => "zablokowany, choć Scrivener tu nie działa: Files/user.lock został po awarii albo projekt jest otwarty " +
-                "na innym komputerze. Po awarii otwórz projekt w Scrivenerze i zamknij go normalnie.",
-            OpenState.ScrivenerRunning => "zamknięty, ale Scrivener działa",
-            _ => "zamknięty",
+            OpenState.Open => "open in Scrivener (Files/user.lock exists)",
+            OpenState.Locked => "locked, although Scrivener is not running here: Files/user.lock is left over from a crash or the project is open " +
+                "on another computer. After a crash, open the project in Scrivener and close it normally.",
+            OpenState.ScrivenerRunning => "closed, but Scrivener is running",
+            _ => "closed",
         },
         project.Items().Count(),
         ProjectAccess.GetWarnings(project.DirectoryPath),

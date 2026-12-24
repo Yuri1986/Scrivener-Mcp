@@ -2,43 +2,43 @@ using Scrivener.Core;
 
 namespace Scrivener.Mcp.Updates;
 
-/// <summary>Wspólna droga aktualizacji dla narzędzia install_update i komendy <c>ScrivenerMcp.exe update</c>.</summary>
+/// <summary>Update path shared by the install_update tool and the <c>ScrivenerMcp.exe update</c> command.</summary>
 internal sealed class Updater(GitHubReleases releases, Func<UpdateInstaller> installer, ReleaseVersion running)
 {
     public ReleaseVersion Running => running;
 
-    /// <summary>Najnowsze wydanie z kanału, także gdy nie jest nowsze od działającego; <c>null</c>, gdy kanał jest pusty.</summary>
+    /// <summary>The newest release in the channel, even when it is not newer than the running one; <c>null</c> when the channel is empty.</summary>
     public async Task<Release?> FindLatestAsync(ReleaseKind channel, CancellationToken cancellationToken) =>
         (await releases.ListAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(r => r.Version.Kind >= channel);
 
     public async Task<Release> FindAsync(ReleaseVersion version, CancellationToken cancellationToken) =>
         (await releases.ListAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(r => r.Version == version)
-        ?? throw new ScrivenerException($"Nie ma wydania {version}. Wydania rc i dev znikają po wydaniu wersji stabilnej.");
+        ?? throw new ScrivenerException($"There is no release {version}. Releases rc and dev disappear once the stable version is released.");
 
-    /// <summary>Pobiera i instaluje wydanie. Zwraca informację dla autora.</summary>
+    /// <summary>Downloads and installs a release. Returns information for the author.</summary>
     public async Task<string> InstallAsync(Release release, CancellationToken cancellationToken)
     {
         var target = installer();
         if (release.Version == target.Installed)
         {
-            return $"Wersja {release.Version} jest już zainstalowana. {Restart}";
+            return $"Version {release.Version} is already installed. {Restart}";
         }
 
         var package = await releases.DownloadAsync(release, cancellationToken).ConfigureAwait(false);
         await target.InstallAsync(release.Version, package, cancellationToken).ConfigureAwait(false);
-        return $"Zainstalowano wersję {release.Version}. {Restart}\nPoprzednia wersja została jako {target.PreviousPath}. " +
-            $"Powrót do niej: uruchom ten plik w terminalu z argumentem {UpdateCommand.RollbackArgument}.";
+        return $"Installed version {release.Version}. {Restart}\nThe previous version was kept as {target.PreviousPath}. " +
+            $"To return to it, run that file in a terminal with the argument {UpdateCommand.RollbackArgument}.";
     }
 
     public string Rollback()
     {
         var target = installer();
         target.Rollback();
-        return $"Przywrócono poprzednią wersję ({target.Installed?.ToString() ?? "numer nieznany"}). {Restart}\n" +
-            $"Wersja, z której wracasz, została jako {target.PreviousPath}.";
+        return $"Restored the previous version ({target.Installed?.ToString() ?? "number unknown"}). {Restart}\n" +
+            $"The version you are returning from was kept as {target.PreviousPath}.";
     }
 
-    /// <summary>Czy wydanie warto zaproponować: jest nowsze, nie czeka na restart i autor się z niego nie wycofał.</summary>
+    /// <summary>Whether a release is worth offering: it is newer, does not wait for a restart and the author has not rolled back from it.</summary>
     public bool ShouldOffer(Release release)
     {
         if (!release.Version.IsNewerThan(running))
@@ -53,10 +53,10 @@ internal sealed class Updater(GitHubReleases releases, Func<UpdateInstaller> ins
         }
         catch (ScrivenerException)
         {
-            // Build deweloperski: instalacja się nie uda, ale informacja o wersji jest prawdziwa.
+            // A development build: the installation will fail, but the information about the version is true.
             return true;
         }
     }
 
-    private const string Restart = "Zacznie działać po całkowitym zamknięciu Claude Desktop (także z zasobnika) i ponownym uruchomieniu.";
+    private const string Restart = "It takes effect after Claude Desktop is closed completely (also from the tray) and started again.";
 }

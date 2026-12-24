@@ -1,13 +1,13 @@
 namespace Scrivener.Core.Writing;
 
 /// <summary>
-/// Zmiana jednego pliku. Ścieżka ma ukośniki <c>/</c> i jest względna wobec folderu <c>.scriv</c>, a z początkiem
-/// <see cref="IO.WikiPaths.Prefix"/> wobec katalogu wiki.
-/// <c>null</c> w treści oznacza brak pliku.
+/// Change of one file. The path uses <c>/</c> and is relative to the <c>.scriv</c> folder or, when it starts with
+/// <see cref="IO.WikiPaths.Prefix"/>, to the wiki directory.
+/// <c>null</c> as content means that the file does not exist.
 /// </summary>
 public sealed record FileChange(string Path, byte[]? Before, byte[]? After);
 
-/// <summary>Operacje, które <see cref="WritePolicy"/> potrafi dopuścić. Czego tu nie ma, tego serwer nie robi.</summary>
+/// <summary>Operations that <see cref="WritePolicy"/> can allow. What is not here, the server does not do.</summary>
 public enum WriteOperation
 {
     SetSynopsis,

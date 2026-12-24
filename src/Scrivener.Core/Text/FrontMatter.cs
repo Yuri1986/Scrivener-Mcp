@@ -3,18 +3,18 @@ using System.Text.RegularExpressions;
 namespace Scrivener.Core.Text;
 
 /// <summary>
-/// Blok <c>scrivener:</c> we front-matter artykułu. Edycja działa na tekście, więc pozostałe pola, komentarze i układ zostają bez zmian.
+/// The <c>scrivener:</c> block in an article's front matter. Editing works on the text, so other fields, comments and the layout stay unchanged.
 /// </summary>
 public static partial class FrontMatter
 {
-    /// <summary>Długość bloku między wierszami <c>---</c>, razem z nimi; 0, gdy tekst się od niego nie zaczyna.</summary>
+    /// <summary>Length of the block between the <c>---</c> lines, including them; 0 when the text does not start with one.</summary>
     public static (int Length, string Yaml) Find(string text)
     {
         var match = Pattern().Match(text);
         return (match.Length, match.Groups["yaml"].Value);
     }
 
-    /// <summary>Usuwa blok <c>scrivener:</c>, a front-matter, w którym nic innego nie ma, w całości.</summary>
+    /// <summary>Removes the <c>scrivener:</c> block, or the whole front matter if there is nothing else in it.</summary>
     public static string RemoveLink(string text)
     {
         var match = Pattern().Match(text);
@@ -27,10 +27,10 @@ public static partial class FrontMatter
         return block.Length == yaml.Length ? text[match.Length..] : text.Remove(yaml.Index + block.Index, block.Length);
     }
 
-    /// <summary>Wstawia lub zastępuje blok <c>scrivener:</c>.</summary>
-    /// <param name="text">Cały artykuł.</param>
-    /// <param name="exists">Czy artykuł ma front-matter; sam wygląd nie wystarcza, bo tak samo wyglądają dwie poziome linie.</param>
-    /// <param name="fields">Pola bloku z gotowym zapisem YAML.</param>
+    /// <summary>Inserts or replaces the <c>scrivener:</c> block.</summary>
+    /// <param name="text">The whole article.</param>
+    /// <param name="exists">Whether the article has front matter; its look is not enough, because two horizontal rules look the same.</param>
+    /// <param name="fields">Fields of the block, already written as YAML.</param>
     public static string SetLink(string text, bool exists, IEnumerable<(string Name, string Value)> fields)
     {
         var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
@@ -46,11 +46,11 @@ public static partial class FrontMatter
             : text.Insert(yaml.Index + yaml.Length, block);
     }
 
-    /// <summary>Zastępuje, dodaje albo (przy <c>null</c>) usuwa pole najwyższego poziomu. Pozostałe wiersze zostają bez zmian.</summary>
-    /// <param name="text">Cały artykuł.</param>
-    /// <param name="exists">Czy artykuł ma front-matter.</param>
-    /// <param name="name">Nazwa pola.</param>
-    /// <param name="lines">Wiersze YAML razem z nazwą pola.</param>
+    /// <summary>Replaces, adds or (for <c>null</c>) removes a top-level field. All other lines stay unchanged.</summary>
+    /// <param name="text">The whole article.</param>
+    /// <param name="exists">Whether the article has front matter.</param>
+    /// <param name="name">Field name.</param>
+    /// <param name="lines">YAML lines including the field name.</param>
     public static string SetField(string text, bool exists, string name, IReadOnlyList<string>? lines)
     {
         var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
@@ -61,7 +61,7 @@ public static partial class FrontMatter
         }
 
         var yaml = Pattern().Match(text).Groups["yaml"];
-        // Lista może być bez wcięcia, a tekst wielowierszowy zawierać puste wiersze.
+        // A list may have no indentation, and a multi-line text may contain empty lines.
         var old = Regex.Match(yaml.Value, $@"^{Regex.Escape(name)}[ \t]*:[^\n]*\n(?:(?:[ \t]+|-[ \t])[^\n]*\n|[ \t]*\r?\n(?=[ \t]+\S))*", RegexOptions.Multiline);
         if (old.Success)
         {

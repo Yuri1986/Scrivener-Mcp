@@ -4,7 +4,7 @@ using Scrivener.Core.Project;
 
 namespace Scrivener.Mcp.Hosting;
 
-/// <summary>Bieżący projekt. Jeden na proces serwera.</summary>
+/// <summary>The current project. One per server process.</summary>
 public sealed class ProjectSession(ProjectAccess access)
 {
     private volatile ScrivenerProject? current;
@@ -14,11 +14,11 @@ public sealed class ProjectSession(ProjectAccess access)
     public ScrivenerProject Open(string path) => current = ScrivenerProject.Open(access.Authorize(path));
 
     /// <summary>
-    /// Wykonuje operację na bieżącym projekcie. Gdy żaden nie jest otwarty, a w ProjectRoots jest dokładnie jeden, otwiera go.
+    /// Runs an operation on the current project. When none is open and ProjectRoots contains exactly one, opens it.
     /// </summary>
     public T Use<T>(Func<ScrivenerProject, T> operation) => Guard(() => operation(current ?? OpenOnly()));
 
-    /// <summary>Zamienia znane błędy na komunikaty widoczne dla Claude. SDK ukrywa treść pozostałych wyjątków.</summary>
+    /// <summary>Turns known errors into messages visible to Claude. The SDK hides the text of other exceptions.</summary>
     public static T Guard<T>(Func<T> operation)
     {
         try
@@ -36,6 +36,6 @@ public sealed class ProjectSession(ProjectAccess access)
         var projects = access.FindProjects();
         return projects.Count == 1
             ? Open(projects[0])
-            : throw new ScrivenerException($"Nie otwarto projektu (znalezionych: {projects.Count}). Użyj find_projects, a potem open_project.");
+            : throw new ScrivenerException($"No project is open (found: {projects.Count}). Use find_projects, then open_project.");
     }
 }
