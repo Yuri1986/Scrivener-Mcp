@@ -41,7 +41,7 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
             o.WikiDialect,
             wiki.Warnings(),
             session.Current is { } opened ? [.. writer.History(opened).TakeLast(5).Select(ChangeSummary.From)] : [],
-            services.GetService<UpdateMonitor>()?.Notice,
+            services.GetService<UpdateMonitor>()?.Status,
             services.GetService<UpdateMonitor>()?.Failure);
     });
 

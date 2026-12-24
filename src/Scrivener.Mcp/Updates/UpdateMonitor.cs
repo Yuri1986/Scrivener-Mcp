@@ -22,6 +22,11 @@ internal sealed partial class UpdateMonitor(Updater updater, IOptions<ServerOpti
     /// <summary>Information about a new version; <c>null</c> when there is nothing to offer.</summary>
     public string? Notice => latest is { } release && updater.ShouldOffer(release) ? Describe(release) : null;
 
+    /// <summary>What <c>server_status</c> says about updates: one waiting for a restart or one to offer.</summary>
+    public string? Status => updater.WaitingForRestart is { } version
+        ? $"Version {version} is already installed (version {updater.Running} is running). {Updater.Restart}"
+        : Notice;
+
     /// <summary>The same as <see cref="Notice"/>, but only once after each check, so that it is not repeated with every tool.</summary>
     public string? TakeNotice() => Interlocked.Exchange(ref announced, 1) == 0 ? Notice : null;
 

@@ -273,8 +273,10 @@ public sealed class UpdateTests : IDisposable
         // After an installation (until the restart) and after a rollback there is nothing to offer.
         await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token);
         Assert.Null(monitor.Notice);
+        Assert.Contains("1.1.0 is already installed", monitor.Status, StringComparison.Ordinal);
         updater.Rollback();
         Assert.Null(monitor.Notice);
+        Assert.Null(monitor.Status);
     }
 
     [Fact]

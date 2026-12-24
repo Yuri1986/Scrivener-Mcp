@@ -38,6 +38,22 @@ internal sealed class Updater(GitHubReleases releases, Func<UpdateInstaller> ins
             $"The version you are returning from was kept as {target.PreviousPath}.";
     }
 
+    /// <summary>The version that replaces the running one after a restart; <c>null</c> when there is none.</summary>
+    public ReleaseVersion? WaitingForRestart
+    {
+        get
+        {
+            try
+            {
+                return installer().Installed is { } installed && installed != running ? installed : null;
+            }
+            catch (ScrivenerException)
+            {
+                return null; // A development build is not updated this way.
+            }
+        }
+    }
+
     /// <summary>Whether a release is worth offering: it is newer, does not wait for a restart and the author has not rolled back from it.</summary>
     public bool ShouldOffer(Release release)
     {
@@ -58,5 +74,5 @@ internal sealed class Updater(GitHubReleases releases, Func<UpdateInstaller> ins
         }
     }
 
-    private const string Restart = "It takes effect after Claude Desktop is closed completely (also from the tray) and started again.";
+    internal const string Restart = "It takes effect after Claude Desktop is closed completely (also from the tray) and started again.";
 }
