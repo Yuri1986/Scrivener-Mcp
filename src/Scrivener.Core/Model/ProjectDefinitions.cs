@@ -4,7 +4,7 @@ public sealed record NamedDefinition(string Id, string Title);
 
 public sealed record CustomFieldDefinition(string Id, string Title, string Type, IReadOnlyList<NamedDefinition> Options)
 {
-    /// <summary>Zamienia zapis z pliku na postać czytelną: opcja listy → jej tekst, data → <c>yyyy-MM-dd</c>.</summary>
+    /// <summary>Converts the stored form to a readable one: list option → its text, date → <c>yyyy-MM-dd</c>.</summary>
     public string Display(string raw) => Type switch
     {
         "List" => Options.FirstOrDefault(o => o.Id == raw)?.Title ?? raw,
@@ -19,13 +19,13 @@ public sealed record ProjectDefinitions(
     IReadOnlyList<NamedDefinition> Keywords,
     IReadOnlyList<CustomFieldDefinition> CustomFields)
 {
-    /// <summary>ID oznaczające brak etykiety lub statusu.</summary>
+    /// <summary>ID that means no label or no status.</summary>
     public const string NoneId = "-1";
 
-    /// <summary>Tytuł pola własnego ze ścieżką powiązanego artykułu wiki.</summary>
+    /// <summary>Title of the custom field with the path of the linked wiki article.</summary>
     public const string WikiPathTitle = "WikiPath";
 
-    /// <summary>Ścieżka powiązanego artykułu wiki; <c>null</c>, gdy dokument nie jest powiązany.</summary>
+    /// <summary>Path of the linked wiki article; <c>null</c> when the document is not linked.</summary>
     public string? WikiPath(BinderItem item) =>
         CustomFields.Where(f => f.Title == WikiPathTitle).Select(f => item.CustomMetadata.GetValueOrDefault(f.Id)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
@@ -34,7 +34,7 @@ public sealed record ProjectDefinitions(
     public string? Status(BinderItem item) => Lookup(Statuses, item.StatusId);
 
     public IReadOnlyList<string> KeywordsOf(BinderItem item) =>
-        [.. item.KeywordIds.Select(id => Lookup(Keywords, id) ?? $"(nieznany keyword {id})")];
+        [.. item.KeywordIds.Select(id => Lookup(Keywords, id) ?? $"(unknown keyword {id})")];
 
     public IReadOnlyDictionary<string, string> CustomMetadataOf(BinderItem item)
     {
@@ -42,7 +42,7 @@ public sealed record ProjectDefinitions(
         foreach (var (id, raw) in item.CustomMetadata)
         {
             var field = CustomFields.FirstOrDefault(f => f.Id == id);
-            // Dwa pola mogą mieć ten sam tytuł; wtedy kluczem drugiego jest ID.
+            // Two fields can have the same title; the key of the second one is then its ID.
             if (!result.TryAdd(field?.Title ?? id, field?.Display(raw) ?? raw))
             {
                 result[id] = field?.Display(raw) ?? raw;
@@ -53,5 +53,5 @@ public sealed record ProjectDefinitions(
     }
 
     private static string? Lookup(IReadOnlyList<NamedDefinition> definitions, string? id) =>
-        id is null or NoneId ? null : definitions.FirstOrDefault(d => d.Id == id)?.Title ?? $"(nieznane ID {id})";
+        id is null or NoneId ? null : definitions.FirstOrDefault(d => d.Id == id)?.Title ?? $"(unknown ID {id})";
 }

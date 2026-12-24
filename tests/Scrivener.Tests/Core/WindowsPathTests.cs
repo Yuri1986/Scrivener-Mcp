@@ -19,7 +19,7 @@ public sealed class WindowsPathTests
         {
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, "Przykład sceny ż.rtf");
-            Assert.True(path.Length > 260, $"Ścieżka ma tylko {path.Length} znaków.");
+            Assert.True(path.Length > 260, $"The path has only {path.Length} characters.");
 
             File.WriteAllText(path, "treść");
 

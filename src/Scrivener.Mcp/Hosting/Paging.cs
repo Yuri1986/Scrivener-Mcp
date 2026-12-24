@@ -2,20 +2,20 @@ namespace Scrivener.Mcp.Hosting;
 
 public static class Paging
 {
-    /// <summary>Zwraca stronę tekstu, tnąc na granicy wiersza, jeśli to możliwe. Dłuższe wyniki mają stopkę z numerem strony.</summary>
+    /// <summary>Returns a page of text, cut at a line boundary if possible. Longer results have a footer with the page number.</summary>
     public static string Page(string text, int page, int maxChars)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxChars, 200);
         var pages = Split(text, maxChars);
         if (page < 1 || page > pages.Count)
         {
-            throw new ArgumentException($"Nie ma strony {page}. Liczba stron: {pages.Count}.");
+            throw new ArgumentException($"There is no page {page}. Number of pages: {pages.Count}.");
         }
 
         var content = text[pages[page - 1]];
         return pages.Count == 1
             ? content
-            : $"{content.TrimEnd()}\n\n---\nStrona {page} z {pages.Count}." + (page < pages.Count ? $" Dalszy ciąg: page={page + 1}." : "");
+            : $"{content.TrimEnd()}\n\n---\nPage {page} of {pages.Count}." + (page < pages.Count ? $" Continued: page={page + 1}." : "");
     }
 
     private static List<Range> Split(string text, int maxChars)

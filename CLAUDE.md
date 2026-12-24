@@ -1,70 +1,76 @@
-# CLAUDE.md — konwencje projektu
+# CLAUDE.md — project conventions
 
-Serwer MCP (stdio, .NET 10) dla projektów Scrivener 3 na Windows. Specyfikacja i kolejność etapów
-są w opisie zadania; status bieżącego etapu w README.
+An MCP server (stdio, .NET 10) for Scrivener 3 projects on Windows. The specification and the order of stages
+are in the task description; the status of the current stage is in the README.
 
-## Reguły nienaruszalne
+## Language
 
-1. **Draft/Manuscript jest nietykalny.** Serwer nigdy nie zmienia treści dokumentów w folderze Draft
-   (rozpoznawanym po typie elementu bindera, nie po tytule). Egzekwuje to `WritePolicy` w kodzie;
-   każda operacja zapisująca przechodzi przez `WritePolicy`. Testy pokrywają każdą ścieżkę odmowy.
-2. **Wiki jest źródłem prawdy** dla artykułów o świecie. `pull_from_wiki` jest rutyną; `push_to_wiki`
-   do istniejącego artykułu wymaga `confirm=true` i najpierw pokazuje diff. Konflikt niczego nie nadpisuje.
-3. **W repozytorium tylko treść syntetyczna.** Nigdy nie dodawaj plików z prawdziwego projektu autora,
-   jego wiki, backupów, logów, dziennika zmian ani plików stanu — także „tymczasowo” do debugowania.
-   Żadnych ścieżek z nazwą użytkownika ani prawdziwych nazw projektów w kodzie, testach, dokumentacji
-   i przykładach. Używaj `C:\Pisanie\Przyklad.scriv` i podobnych. Repo ma być gotowe do upublicznienia
-   bez przeglądania historii.
-4. **stdout należy do protokołu MCP.** Logi wyłącznie na stderr i do pliku
-   (`%LOCALAPPDATA%\ScrivenerMcp\logs`). Żadnego `Console.WriteLine` w kodzie serwera.
-   Wyjątek: `UpdateCommand`, czyli komendy terminalowe, które kończą się przed startem MCP.
-5. **Zapis tylko przy zamkniętym projekcie i `AllowWrites=true`**, z backupem przed zmianą, walidacją
-   po zmianie, wpisem w dzienniku i automatycznym przywróceniem przy błędzie walidacji.
-6. **Bez sieci i kluczy API.** Analizę tekstu robi Claude po stronie klienta. Jedyny wyjątek to aktualizacja z Releases tego repozytorium
-   (`src/Scrivener.Mcp/Updates`): w serwerze domyślnie wyłączona (`CheckForUpdates`), zawsze dostępna jako `ScrivenerMcp.exe update`.
-   Adres repozytorium jest stałą w kodzie, a `GitHubToken` nigdy nie trafia do logów, komunikatów ani wyników narzędzi.
+Everything in this repository and on GitHub is in English: code, comments, tool descriptions, messages, documentation, configuration,
+scripts, commits, branch names, pull requests, issues and release notes. This holds even when the conversation is in another language.
+Polish stays only in test data that checks Polish characters (including `tests/fixtures/`) and in text the server recognises in existing projects.
 
-## Format Scrivenera
+## Inviolable rules
 
-Nie zakładaj formatu z pamięci ani z kodu innych serwerów (zaphodsdad/scrivener-mcp,
-writerslogic/scrivener-mcp to tylko inspiracje funkcjonalne; nie kopiuj kodu).
-Jedynym źródłem jest `docs/FORMAT.md`, oparte na projekcie testowym
-utworzonym w Scrivenerze dla Windows (`tests/fixtures/`). Ustalenie bez potwierdzenia na pliku testowym oznaczaj jako
-niezweryfikowane.
+1. **The Draft/Manuscript is untouchable.** The server never changes the content of documents in the Draft folder
+   (recognised by the type of the binder item, not by its title). `WritePolicy` enforces this in code;
+   every write operation goes through `WritePolicy`. Tests cover every refusal path.
+2. **The wiki is the source of truth** for articles about the story world. `pull_from_wiki` is routine; `push_to_wiki`
+   to an existing article requires `confirm=true` and shows a diff first. A conflict overwrites nothing.
+3. **Only synthetic content in the repository.** Never add files from the author's real project,
+   wiki, backups, logs, change journal or state files, not even "temporarily" for debugging.
+   No paths with a user name and no real project names in code, tests, documentation
+   or examples. Use `C:\Writing\Example.scriv` and the like. The repo must be ready to be made public
+   without a review of its history.
+4. **stdout belongs to the MCP protocol.** Logs go only to stderr and to a file
+   (`%LOCALAPPDATA%\ScrivenerMcp\logs`). No `Console.WriteLine` in server code.
+   Exception: `UpdateCommand`, that is the terminal commands, which finish before MCP starts.
+5. **Write only when the project is closed and `AllowWrites=true`**, with a backup before the change, validation
+   after it, a journal entry and automatic restore when validation fails.
+6. **No network and no API keys.** Claude analyses text on the client side. The only exception is updating from this repository's Releases
+   (`src/Scrivener.Mcp/Updates`): off by default in the server (`CheckForUpdates`), always available as `ScrivenerMcp.exe update`.
+   The repository address is a constant in the code, and `GitHubToken` never appears in logs, messages or tool results.
 
-## Podział pracy i weryfikacja
+## Scrivener format
 
-| Gdzie | Co |
+Do not assume the format from memory or from the code of other servers (zaphodsdad/scrivener-mcp and
+writerslogic/scrivener-mcp are only functional inspiration; do not copy code).
+The only source is `docs/FORMAT.md`, based on a test project
+created in Scrivener for Windows (`tests/fixtures/`). Mark a finding that is not confirmed on a test file as
+unverified.
+
+## Division of work and verification
+
+| Where | What |
 | --- | --- |
-| Chmura (kontener Linux) | kod, testy niezależne od systemu, dokumentacja, PR-y |
-| CI `windows-latest` | pełne testy, w tym `WindowsOnly`; jedyne miarodajne źródło |
-| Komputer autora | test ręczny, Claude Desktop |
+| Cloud (Linux container) | code, system-independent tests, documentation, PRs |
+| CI `windows-latest` | the full tests, including `WindowsOnly`; the only authoritative source |
+| Author's computer | manual test, Claude Desktop |
 
-- Zmiana zależna od Windows lub Scrivenera **nie jest zweryfikowana**, dopóki nie przejdzie CI
-  na Windows, a tam gdzie dotyczy — testu ręcznego autora. Mów wprost, co wymaga sprawdzenia lokalnego.
-- `dotnet test` w kontenerze nie może zgłaszać fałszywych błędów: testy wymagające Windows oznaczaj
+- A change that depends on Windows or Scrivener is **not verified** until it passes CI
+  on Windows and, where applicable, the author's manual test. Say plainly what needs a local check.
+- `dotnet test` in the container must not report false failures: mark tests that need Windows with
   `[WindowsOnlyFact]` / `[WindowsOnlyTheory]`.
-- Po każdym etapie: krótkie podsumowanie (co działa, co przeszło CI, co wymaga testu lokalnego
-  z listą kroków, otwarte pytania).
+- After each stage: a short summary (what works, what passed CI, what needs a local test
+  with a list of steps, open questions).
 
-## Konwencje kodu
+## Code conventions
 
-- `net10.0` (nie `net10.0-windows`). `RuntimeIdentifier` tylko przy publikacji (`publish.ps1`, CI).
-- Wersje pakietów centralnie w `Directory.Packages.props`. Ostrzeżenia są błędami.
-- Kod tylko dla Windows za interfejsem; implementacja z `[SupportedOSPlatform("windows")]`.
-- Warstwy: `Scrivener.Core` (model, parser, polityka zapisu; bez MCP), `Scrivener.Wiki`
-  (`IWikiStore`, `IWikiDialect`), `Scrivener.Mcp` (narzędzia MCP, hosting), `Scrivener.Tests`.
-- Odczyt plików przez `SharedFile` (`FileShare.ReadWrite | FileShare.Delete`).
-- Każde narzędzie MCP ma poprawne adnotacje `ReadOnly` / `Destructive` / `Idempotent` / `OpenWorld=false` (`install_update`: `OpenWorld=true`).
-- Wyniki narzędzi serializowane bez escapowania polskich znaków.
-- Ścieżki: bez obcinania, z obsługą >260 znaków, Unicode i spacji; testy z polskimi znakami.
-- Pliki `.ps1` zapisuj w UTF-8 z BOM (Windows PowerShell 5.1).
-- Materiały w `tests/fixtures/` są binarne dla gita (`.gitattributes`): bez konwersji końców linii.
+- `net10.0` (not `net10.0-windows`). `RuntimeIdentifier` only when publishing (`publish.ps1`, CI).
+- Package versions are central, in `Directory.Packages.props`. Warnings are errors.
+- Windows-only code goes behind an interface; the implementation has `[SupportedOSPlatform("windows")]`.
+- Layers: `Scrivener.Core` (model, parser, write policy; no MCP), `Scrivener.Wiki`
+  (`IWikiStore`, `IWikiDialect`), `Scrivener.Mcp` (MCP tools, hosting), `Scrivener.Tests`.
+- Read files through `SharedFile` (`FileShare.ReadWrite | FileShare.Delete`).
+- Every MCP tool has correct annotations `ReadOnly` / `Destructive` / `Idempotent` / `OpenWorld=false` (`install_update`: `OpenWorld=true`).
+- Tool results are serialized without escaping non-ASCII characters.
+- Paths: no truncation, with support for >260 characters, Unicode and spaces; tests use Polish characters.
+- Save `.ps1` files as UTF-8 with BOM (Windows PowerShell 5.1).
+- Material in `tests/fixtures/` is binary for git (`.gitattributes`): no line-ending conversion.
 
-## Polecenia
+## Commands
 
 ```bash
-scripts/cloud-setup.sh          # SDK + restore w kontenerze
+scripts/cloud-setup.sh          # SDK + restore in the container
 dotnet build
 dotnet test
 dotnet test --filter-not-trait "Category=WindowsOnly"

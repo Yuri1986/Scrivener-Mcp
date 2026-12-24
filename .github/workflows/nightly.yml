@@ -1,12 +1,12 @@
 name: Nightly
 
-# Co noc wydaje build deweloperski vX.Y.Z-dev.N z main, jeśli od najnowszego wydania zmieniło się coś, co trafia do
-# paczki (scripts/ci/app-changed.sh). Najpierw przechodzi pełne testy i próbę opublikowanego exe (package.yml), więc
-# czerwona noc niczego nie wydaje i następna próbuje znowu. Bez zmian kończy po jednym krótkim zadaniu.
-# Wersja: docs/RELEASING.md. Błąd nocnego przebiegu otwiera zgłoszenie „Nightly nie przechodzi”.
+# Publishes a developer build vX.Y.Z-dev.N from main every night if anything that goes into the package has changed
+# since the newest release (scripts/ci/app-changed.sh). The full tests and a trial of the published exe (package.yml)
+# come first, so a red night publishes nothing and the next one tries again. Without changes it ends after one short job.
+# Version: docs/RELEASING.md. A failed scheduled run opens the issue "Nightly is failing".
 #
-# Uruchamia go cron GitHuba, który bywa opóźniony o godziny. Zewnętrzny harmonogram może użyć workflow_dispatch
-# z scheduled=true; wtedy usuń blok schedule.
+# It is started by GitHub's cron, which can be hours late. An external scheduler can use workflow_dispatch
+# with scheduled=true; in that case remove the schedule block.
 run-name: ${{ (github.event_name == 'schedule' || inputs.scheduled) && 'Nightly (scheduled)' || 'Nightly' }}
 
 on:
@@ -15,15 +15,15 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: Wydaj build także wtedy, gdy serwer się nie zmienił.
+        description: Publish a build even if the server has not changed.
         type: boolean
         default: false
       next_version:
-        description: "Tylko na początku nowej wersji: jej X.Y.Z (np. 1.1.0). Puste: kolejny numer."
+        description: "Only when starting a new version: its X.Y.Z (e.g. 1.1.0). Empty: the next number."
         type: string
         default: ""
       scheduled:
-        description: Przebieg z zewnętrznego harmonogramu (prowadzi zgłoszenie o błędzie).
+        description: Run from an external scheduler (maintains the failure issue).
         type: boolean
         default: false
 
@@ -36,7 +36,7 @@ permissions:
 
 jobs:
   changes:
-    name: Zmiany od ostatniego wydania
+    name: Changes since the last release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -47,7 +47,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Czy wydać build i pod jakim numerem
+      - name: Whether to publish a build and under which number
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +55,7 @@ jobs:
           NEXT_VERSION: ${{ inputs.next_version }}
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then
-            echo "::error::Nightly wydaje tylko main, a nie $GITHUB_REF_NAME"; exit 1
+            echo "::error::Nightly publishes only main, not $GITHUB_REF_NAME"; exit 1
           fi
           latest="$(scripts/ci/latest-release.sh)"
           if [ -z "$latest" ] || [ "$FORCE" = true ]; then
@@ -70,13 +70,13 @@ jobs:
             tags="$(scripts/ci/list-tags.sh)"
             version="$(scripts/ci/versions.sh next-dev "$NEXT_VERSION" <<< "$tags")"
             echo "version=$version" >> "$GITHUB_OUTPUT"
-            echo "::notice::Build $version (poprzednie wydanie: ${latest:-brak})"
+            echo "::notice::Build $version (previous release: ${latest:-none})"
           else
-            echo "::notice::Serwer nie zmienił się od $latest, nie ma czego wydać."
+            echo "::notice::The server has not changed since $latest, nothing to publish."
           fi
 
   package:
-    name: Paczka
+    name: Package
     needs: changes
     if: needs.changes.outputs.publish == 'true'
     uses: ./.github/workflows/package.yml
@@ -84,7 +84,7 @@ jobs:
       version: ${{ needs.changes.outputs.version }}
 
   release:
-    name: Wydanie dev
+    name: Dev release
     needs: [changes, package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -99,14 +99,14 @@ jobs:
         with:
           name: package
           path: dist
-      - name: Utwórz i sprawdź wydanie
+      - name: Create and verify the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.changes.outputs.version }}
         run: scripts/ci/publish-release.sh "$VERSION" "$GITHUB_SHA" dist
 
   report:
-    name: Zgłoszenie o błędzie
+    name: Failure issue
     needs: [changes, package, release]
     if: always() && (github.event_name == 'schedule' || inputs.scheduled)
     runs-on: ubuntu-latest
@@ -118,12 +118,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/ci
-      - name: Otwórz, uzupełnij albo zamknij
+      - name: Open, update or close
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RESULT: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 'failure' || 'success' }}
           VERSION: ${{ needs.changes.outputs.version }}
         run: |
-          scripts/ci/report-issue.sh "$RESULT" "Nightly nie przechodzi" \
-            "Nocny przebieg na main ($GITHUB_SHA${VERSION:+, build $VERSION}) zakończył się błędem. Zgłoszenie zamknie się samo po następnym udanym."
+          scripts/ci/report-issue.sh "$RESULT" "Nightly is failing" \
+            "The nightly run on main ($GITHUB_SHA${VERSION:+, build $VERSION}) failed. This issue closes itself after the next successful run."

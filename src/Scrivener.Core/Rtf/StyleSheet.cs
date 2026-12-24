@@ -7,12 +7,12 @@ using System.Xml.Linq;
 namespace Scrivener.Core.Rtf;
 
 /// <summary>
-/// Styl projektu z <c>Files/styles.xml</c> z tym, co jest potrzebne do zapisania akapitu: kody RTF akapitu
-/// i rozmiar czcionki w półpunktach (<c>null</c>, gdy styl nie zmienia czcionki). <c>Font</c> to krój, jeśli styl go narzuca.
+/// A project style from <c>Files/styles.xml</c> with what is needed to write a paragraph: the paragraph's RTF codes and the font size
+/// in half-points (<c>null</c> when the style does not change the font). <c>Font</c> is the typeface, if the style sets one.
 /// </summary>
 public sealed record TextStyle(string Id, string Name, string ParagraphCodes, int? FontSize, bool Bold, bool Italic, int HeadingLevel, string? Font);
 
-/// <summary>Znaczenie stylu, który ma odpowiednik w Markdown.</summary>
+/// <summary>Meaning of a style that has a counterpart in Markdown.</summary>
 public enum StyleRole
 {
     Other,
@@ -21,7 +21,7 @@ public enum StyleRole
     CodeSpan,
 }
 
-/// <summary>Style projektu. Nazwy domyślnych stylów są angielskie także w polskim Scrivenerze (docs/FORMAT.md, 3.2).</summary>
+/// <summary>Project styles. The default styles have English names in localized Scrivener too (docs/FORMAT.md, 3.2).</summary>
 public sealed partial class StyleSheet
 {
     private const string BlockQuoteName = "Block Quote";
@@ -38,12 +38,12 @@ public sealed partial class StyleSheet
 
     public TextStyle? CodeBlock => styles.Values.FirstOrDefault(s => s.Name == CodeBlockName);
 
-    /// <summary>Styl znakowy; jego kody akapitu nie mają znaczenia.</summary>
+    /// <summary>Character style; its paragraph codes do not matter.</summary>
     public TextStyle? CodeSpan => styles.Values.FirstOrDefault(s => s.Name == CodeSpanName);
 
     public TextStyle? Heading(int level) => styles.Values.FirstOrDefault(s => s.HeadingLevel == level);
 
-    /// <summary>Znaczenie stylów dokumentu według ich numerów w <c>content.styles</c>.</summary>
+    /// <summary>Meaning of the document's styles by their numbers in <c>content.styles</c>.</summary>
     public Func<int, StyleRole> Resolver(IReadOnlyList<string> ids) => n =>
         n >= ids.Count ? StyleRole.Other : styles.GetValueOrDefault(ids[n])?.Name switch
         {
@@ -53,7 +53,7 @@ public sealed partial class StyleSheet
             _ => StyleRole.Other,
         };
 
-    /// <summary>Styl, którego zapisu serwer nie rozumie, jest pomijany.</summary>
+    /// <summary>Styles written in a way the server does not understand are skipped.</summary>
     public static StyleSheet Parse(byte[] xml)
     {
         using var stream = new MemoryStream(xml);
@@ -81,7 +81,7 @@ public sealed partial class StyleSheet
         return new StyleSheet(result);
     }
 
-    /// <summary>Lista UUID-ów stylów dokumentu z <c>content.styles</c>.</summary>
+    /// <summary>List of the document's style UUIDs from <c>content.styles</c>.</summary>
     internal static string[] ParseIds(byte[] content) =>
         Encoding.UTF8.GetString(content).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 

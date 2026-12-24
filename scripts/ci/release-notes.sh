@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Wypisuje informacje o wydaniu <tag> z commita <commit>: zmiany od tagu wybranego przez versions.sh notes-base.
-# Wymienia tylko PR-y (albo commity bez PR), które zmieniły zawartość paczki (app-changed.sh).
+# Prints the release notes of <tag> from commit <commit>: the changes since the tag chosen by versions.sh notes-base.
+# Lists only the PRs (or commits without a PR) that changed the contents of the package (app-changed.sh).
 #
 #   scripts/ci/release-notes.sh <tag> <commit> > notes.md
 #
-# RELEASE_DESCRIPTION (opcjonalnie) trafia na początek. Wymaga pełnej historii gita, GH_TOKEN i GITHUB_REPOSITORY.
+# RELEASE_DESCRIPTION (optional) goes at the top. Requires the full git history, GH_TOKEN and GITHUB_REPOSITORY.
 set -euo pipefail
 : "${GITHUB_REPOSITORY:?}"
 
@@ -18,7 +18,7 @@ history="$(git log --first-parent --format='%H %s' "${base:+$base..}$commit")"
 lines=""
 while read -r sha subject; do
   [ -n "$sha" ] || continue
-  # Porównanie z pierwszym rodzicem, bo git diff-tree nie pokazuje plików merge commita.
+  # Compared with the first parent, because git diff-tree does not show the files of a merge commit.
   if git rev-parse -q --verify "$sha^1" > /dev/null; then files="$(git diff --name-only "$sha^1" "$sha")"
   else files="$(git ls-tree -r --name-only "$sha")"; fi
   [ "$(printf '%s\n' "$files" | "$here/app-changed.sh")" = "app=true" ] || continue
@@ -28,14 +28,14 @@ while read -r sha subject; do
 done <<< "$history"
 
 if [ -n "${RELEASE_DESCRIPTION:-}" ]; then printf '%s\n\n' "$RELEASE_DESCRIPTION"; fi
-printf '## Zmiany%s\n\n%s\n' "${base:+ od $base}" "${lines:-Bez zmian w samym serwerze.}"
-if [ -n "$base" ]; then echo "[Wszystkie zmiany]($repo_url/compare/$base...$tag)"; fi
+printf '## Changes%s\n\n%s\n' "${base:+ since $base}" "${lines:-No changes in the server itself.}"
+if [ -n "$base" ]; then echo "[All changes]($repo_url/compare/$base...$tag)"; fi
 cat <<'NOTES'
 
-## Instalacja
+## Installation
 
-Jeśli masz już wersję z tą komendą, uruchom w terminalu `ScrivenerMcp.exe update`.
-Komenda instaluje wersje z kanału `UpdateChannel` w `appsettings.json`; jednorazowo inny kanał podaje `--channel rc` albo `--channel dev`.
-W przeciwnym razie rozpakuj zip do katalogu serwera. Archiwum nie zawiera `appsettings.json`, więc aktualizacja nie nadpisze ustawień.
-Exe nie jest podpisany i Smart App Control w Windows 11 może go zablokować. Sumę kontrolną zawiera `SHA256SUMS.txt`.
+If your version already has this command, run `ScrivenerMcp.exe update` in a terminal.
+It installs versions from the `UpdateChannel` set in `appsettings.json`; `--channel rc` or `--channel dev` picks another channel once.
+Otherwise extract the zip into the server folder. The archive does not contain `appsettings.json`, so an update does not overwrite your settings.
+The exe is not signed, and Smart App Control in Windows 11 may block it. The checksum is in `SHA256SUMS.txt`.
 NOTES

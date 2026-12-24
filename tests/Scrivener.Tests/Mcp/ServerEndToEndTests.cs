@@ -12,8 +12,8 @@ using Scrivener.Tests.Infrastructure;
 namespace Scrivener.Tests.Mcp;
 
 /// <summary>
-/// Uruchamia prawdziwy proces serwera i rozmawia z nim po stdio, tak jak Claude Desktop.
-/// Zmienna SCRIVENER_E2E_EXE wskazuje opublikowany exe: workflow paczki sprawdza nim plik, który trafi do wydania.
+/// Starts the real server process and talks to it over stdio, like Claude Desktop.
+/// The variable SCRIVENER_E2E_EXE points to a published exe: the package workflow uses it to test the file that goes into the release.
 /// </summary>
 public sealed class ServerEndToEndTests : IAsyncLifetime
 {
@@ -52,13 +52,13 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
             {
                 ["SCRIVENERMCP_ProjectRoots__0"] = files.Root,
                 ["SCRIVENERMCP_AllowWrites"] = "true",
-                ["SCRIVENERMCP_BackupDirectory"] = Path.Combine(files.Root, "kopie"),
+                ["SCRIVENERMCP_BackupDirectory"] = Path.Combine(files.Root, "backups"),
                 ["SCRIVENERMCP_WikiRoot"] = Path.Combine(TestProject.FixturesDirectory, "wiki", "wikilinks"),
                 ["SCRIVENERMCP_WikiDialect"] = "wikilinks",
                 ["SCRIVENERMCP_CheckForUpdates"] = checkForUpdates ? "true" : "false",
-                // Błędne ustawienia aktualizacji nie mogą zatrzymać serwera ani narzędzi. Takiego kanału serwer nie sprawdzi w sieci.
-                ["SCRIVENERMCP_UpdateChannel"] = "nieznany",
-                ["SCRIVENERMCP_GitHubToken"] = "tajny żeton",
+                // Invalid update settings must not stop the server or its tools. The server will not check such a channel over the network.
+                ["SCRIVENERMCP_UpdateChannel"] = "unknown",
+                ["SCRIVENERMCP_GitHubToken"] = "secret żeton",
             },
         }),
         cancellationToken: TestContext.Current.CancellationToken);
@@ -90,12 +90,12 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("project_overview", null, null, "Synopsa: Ala wypływa z przystani")]
+    [InlineData("project_overview", null, null, "Synopsis: Ala wypływa z przystani")]
     [InlineData("get_binder", null, null, "Do usunięcia [Text]")]
     [InlineData("read_document", "document", "Scena 1: Żółta łódź", "**łodzią**")]
     [InlineData("read_folder", "folder", "Rozdział 2 - Środek", "Wspomnienie z dzieciństwa")]
-    [InlineData("search", "query", "PRZYPIS ĄĘ", "Akapitów z „PRZYPIS ĄĘ”: 1")]
-    [InlineData("search", "query", "macierzanka", "— notatki")]
+    [InlineData("search", "query", "PRZYPIS ĄĘ", "Paragraphs with “PRZYPIS ĄĘ”: 1")]
+    [InlineData("search", "query", "macierzanka", "— notes")]
     [InlineData("find_mentions", "term", "Borys", "konfliktu z Borysem")]
     [InlineData("get_metadata", "document", "Scena 1: Żółta łódź", "żeglarstwo")]
     [InlineData("list_metadata_definitions", null, null, "zmierzch")]
@@ -103,17 +103,17 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [InlineData("export_outline", "format", "csv", "Scena 3a: Wspomnienie\",\"Text\",\"12\"")]
     [InlineData("export_outline", "format", "markdown", "| --- |")]
     [InlineData("list_snapshots", null, null, "/2026-12-21-22-22-05+0100` Wersja ąę 1 — ")]
-    [InlineData("list_snapshots", "document", "Scena 2: Łąka nad Wisłoką", "Snapshotów: 1")]
+    [InlineData("list_snapshots", "document", "Scena 2: Łąka nad Wisłoką", "Snapshots: 1")]
     [InlineData("read_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-05+0100", "Przypis ąę: zmyślony.")]
-    [InlineData("compare_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-25+0100", "Tekst jest identyczny")]
-    [InlineData("compare_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-05+0100", "Snapshot „Wersja ąę 1” → bieżąca wersja")]
-    [InlineData("wiki_list", "tag", "rzeka", "Artykułów: 1\n\n- Postacie/Ala.md — Ala; tagi: postać, rzeka/przewoźnicy, żółty")]
+    [InlineData("compare_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-25+0100", "The text is identical")]
+    [InlineData("compare_snapshot", "snapshotId", TestProject.Scene1 + "/2026-12-21-22-22-05+0100", "Snapshot “Wersja ąę 1” → current version")]
+    [InlineData("wiki_list", "tag", "rzeka", "Articles: 1\n\n- Postacie/Ala.md — Ala; tags: postać, rzeka/przewoźnicy, żółty")]
     [InlineData("wiki_list", "folder", "Archiwum", "- Archiwum/Stare/Borys.md — Borys")]
-    [InlineData("wiki_read", "path", "Postacie/Ala", "Linki: Postacie/Borys.md; Miejsca/Gród Żmijowy.md; Nieistniejący (nie ma takiego artykułu)")]
-    [InlineData("wiki_search", "query", "callout", "Trafień „callout”: 2")]
-    [InlineData("link_status", null, null, "Powiązań: 0")]
-    [InlineData("verify_integrity", null, null, "Błędów: 0")]
-    [InlineData("word_counts", null, null, "Razem: 119 słów (z włączoną kompilacją: 107)")]
+    [InlineData("wiki_read", "path", "Postacie/Ala", "Links: Postacie/Borys.md; Miejsca/Gród Żmijowy.md; Nieistniejący (no such article)")]
+    [InlineData("wiki_search", "query", "callout", "Matches for “callout”: 2")]
+    [InlineData("link_status", null, null, "Links: 0")]
+    [InlineData("verify_integrity", null, null, "Errors: 0")]
+    [InlineData("word_counts", null, null, "Total: 119 words (included in compile: 107)")]
     public async Task ReadTools_ReturnFixtureContent(string tool, string? name, string? value, string expected)
     {
         var (text, isError) = await Call(tool, name is null ? null : new() { [name] = value });
@@ -131,20 +131,20 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 
         (text, isError) = await Call("open_project", new() { ["path"] = Path.GetTempPath() });
         Assert.True(isError);
-        Assert.Contains("poza ProjectRoots", text, StringComparison.Ordinal);
+        Assert.Contains("outside ProjectRoots", text, StringComparison.Ordinal);
 
         (text, isError) = await Call("server_status");
         Assert.False(isError, text);
 
         (text, isError) = await Call("pull_from_wiki", new() { ["all"] = true });
         Assert.False(isError, text);
-        Assert.Contains("Nie ma nic do pobrania", text, StringComparison.Ordinal);
+        Assert.Contains("There is nothing to pull", text, StringComparison.Ordinal);
 
         (text, isError) = await Call("unlink", new() { ["document"] = TestProject.Scene1 });
         Assert.True(isError);
-        Assert.Contains("nie jest powiązany", text, StringComparison.Ordinal);
+        Assert.Contains("is not linked", text, StringComparison.Ordinal);
 
-        (text, isError) = await Call("query_by_metadata", new() { ["label"] = "POV: Nikt" });
+        (text, isError) = await Call("query_by_metadata", new() { ["label"] = "POV: Nobody" });
         Assert.True(isError);
         Assert.Contains("POV: Borys", text, StringComparison.Ordinal);
     }
@@ -173,17 +173,17 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [Fact]
     public async Task Pages_AreCreatedAndUpdatedOnlyInServerFolder()
     {
-        var (text, isError) = await Call("create_page", new() { ["title"] = "Postać: Żaneta", ["content"] = "# Żaneta\n\n> cytat" });
+        var (text, isError) = await Call("create_page", new() { ["title"] = "Postać: Żaneta", ["content"] = "# Żaneta\n\n> quote" });
         Assert.False(isError, text);
-        Assert.Contains("Od Claude/Postać: Żaneta", text, StringComparison.Ordinal);
-        (text, isError) = await Call("update_page", new() { ["document"] = "Postać: Żaneta", ["content"] = "Druga wersja" });
+        Assert.Contains("Claude Folder/Postać: Żaneta", text, StringComparison.Ordinal);
+        (text, isError) = await Call("update_page", new() { ["document"] = "Postać: Żaneta", ["content"] = "Second version" });
         Assert.False(isError, text);
         (text, _) = await Call("read_document", new() { ["document"] = "Postać: Żaneta" });
-        Assert.Contains("Druga wersja", text, StringComparison.Ordinal);
+        Assert.Contains("Second version", text, StringComparison.Ordinal);
 
         (text, isError) = await Call("update_page", new() { ["document"] = TestProject.Scene1, ["content"] = "x", ["overwrite"] = true });
         Assert.True(isError);
-        Assert.Contains("manuskrypcie", text, StringComparison.Ordinal);
+        Assert.Contains("in the manuscript", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -199,13 +199,13 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         Assert.Equal(ReadingTools.Length + WritingTools.Length + 1, tools.Count);
 
         var refused = await updating.CallToolAsync(
-            "install_update", new Dictionary<string, object?> { ["version"] = "najnowsza" }, cancellationToken: TestContext.Current.CancellationToken);
+            "install_update", new Dictionary<string, object?> { ["version"] = "newest" }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(refused.IsError);
-        Assert.Contains("nie jest numerem wersji", refused.Content.OfType<TextContentBlock>().Single().Text, StringComparison.Ordinal);
+        Assert.Contains("is not a version number", refused.Content.OfType<TextContentBlock>().Single().Text, StringComparison.Ordinal);
 
         var status = await updating.CallToolAsync("server_status", cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEqual(true, status.IsError);
-        Assert.DoesNotContain("tajny", status.Content.OfType<TextContentBlock>().Single().Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", status.Content.OfType<TextContentBlock>().Single().Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -218,25 +218,25 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// Podmienia opublikowany exe pod działającym serwerem. Serwer musi dalej odpowiadać, choć pod jego nazwą jest inny plik:
-    /// bez wczytania bibliotek z góry kończył się awarią przy pierwszym nowym narzędziu.
+    /// Replaces the published exe under a running server. The server must keep responding although another file has its name:
+    /// without loading the libraries in advance it crashed on the first new tool.
     /// </summary>
     [Fact]
     public async Task RunningExe_SurvivesReplacement()
     {
-        Assert.SkipWhen(PublishedExe is null || !OperatingSystem.IsWindows(), "Wymaga opublikowanego exe na Windows (workflow Package).");
+        Assert.SkipWhen(PublishedExe is null || !OperatingSystem.IsWindows(), "Requires a published exe on Windows (Package workflow).");
         var directory = Directory.CreateTempSubdirectory("scrivener exe ").FullName;
         try
         {
             var exe = Path.Combine(directory, "ScrivenerMcp.exe");
             var previous = Path.Combine(directory, "ScrivenerMcp.previous.exe");
             File.Copy(PublishedExe!, exe);
-            await File.WriteAllTextAsync(previous, "inny plik", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(previous, "another file", TestContext.Current.CancellationToken);
             await using (var running = await Connect(checkForUpdates: false, exe))
             {
                 var (output, exitCode) = await RunCommand(exe, "rollback");
                 Assert.True(exitCode == 0, output);
-                Assert.Equal("inny plik", await File.ReadAllTextAsync(exe, TestContext.Current.CancellationToken));
+                Assert.Equal("another file", await File.ReadAllTextAsync(exe, TestContext.Current.CancellationToken));
 
                 foreach (var tool in new[] { "project_overview", "wiki_list", "link_status", "verify_integrity" })
                 {
@@ -244,7 +244,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
                     Assert.NotEqual(true, result.IsError);
                 }
 
-                // Powrót z zachowanego pliku, gdy bieżący exe się nie uruchamia.
+                // Return from the kept file when the current exe does not start.
                 (output, exitCode) = await RunCommand(previous, "rollback");
                 Assert.True(exitCode == 0, output);
             }
@@ -260,12 +260,12 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [Fact]
     public async Task PublishedExe_InstallsFromPackage()
     {
-        Assert.SkipWhen(PublishedExe is null || !OperatingSystem.IsWindows(), "Wymaga opublikowanego exe na Windows (workflow Package).");
+        Assert.SkipWhen(PublishedExe is null || !OperatingSystem.IsWindows(), "Requires a published exe on Windows (Package workflow).");
         var directory = Directory.CreateTempSubdirectory("scrivener exe ").FullName;
         try
         {
             var exe = Path.Combine(directory, "ScrivenerMcp.exe");
-            await File.WriteAllTextAsync(exe, "stara wersja", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(exe, "old version", TestContext.Current.CancellationToken);
             using var package = new MemoryStream();
             using (var zip = new ZipArchive(package, ZipArchiveMode.Create, leaveOpen: true))
             {
@@ -276,11 +276,11 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
             var installer = UpdateInstaller.ForPublishedExe(exe);
             await Assert.ThrowsAsync<ScrivenerException>(() =>
                 installer.InstallAsync(version with { Major = 99 }, package.ToArray(), TestContext.Current.CancellationToken));
-            Assert.Equal("stara wersja", await File.ReadAllTextAsync(exe, TestContext.Current.CancellationToken));
+            Assert.Equal("old version", await File.ReadAllTextAsync(exe, TestContext.Current.CancellationToken));
 
             await installer.InstallAsync(version, package.ToArray(), TestContext.Current.CancellationToken);
             Assert.Equal(version, installer.Installed);
-            Assert.Equal("stara wersja", await File.ReadAllTextAsync(installer.PreviousPath, TestContext.Current.CancellationToken));
+            Assert.Equal("old version", await File.ReadAllTextAsync(installer.PreviousPath, TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -305,13 +305,13 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [Fact]
     public void Paging_ReturnsWholeTextInParts()
     {
-        var source = string.Concat(Enumerable.Range(0, 100).Select(i => $"wiersz {i} 🙂🙂🙂\n"));
+        var source = string.Concat(Enumerable.Range(0, 100).Select(i => $"line {i} 🙂🙂🙂\n"));
         var pages = new List<string>();
         for (var page = 1; ; page++)
         {
             var text = Paging.Page(source, page, 300);
             pages.Add(text[..text.IndexOf("\n\n---", StringComparison.Ordinal)] + "\n");
-            if (!text.Contains("Dalszy ciąg", StringComparison.Ordinal))
+            if (!text.Contains("Continued", StringComparison.Ordinal))
             {
                 break;
             }

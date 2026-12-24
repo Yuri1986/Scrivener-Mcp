@@ -18,7 +18,7 @@ public sealed class ProjectEditorTests : IDisposable
 
     public ProjectEditorTests()
     {
-        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "kopie") };
+        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "backups") };
         writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter());
         editor = new ProjectEditor(writer, options, new FixedClock());
         project = files.Open();
@@ -28,7 +28,7 @@ public sealed class ProjectEditorTests : IDisposable
 
     private string[] Scrivx() => File.ReadAllText(files.ScrivxPath).Split('\n');
 
-    /// <summary>Wiersze .scrivx dodane i usunięte przez operację, bez dat i ModID.</summary>
+    /// <summary>Lines of .scrivx added and removed by an operation, without dates and ModID.</summary>
     private (string[] Removed, string[] Added) Diff(Action action)
     {
         var before = Scrivx();
@@ -46,10 +46,10 @@ public sealed class ProjectEditorTests : IDisposable
     [Fact]
     public void Synopsis_IsStoredLikeInScrivener()
     {
-        editor.SetSynopsis(project, TestProject.Scene2, "Wiersz pierwszy\r\nwiersz drugi: źdźbło\r\n");
+        editor.SetSynopsis(project, TestProject.Scene2, "First line\r\nsecond line: źdźbło\r\n");
 
-        // LF bez końcowej nowej linii i bez BOM, tak jak tests/fixtures/style/synopsis.txt.
-        Assert.Equal("Wiersz pierwszy\nwiersz drugi: źdźbło"u8, File.ReadAllBytes(files.DataFile(TestProject.Scene2, "synopsis.txt")));
+        // LF without a final newline and without a BOM, like tests/fixtures/style/synopsis.txt.
+        Assert.Equal("First line\nsecond line: źdźbło"u8, File.ReadAllBytes(files.DataFile(TestProject.Scene2, "synopsis.txt")));
         var scrivener = File.ReadAllBytes(Path.Combine(TestProject.FixturesDirectory, "style", "synopsis.txt"));
         Assert.DoesNotContain((byte)'\r', scrivener);
         Assert.NotEqual((byte)'\n', scrivener[^1]);
@@ -81,12 +81,12 @@ public sealed class ProjectEditorTests : IDisposable
     [Fact]
     public void FirstNote_TakesFontFromProject()
     {
-        editor.AppendNote(project, TestProject.Scene3A, "Pierwsza", null);
+        editor.AppendNote(project, TestProject.Scene3A, "First", null);
 
         var rtf = File.ReadAllText(files.DataFile(TestProject.Scene3A, "notes.rtf"));
         Assert.Contains("Sitka Small", rtf, StringComparison.Ordinal);
         Assert.Contains(@"\f0\fs20\b0", rtf, StringComparison.Ordinal);
-        Assert.Equal("[2026-12-23 18:30]\nPierwsza", project.ReadNotes(project.Find(TestProject.Scene3A)).PlainText);
+        Assert.Equal("[2026-12-23 18:30]\nFirst", project.ReadNotes(project.Find(TestProject.Scene3A)).PlainText);
         Assert.Throws<ScrivenerException>(() => editor.AppendNote(project, TestProject.Scene3A, " \n", null));
     }
 
@@ -97,7 +97,7 @@ public sealed class ProjectEditorTests : IDisposable
         Assert.Equal(["                                <LabelID>6</LabelID>"], removed);
         Assert.Equal(["                                <LabelID>7</LabelID>"], added);
 
-        // Scena 3a ma puste <MetaData/>.
+        // Scene 3a has an empty <MetaData/>.
         (_, added) = Diff(() => editor.SetStatus(project, TestProject.Scene3A, "Skorygowany szkic"));
         Assert.Contains("<StatusID>3</StatusID>", string.Concat(added), StringComparison.Ordinal);
         editor.SetLabel(project, TestProject.Scene3A, "POV: Ala");
@@ -108,7 +108,7 @@ public sealed class ProjectEditorTests : IDisposable
         Assert.Null(project.Definitions.Status(project.Find(TestProject.Scene3A)));
         Assert.Contains("<MetaData/>", File.ReadAllText(files.ScrivxPath), StringComparison.Ordinal);
 
-        Assert.Contains("POV: Borys", Assert.Throws<ScrivenerException>(() => editor.SetLabel(project, TestProject.Scene1, "Nikt")).Message, StringComparison.Ordinal);
+        Assert.Contains("POV: Borys", Assert.Throws<ScrivenerException>(() => editor.SetLabel(project, TestProject.Scene1, "Nobody")).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class ProjectEditorTests : IDisposable
         Assert.Equal(5, project.Definitions.Keywords.Count);
         Assert.Throws<ScrivenerException>(() => editor.RemoveKeywords(project, TestProject.Scene3A, ["żeglarstwo"]));
 
-        // Element z zakładkami: Keywords stoi przed Bookmarks, jak w Scrivenerze.
+        // An item with bookmarks: Keywords comes before Bookmarks, as in Scrivener.
         editor.AddKeywords(project, "Miejsce: Gród Żmijowy", ["żeglarstwo"]);
         Assert.Matches(@"</Keywords>\s*<Bookmarks>", string.Join('\n', Scrivx()));
     }
@@ -146,7 +146,7 @@ public sealed class ProjectEditorTests : IDisposable
     [Theory]
     [InlineData("Miejsce", "Nowe & stare", "Nowe &amp; stare", "Nowe & stare")]
     [InlineData("Pora dnia", "ZMIERZCH", "3", "zmierzch")]
-    [InlineData("Gotowe", "tak", "Yes", "Yes")]
+    [InlineData("Gotowe", "yes", "Yes", "Yes")]
     [InlineData("data akcji", "2024-03-12", "2024-03-12 00:00:00 ", "2024-03-12")]
     public void CustomMetadata_IsStoredInScrivenerFormat(string field, string value, string raw, string shown)
     {
@@ -162,12 +162,12 @@ public sealed class ProjectEditorTests : IDisposable
     [Fact]
     public void CustomMetadata_KeepsFieldOrderAndRejectsBadValues()
     {
-        editor.SetCustomMetadata(project, TestProject.Scene1, "Gotowe", "nie");
+        editor.SetCustomMetadata(project, TestProject.Scene1, "Gotowe", "no");
         editor.SetCustomMetadata(project, TestProject.Scene1, "Gotowe", "tak");
         Assert.Equal(["dataakcji", "gotowe", "miejsce", "poradnia"], project.Find(TestProject.Scene1).CustomMetadata.Keys);
 
         Assert.All(
-            new (string Field, string Value)[] { ("Pora dnia", "północ"), ("Gotowe", "może"), ("Data akcji", "12.03.2024"), ("Miejsce", "a\nb"), ("Brak", "x") },
+            new (string Field, string Value)[] { ("Pora dnia", "północ"), ("Gotowe", "może"), ("Data akcji", "12.03.2024"), ("Miejsce", "a\nb"), ("Missing", "x") },
             c => Assert.Throws<ScrivenerException>(() => editor.SetCustomMetadata(project, TestProject.Scene1, c.Field, c.Value)));
     }
 
@@ -194,7 +194,7 @@ public sealed class ProjectEditorTests : IDisposable
             .ToDictionary(f => f, f => Convert.ToBase64String(File.ReadAllBytes(f)));
     }
 
-    /// <summary>Stała chwila; strefa czasowa z komputera, bo daty w projekcie są lokalne.</summary>
+    /// <summary>A fixed moment; the time zone of the computer, because dates in the project are local.</summary>
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new DateTimeOffset(new DateTime(2026, 12, 23, 18, 30, 0, DateTimeKind.Local)).ToUniversalTime();

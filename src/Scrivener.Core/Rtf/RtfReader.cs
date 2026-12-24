@@ -5,8 +5,8 @@ using Scrivener.Core.Text;
 namespace Scrivener.Core.Rtf;
 
 /// <summary>
-/// Czytnik RTF w zakresie używanym przez Scrivenera na Windows (docs/FORMAT.md, 3.2).
-/// Znaki spoza ASCII bierze z <c>\uN</c>; <c>\'xx</c> dekoduje według <c>\fcharset</c> fontu, potem <c>\ansicpg</c>.
+/// RTF reader for the subset used by Scrivener on Windows (docs/FORMAT.md, 3.2).
+/// Takes non-ASCII characters from <c>\uN</c>; decodes <c>\'xx</c> by the font's <c>\fcharset</c>, then by <c>\ansicpg</c>.
 /// </summary>
 internal sealed class RtfReader
 {
@@ -59,7 +59,7 @@ internal sealed class RtfReader
     {
         if (!rtf.StartsWith("{\\rtf"u8))
         {
-            throw new InvalidDataException("Plik nie zaczyna się od nagłówka RTF.");
+            throw new InvalidDataException("The file does not start with an RTF header.");
         }
 
         var reader = new RtfReader();
@@ -87,7 +87,7 @@ internal sealed class RtfReader
                     ignorable = false;
                     if (stack.Count == 0)
                     {
-                        throw new InvalidDataException("Niesparowany nawias w RTF.");
+                        throw new InvalidDataException("Unbalanced brace in the RTF.");
                     }
 
                     state = stack.Pop();
@@ -106,7 +106,7 @@ internal sealed class RtfReader
         FlushBytes();
         if (stack.Count != 0)
         {
-            throw new InvalidDataException("RTF jest ucięty (niezamknięta grupa).");
+            throw new InvalidDataException("The RTF is truncated (unclosed group).");
         }
 
         EndParagraph();
@@ -209,7 +209,7 @@ internal sealed class RtfReader
                 fontCodePages[state.Font] = CodePageOf(parameter ?? 0);
                 break;
             case "trowd" when state.Destination == Destination.Body:
-                // Definicja wiersza powtarza się po komórkach, już wewnątrz wiersza.
+                // The row definition is repeated after the cells, already inside the row.
                 if (!inRow)
                 {
                     if (runs.Length > 0)
@@ -246,7 +246,7 @@ internal sealed class RtfReader
                 AppendChar('\t');
                 break;
             case "tab":
-                // W wierszu tabeli tabulator rozdziela komórki.
+                // In a table row a tab separates cells.
                 AppendChar(inRow ? ' ' : '\t');
                 break;
             case "emdash":
@@ -299,7 +299,7 @@ internal sealed class RtfReader
                 state.Destination = Destination.Skip;
                 break;
             case "shppict":
-                // Grupa z gwiazdką, ale w środku jest obraz. Jej odpowiednik nonshppict to ten sam obraz drugi raz.
+                // A starred group, but with an image inside. Its nonshppict counterpart is the same image a second time.
                 break;
             case "colortbl" or "stylesheet" or "info" or "nonshppict" or "header" or "footer" or "listtable" or "listoverridetable":
                 state.Destination = Destination.Skip;

@@ -10,8 +10,8 @@ using Scrivener.Core.Text;
 namespace Scrivener.Core.Project;
 
 /// <summary>
-/// Projekt <c>.scriv</c> tylko do odczytu. Stan bindera i treść dokumentów odświeżają się same,
-/// gdy zmieni się czas modyfikacji lub rozmiar pliku.
+/// Read-only <c>.scriv</c> project. The binder state and document content refresh themselves
+/// when the modification time or the size of a file changes.
 /// </summary>
 public sealed class ScrivenerProject
 {
@@ -36,7 +36,7 @@ public sealed class ScrivenerProject
 
     public string ScrivxPath { get; }
 
-    /// <summary>Stały identyfikator projektu nadany przez Scrivenera. Kopia projektu ma ten sam.</summary>
+    /// <summary>Permanent project identifier assigned by Scrivener. A copy of the project has the same one.</summary>
     public string Identifier => Load().Content.Identifier;
 
     public string Name => Path.GetFileNameWithoutExtension(DirectoryPath);
@@ -50,14 +50,14 @@ public sealed class ScrivenerProject
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         if (!Directory.Exists(full))
         {
-            throw new ScrivenerException($"Nie ma takiego projektu: {full}");
+            throw new ScrivenerException($"No such project: {full}");
         }
 
         var expected = Path.Combine(full, Path.GetFileNameWithoutExtension(full) + ".scrivx");
         var candidates = File.Exists(expected) ? [expected] : Directory.GetFiles(full, "*.scrivx");
         if (candidates.Length != 1)
         {
-            throw new ScrivenerException($"W folderze {full} oczekiwano jednego pliku .scrivx, a jest {candidates.Length}.");
+            throw new ScrivenerException($"The folder {full} should contain one .scrivx file, but it has {candidates.Length}.");
         }
 
         var project = new ScrivenerProject(full, candidates[0]);
@@ -65,17 +65,17 @@ public sealed class ScrivenerProject
         return project;
     }
 
-    /// <summary>Wszystkie elementy w kolejności bindera; kosz tylko na życzenie.</summary>
+    /// <summary>All items in binder order; the trash only on request.</summary>
     public IEnumerable<BinderItem> Items(bool includeTrash = false) =>
         Roots.SelectMany(r => r.SelfAndDescendants()).Where(i => includeTrash || !i.IsInTrash);
 
-    /// <summary>Znajduje element po UUID, pełnej ścieżce bindera albo tytule. Niejednoznaczność to błąd z listą kandydatów.</summary>
+    /// <summary>Finds an item by UUID, full binder path or title. An ambiguous reference is an error that lists the candidates.</summary>
     public BinderItem Find(string reference)
     {
         var key = reference.Trim().Trim('/').Normalize(NormalizationForm.FormC);
         if (key.Length == 0)
         {
-            throw new ScrivenerException("Podaj UUID, tytuł albo ścieżkę dokumentu.");
+            throw new ScrivenerException("Give the UUID, title or path of a document.");
         }
 
         var snapshot = Load();
@@ -98,22 +98,22 @@ public sealed class ScrivenerProject
         return matches.Count switch
         {
             1 => matches[0],
-            0 => throw new ScrivenerException($"Nie znaleziono dokumentu „{reference}”. Użyj get_binder, żeby zobaczyć tytuły i UUID."),
+            0 => throw new ScrivenerException($"Document “{reference}” not found. Use get_binder to see titles and UUIDs."),
             _ => throw new ScrivenerException(
-                $"„{reference}” pasuje do {matches.Count} elementów. Podaj UUID:\n" +
+                $"“{reference}” matches {matches.Count} items. Give a UUID:\n" +
                 string.Join('\n', matches.Take(20).Select(m => $"- {m.Id}  {m.Path}"))),
         };
 
         bool Same(string value) => string.Equals(value.Normalize(NormalizationForm.FormC), key, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Style projektu; pusty zestaw, gdy pliku nie ma.</summary>
+    /// <summary>Project styles; an empty set when the file does not exist.</summary>
     public StyleSheet Styles =>
         Cached(Path.Combine(DirectoryPath, "Files", "styles.xml"), StyleSheet.Parse, "styles.xml") ?? StyleSheet.Empty;
 
     public RtfDocument ReadContent(BinderItem item) => Cached(item, "content.rtf", b =>
     {
-        // Numery stylów w treści mają sens tylko razem z content.styles, które Scrivener zapisuje z nią.
+        // Style numbers in the content only make sense together with content.styles, which Scrivener saves along with it.
         var ids = Cached(item, "content.styles", StyleSheet.ParseIds) ?? [];
         return RtfDocument.Parse(b, Styles.Resolver(ids));
     }) ?? RtfDocument.Empty;
@@ -128,7 +128,7 @@ public sealed class ScrivenerProject
 
     public int CountWords(BinderItem item) => TextTools.CountWords(ReadContent(item).PlainText);
 
-    /// <summary>UUID dokumentów, które mają katalog snapshotów, także usuniętych z bindera.</summary>
+    /// <summary>UUIDs of documents that have a snapshot directory, including those removed from the binder.</summary>
     public IReadOnlyList<string> SnapshotDocumentIds()
     {
         var directory = Path.Combine(DirectoryPath, "Snapshots");
@@ -138,7 +138,7 @@ public sealed class ScrivenerProject
             : [];
     }
 
-    /// <summary>Snapshoty dokumentu od najstarszego: wpisy z indeksu i pliki bez wpisu.</summary>
+    /// <summary>Snapshots of a document from the oldest: index entries and files without an entry.</summary>
     public IReadOnlyList<DocumentSnapshot> Snapshots(string documentId)
     {
         if (!IsUuid(documentId) || !Directory.Exists(SnapshotsDirectory(documentId)))
@@ -155,17 +155,17 @@ public sealed class ScrivenerProject
             .OrderBy(s => s.Stamp, StringComparer.Ordinal)];
     }
 
-    /// <summary>Znajduje snapshot po identyfikatorze z <see cref="DocumentSnapshot.Id"/>.</summary>
+    /// <summary>Finds a snapshot by the identifier from <see cref="DocumentSnapshot.Id"/>.</summary>
     public DocumentSnapshot FindSnapshot(string snapshotId)
     {
         var id = snapshotId.Trim();
         return Snapshots(id.Split('/')[0]).FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ScrivenerException($"Nie znaleziono snapshotu „{snapshotId}”. Użyj list_snapshots, żeby zobaczyć identyfikatory.");
+            ?? throw new ScrivenerException($"Snapshot “{snapshotId}” not found. Use list_snapshots to see the identifiers.");
     }
 
     public RtfDocument ReadSnapshot(DocumentSnapshot snapshot) =>
         Cached(Path.Combine(SnapshotsDirectory(snapshot.DocumentId), snapshot.Stamp + ".rtf"), b => RtfDocument.Parse(b), $"snapshot {snapshot.Id}")
-        ?? throw new ScrivenerException($"Snapshot {snapshot.Id} ma wpis w indeksie, ale nie ma pliku z treścią.");
+        ?? throw new ScrivenerException($"Snapshot {snapshot.Id} has an entry in the index, but its content file is missing.");
 
     public IReadOnlyDictionary<string, DocumentComment> ReadSnapshotComments(DocumentSnapshot snapshot) =>
         SnapshotEntries(snapshot.DocumentId).FirstOrDefault(e => e.Stamp == snapshot.Stamp)?.Comments
@@ -191,13 +191,13 @@ public sealed class ScrivenerProject
         return result;
     }
 
-    /// <summary>UUID pochodzi z pliku i staje się nazwą katalogu, więc musi być prawdziwym GUID-em.</summary>
+    /// <summary>The UUID comes from a file and becomes a directory name, so it must be a real GUID.</summary>
     internal static bool IsUuid(string value) => Guid.TryParseExact(value, "D", out _);
 
     private string SnapshotsDirectory(string documentId) => Path.Combine(DirectoryPath, "Snapshots", documentId + SnapshotsSuffix);
 
     private SnapshotEntry[] SnapshotEntries(string documentId) =>
-        Cached(Path.Combine(SnapshotsDirectory(documentId), "index.xml"), SnapshotIndex.Parse, $"indeks snapshotów dokumentu {documentId}") ?? [];
+        Cached(Path.Combine(SnapshotsDirectory(documentId), "index.xml"), SnapshotIndex.Parse, $"snapshot index of document {documentId}") ?? [];
 
     private T? Cached<T>(BinderItem item, string fileName, Func<byte[], T> parse)
         where T : class
@@ -207,7 +207,7 @@ public sealed class ScrivenerProject
             return null;
         }
 
-        return Cached(Path.Combine(DirectoryPath, "Files", "Data", item.Id, fileName), parse, $"{fileName} dokumentu „{item.Title}”");
+        return Cached(Path.Combine(DirectoryPath, "Files", "Data", item.Id, fileName), parse, $"{fileName} of document “{item.Title}”");
     }
 
     private T? Cached<T>(string path, Func<byte[], T> parse, string description)
@@ -232,13 +232,13 @@ public sealed class ScrivenerProject
     {
         lock (gate)
         {
-            var stamp = Stamp(ScrivxPath) ?? throw new ScrivenerException($"Zniknął plik projektu: {ScrivxPath}");
+            var stamp = Stamp(ScrivxPath) ?? throw new ScrivenerException($"The project file is gone: {ScrivxPath}");
             if (current is { } known && known.Stamp == stamp)
             {
                 return known.Value;
             }
 
-            var content = ReadWithRetry(ScrivxPath, ScrivxParser.Parse, "plik .scrivx");
+            var content = ReadWithRetry(ScrivxPath, ScrivxParser.Parse, ".scrivx file");
             var byId = content.Items.ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
             var snapshot = new Snapshot(content, byId);
             current = (stamp, snapshot);
@@ -252,7 +252,7 @@ public sealed class ScrivenerProject
         return info.Exists ? new FileStamp(info.LastWriteTimeUtc, info.Length) : null;
     }
 
-    /// <summary>Scrivener zapisuje co kilka sekund; odczyt w trakcie zapisu może trafić na niepełny plik.</summary>
+    /// <summary>Scrivener saves every few seconds; a read during a save may hit an incomplete file.</summary>
     private static T ReadWithRetry<T>(string path, Func<byte[], T> parse, string description)
     {
         for (var attempt = 1; ; attempt++)
@@ -265,7 +265,7 @@ public sealed class ScrivenerProject
             {
                 if (attempt == ReadAttempts)
                 {
-                    throw new ScrivenerException($"Nie udało się odczytać: {description}. {e.Message}", e);
+                    throw new ScrivenerException($"Could not read: {description}. {e.Message}", e);
                 }
 
                 Thread.Sleep(50 * attempt);

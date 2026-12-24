@@ -10,17 +10,17 @@ using Scrivener.Mcp.Hosting;
 
 namespace Scrivener.Mcp.Tools;
 
-/// <summary>Etykiety, statusy, keywordy, pola własne i konspekt.</summary>
+/// <summary>Labels, statuses, keywords, custom fields and the outline.</summary>
 [McpServerToolType]
 public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions> options)
 {
     [McpServerTool(Name = "get_metadata", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Metadane dokumentu: etykieta, status, keywordy, pola własne, udział w kompilacji, daty, synopsa.")]
-    public DocumentMetadata GetMetadata([Description("UUID, tytuł albo ścieżka")] string document) =>
+    [Description("Document metadata: label, status, keywords, custom fields, inclusion in compile, dates, synopsis.")]
+    public DocumentMetadata GetMetadata([Description("UUID, title or path")] string document) =>
         session.Use(project => Describe(project, project.Find(document)));
 
     [McpServerTool(Name = "list_metadata_definitions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Etykiety, statusy, keywordy i pola własne zdefiniowane w projekcie.")]
+    [Description("Labels, statuses, keywords and custom fields defined in the project.")]
     public MetadataDefinitions ListMetadataDefinitions() => session.Use(project =>
     {
         var d = project.Definitions;
@@ -32,25 +32,25 @@ public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions
     });
 
     [McpServerTool(Name = "query_by_metadata", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Dokumenty spełniające wszystkie podane warunki, np. wszystkie sceny z daną etykietą POV. Bez kosza.")]
+    [Description("Documents that meet all the given conditions, e.g. all scenes with a given POV label. Without the trash.")]
     public IReadOnlyList<DocumentMetadata> QueryByMetadata(
-        [Description("Nazwa etykiety")] string? label = null,
-        [Description("Nazwa statusu")] string? status = null,
+        [Description("Label name")] string? label = null,
+        [Description("Status name")] string? status = null,
         [Description("Keyword")] string? keyword = null,
-        [Description("Nazwa pola własnego; bez customValue = pole ma jakąkolwiek wartość")] string? customField = null,
-        [Description("Wartość pola własnego")] string? customValue = null) => session.Use<IReadOnlyList<DocumentMetadata>>(project =>
+        [Description("Name of a custom field; without customValue = the field has any value")] string? customField = null,
+        [Description("Value of the custom field")] string? customValue = null) => session.Use<IReadOnlyList<DocumentMetadata>>(project =>
     {
         if (label is null && status is null && keyword is null && customField is null)
         {
-            throw new ScrivenerException("Podaj co najmniej jeden warunek: label, status, keyword albo customField.");
+            throw new ScrivenerException("Provide at least one condition: label, status, keyword or customField.");
         }
 
         var d = project.Definitions;
-        // Literówka w nazwie ma być błędem, a nie pustym wynikiem.
-        Known(label, d.Labels.Select(x => x.Title), "etykiety");
-        Known(status, d.Statuses.Select(x => x.Title), "statusu");
-        Known(keyword, d.Keywords.Select(x => x.Title), "keywordu");
-        Known(customField, d.CustomFields.Select(x => x.Title), "pola własnego");
+        // A typo in a name should be an error, not an empty result.
+        Known(label, d.Labels.Select(x => x.Title), "label");
+        Known(status, d.Statuses.Select(x => x.Title), "status");
+        Known(keyword, d.Keywords.Select(x => x.Title), "keyword");
+        Known(customField, d.CustomFields.Select(x => x.Title), "custom field");
 
         return [.. project.Items()
             .Where(i => label is null || Same(d.Label(i), label))
@@ -62,22 +62,22 @@ public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions
     });
 
     [McpServerTool(Name = "export_outline", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Konspekt jako tabela: struktura, synopsy, etykiety, statusy, keywordy, pola własne i liczby słów.")]
+    [Description("Outline as a table: structure, synopses, labels, statuses, keywords, custom fields and word counts.")]
     public string ExportOutline(
-        [Description("markdown albo csv")] string format = "markdown",
-        [Description("draft (domyślnie), research, all albo UUID, tytuł lub ścieżka folderu")] string scope = "draft",
-        [Description("Numer strony wyniku, od 1")] int page = 1) => session.Use(project =>
+        [Description("markdown or csv")] string format = "markdown",
+        [Description("draft (default), research, all, or the UUID, title or path of a folder")] string scope = "draft",
+        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
     {
         var csv = format.Trim().ToUpperInvariant() switch
         {
             "CSV" => true,
             "MARKDOWN" => false,
-            _ => throw new ScrivenerException("Parametr format: markdown albo csv."),
+            _ => throw new ScrivenerException("Parameter format: markdown or csv."),
         };
         var d = project.Definitions;
         var rows = new List<string[]>
         {
-            (string[])["Ścieżka", "Typ", "Słowa", "Etykieta", "Status", "Keywordy", "W kompilacji", .. d.CustomFields.Select(f => f.Title), "Synopsa"],
+            (string[])["Path", "Type", "Words", "Label", "Status", "Keywords", "In compile", .. d.CustomFields.Select(f => f.Title), "Synopsis"],
         };
         foreach (var item in ReadingTools.InScope(project, scope))
         {
@@ -85,7 +85,7 @@ public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions
             rows.Add(
             [
                 item.Path, item.Type, $"{project.CountWords(item)}", d.Label(item) ?? "", d.Status(item) ?? "",
-                string.Join("; ", d.KeywordsOf(item)), item.IncludeInCompile ? "tak" : "nie", .. custom, project.ReadSynopsis(item),
+                string.Join("; ", d.KeywordsOf(item)), item.IncludeInCompile ? "yes" : "no", .. custom, project.ReadSynopsis(item),
             ]);
         }
 
@@ -114,7 +114,7 @@ public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions
         var available = names.ToList();
         if (value is not null && !available.Exists(n => Same(n, value)))
         {
-            throw new ScrivenerException($"Nie ma {kind} „{value}”. Dostępne: {string.Join(", ", available)}.");
+            throw new ScrivenerException($"There is no {kind} “{value}”. Available: {string.Join(", ", available)}.");
         }
     }
 

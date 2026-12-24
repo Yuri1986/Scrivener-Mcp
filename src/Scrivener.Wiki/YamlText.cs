@@ -8,7 +8,7 @@ internal static partial class YamlText
 {
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>Tekst w cudzysłowach JSON jest też poprawnym YAML. Zwykłe słowa zostają bez nich.</summary>
+    /// <summary>Text in JSON quotes is also valid YAML. Ordinary words stay without them.</summary>
     public static string Scalar(string value) =>
         PlainScalar().IsMatch(value) && !ReservedScalar().IsMatch(value) ? value : JsonSerializer.Serialize(value, Json);
 

@@ -1,6 +1,6 @@
 namespace Scrivener.Core.IO;
 
-/// <summary>Zapis i usuwanie plików projektu. Osobny interfejs pozwala testować awarię w połowie zmiany.</summary>
+/// <summary>Writing and deleting project files. A separate interface makes it possible to test a failure halfway through a change.</summary>
 public interface IFileWriter
 {
     void Write(string path, byte[] content);
@@ -9,8 +9,8 @@ public interface IFileWriter
 }
 
 /// <summary>
-/// Zapis przez plik tymczasowy w tym samym katalogu i podmianę, więc czytający nigdy nie widzi połowy pliku.
-/// Blokady zakładane na chwilę przez OneDrive lub antywirus są przeczekiwane.
+/// Writes through a temporary file in the same directory and a swap, so a reader never sees half a file.
+/// Waits out short locks taken by OneDrive or an antivirus.
 /// </summary>
 public sealed class AtomicFileWriter : IFileWriter
 {
@@ -31,7 +31,7 @@ public sealed class AtomicFileWriter : IFileWriter
             {
                 if (File.Exists(path))
                 {
-                    // Replace zachowuje uprawnienia i atrybuty podmienianego pliku.
+                    // Replace keeps the permissions and attributes of the replaced file.
                     File.Replace(temporary, path, destinationBackupFileName: null);
                 }
                 else
@@ -48,7 +48,7 @@ public sealed class AtomicFileWriter : IFileWriter
 
     public void Delete(string path) => Retry(() => File.Delete(path));
 
-    /// <summary>Powtarza operację na pliku, dopóki blokada może być chwilowa (łącznie około 3 sekund).</summary>
+    /// <summary>Retries a file operation as long as the lock may be temporary (about 3 seconds in total).</summary>
     public static void Retry(Action action)
     {
         for (var attempt = 0; ; attempt++)

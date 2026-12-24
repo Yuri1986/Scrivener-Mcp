@@ -1,12 +1,12 @@
 name: Health
 
-# Codzienna kontrola tego, co psuje się bez zmian w repozytorium:
-# - podatności pakietów NuGet, w main i w najnowszym stable lub rc (tego używa użytkownik);
-# - licencje pakietów, które trafiają do exe (.github/license-allowlist.json);
-# - martwe linki w dokumentacji;
-# - CodeQL (C# i workflowy), tylko gdy repo jest publiczne: na prywatnym koncie osobistym GitHub go nie udostępnia.
-# Każda kontrola z harmonogramu ma własne zgłoszenie, które zamyka się samo, gdy znów przechodzi.
-# PR zmieniający pakiety albo tę kontrolę uruchamia ją od razu, bez zgłoszeń.
+# Daily check of things that break without any change in the repository:
+# - vulnerabilities in NuGet packages, on main and in the newest stable or rc (the one users run);
+# - licenses of the packages that end up in the exe (.github/license-allowlist.json);
+# - dead links in the documentation;
+# - CodeQL (C# and workflows), only when the repo is public: GitHub does not offer it for private personal repos.
+# Each scheduled check has its own issue, which closes itself once the check passes again.
+# A PR that changes the packages or this workflow runs it right away, without issues.
 run-name: ${{ (github.event_name == 'schedule' || inputs.scheduled) && 'Health (scheduled)' || 'Health' }}
 
 on:
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       scheduled:
-        description: Przebieg z zewnętrznego harmonogramu (prowadzi zgłoszenia o błędach).
+        description: Run from an external scheduler (maintains the failure issues).
         type: boolean
         default: false
   pull_request:
@@ -39,7 +39,7 @@ env:
 
 jobs:
   packages:
-    name: Podatności pakietów
+    name: Package vulnerabilities
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -49,23 +49,23 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      - name: Bieżący commit
+      - name: Current commit
         run: scripts/ci/check-vulnerable-packages.sh
-      - name: Najnowsze stable lub rc
+      - name: Newest stable or rc
         if: success() || failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$(scripts/ci/latest-release.sh --no-dev)"
-          if [ -z "$tag" ]; then echo "Nie ma jeszcze wydania stable ani rc."; exit 0; fi
-          echo "Sprawdzam $tag"
+          if [ -z "$tag" ]; then echo "There is no stable or rc release yet."; exit 0; fi
+          echo "Checking $tag"
           git worktree add --detach "$RUNNER_TEMP/release" "$tag"
           script="$PWD/scripts/ci/check-vulnerable-packages.sh"
           cd "$RUNNER_TEMP/release"
           "$script"
 
   licenses:
-    name: Licencje pakietów
+    name: Package licenses
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -73,15 +73,15 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      # Tylko projekt serwera z zależnościami: pakiety testowe nie trafiają do wydania.
-      - name: Licencje z listy dozwolonych
+      # Only the server project with its dependencies: test packages are not part of a release.
+      - name: Licenses from the allowlist
         run: |
           dotnet tool install --global nuget-license --version 4.0.19
           dotnet restore src/Scrivener.Mcp/Scrivener.Mcp.csproj -p:NuGetAudit=false
           nuget-license -i src/Scrivener.Mcp/Scrivener.Mcp.csproj -t -a .github/license-allowlist.json -o Table
 
   links:
-    name: Linki w dokumentacji
+    name: Documentation links
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -92,7 +92,7 @@ jobs:
           fail: true
 
   visibility:
-    name: Czy repo jest publiczne
+    name: Is the repo public
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -127,7 +127,7 @@ jobs:
           category: /language:${{ matrix.language }}
 
   report:
-    name: Zgłoszenia o błędach
+    name: Failure issues
     needs: [packages, licenses, links, codeql]
     if: always() && (github.event_name == 'schedule' || inputs.scheduled)
     runs-on: ubuntu-latest
@@ -146,15 +146,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/ci
-      - name: Otwórz, uzupełnij albo zamknij
+      - name: Open, update or close
         run: |
           report() {
-            # Kontrola pominięta lub anulowana nie zmienia zgłoszenia.
+            # A skipped or cancelled check does not change its issue.
             case "$1" in success | failure) scripts/ci/report-issue.sh "$@" ;; esac
           }
-          report "$PACKAGES" "Health: podatny pakiet NuGet" \
-            "Pakiet używany przez main albo najnowsze wydanie ma znaną podatność (lista w logu). Podnieś wersję w Directory.Packages.props, a jeśli dotyczy wydania, wydaj nowe."
-          report "$LICENSES" "Health: niedozwolona licencja pakietu" \
-            "Pakiet, który trafia do exe, ma licencję spoza .github/license-allowlist.json."
-          report "$LINKS" "Health: martwe linki w dokumentacji" "README albo docs zawierają niedziałające linki."
-          report "$CODEQL" "Health: CodeQL nie działa" "Analiza się nie wykonała. Same znaleziska są w zakładce Security."
+          report "$PACKAGES" "Health: vulnerable NuGet package" \
+            "A package used by main or by the newest release has a known vulnerability (listed in the log). Raise its version in Directory.Packages.props and, if a release is affected, publish a new one."
+          report "$LICENSES" "Health: package license not allowed" \
+            "A package that ends up in the exe has a license outside .github/license-allowlist.json."
+          report "$LINKS" "Health: dead links in the documentation" "README or docs contain links that do not work."
+          report "$CODEQL" "Health: CodeQL does not run" "The analysis did not run. The findings themselves are in the Security tab."

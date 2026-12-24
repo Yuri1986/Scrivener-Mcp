@@ -4,7 +4,7 @@ namespace Scrivener.Wiki;
 
 internal static partial class MarkdownCode
 {
-    /// <summary>Zastępuje kod i komentarze HTML spacjami tej samej długości: składnia w nich to zwykły tekst.</summary>
+    /// <summary>Replaces code and HTML comments with spaces of the same length: syntax inside them is plain text.</summary>
     public static string Mask(string body) => CodePattern().Replace(body, m => new string(' ', m.Length));
 
     [GeneratedRegex(

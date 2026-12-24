@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Scrivener.Mcp.Hosting;
 
-/// <summary>Prosty log do pliku dziennego. Błąd zapisu logu nigdy nie zatrzymuje serwera.</summary>
+/// <summary>Simple log to a daily file. A logging error never stops the server.</summary>
 public sealed class FileLoggerProvider(string directory) : ILoggerProvider
 {
     private readonly Lock gate = new();
@@ -27,7 +27,7 @@ public sealed class FileLoggerProvider(string directory) : ILoggerProvider
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Console.Error.WriteLine($"Nie udało się zapisać logu: {e.Message}");
+                Console.Error.WriteLine($"Could not write the log: {e.Message}");
             }
         }
     }

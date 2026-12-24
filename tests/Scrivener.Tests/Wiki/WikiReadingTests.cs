@@ -105,38 +105,38 @@ public sealed class WikiReadingTests : IDisposable
         Assert.Contains("markdown, wikilinks", Assert.Throws<ScrivenerException>(() => WikiDialects.Get("org")).Message, StringComparison.Ordinal);
 
     [Theory]
-    [InlineData("../poza.md")]
-    [InlineData("Postacie/../../poza.md")]
-    [InlineData("Postacie/..\\..\\poza")]
-    [InlineData("/etc/poza.md")]
-    [InlineData("C:\\Pisanie\\poza.md")]
+    [InlineData("../outside.md")]
+    [InlineData("Postacie/../../outside.md")]
+    [InlineData("Postacie/..\\..\\outside")]
+    [InlineData("/etc/outside.md")]
+    [InlineData("C:\\Writing\\outside.md")]
     [InlineData("Postacie/Ala.md:strumień.md")]
     [InlineData(".narzedzie/ustawienia.md")]
     [InlineData("")]
     public void Read_RefusesPathsOutsideWiki(string path) =>
-        Assert.Contains("ścieżka", Assert.Throws<ScrivenerException>(() => Store("markdown").Read(path)).Message, StringComparison.Ordinal);
+        Assert.Contains("path", Assert.Throws<ScrivenerException>(() => Store("markdown").Read(path)).Message, StringComparison.Ordinal);
 
     [Fact]
     public void Read_RefusesOtherEncodings()
     {
-        File.WriteAllBytes(Path.Combine(temporary, "stary.md"), [0xB9, 0xEA]);
+        File.WriteAllBytes(Path.Combine(temporary, "old.md"), [0xB9, 0xEA]);
 
-        Assert.Contains("UTF-8", Assert.Throws<ScrivenerException>(() => new FileWikiStore(temporary).Read("stary")).Message, StringComparison.Ordinal);
+        Assert.Contains("UTF-8", Assert.Throws<ScrivenerException>(() => new FileWikiStore(temporary).Read("old")).Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void MissingRoot_IsRefused() =>
-        Assert.Contains("nie istnieje", Assert.Throws<ScrivenerException>(() => new FileWikiStore(Path.Combine(temporary, "brak"))).Message, StringComparison.Ordinal);
+        Assert.Contains("does not exist", Assert.Throws<ScrivenerException>(() => new FileWikiStore(Path.Combine(temporary, "missing"))).Message, StringComparison.Ordinal);
 
     [Fact]
     public void Links_LeadingOutside_AreIgnoredAndRefused()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Tworzenie dowiązań na Windows wymaga uprawnień; katalogi sprawdza test złączenia.");
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Creating links on Windows requires privileges; the junction test covers directories.");
         var (root, outside) = PrepareOutside();
-        File.CreateSymbolicLink(Path.Combine(root, "plik.md"), Path.Combine(outside, "tajne.md"));
-        Directory.CreateSymbolicLink(Path.Combine(root, "katalog"), outside);
+        File.CreateSymbolicLink(Path.Combine(root, "file.md"), Path.Combine(outside, "secret.md"));
+        Directory.CreateSymbolicLink(Path.Combine(root, "directory"), outside);
 
-        AssertOutsideIsRefused(root, "plik.md", "katalog/tajne.md");
+        AssertOutsideIsRefused(root, "file.md", "directory/secret.md");
     }
 
     [WindowsOnlyFact]
@@ -144,7 +144,7 @@ public sealed class WikiReadingTests : IDisposable
     {
         var (root, outside) = PrepareOutside();
         var start = new ProcessStartInfo("cmd.exe") { CreateNoWindow = true };
-        foreach (var argument in new[] { "/c", "mklink", "/J", Path.Combine(root, "katalog"), outside })
+        foreach (var argument in new[] { "/c", "mklink", "/J", Path.Combine(root, "directory"), outside })
         {
             start.ArgumentList.Add(argument);
         }
@@ -153,15 +153,15 @@ public sealed class WikiReadingTests : IDisposable
         process.WaitForExit();
         Assert.Equal(0, process.ExitCode);
 
-        AssertOutsideIsRefused(root, "katalog/tajne.md");
-        Directory.Delete(Path.Combine(root, "katalog"));
+        AssertOutsideIsRefused(root, "directory/secret.md");
+        Directory.Delete(Path.Combine(root, "directory"));
     }
 
     private (string Root, string Outside) PrepareOutside()
     {
         var root = Directory.CreateDirectory(Path.Combine(temporary, "wiki")).FullName;
-        var outside = Directory.CreateDirectory(Path.Combine(temporary, "poza")).FullName;
-        File.WriteAllText(Path.Combine(outside, "tajne.md"), "tajne", Encoding.UTF8);
+        var outside = Directory.CreateDirectory(Path.Combine(temporary, "outside")).FullName;
+        File.WriteAllText(Path.Combine(outside, "secret.md"), "secret", Encoding.UTF8);
         return (root, outside);
     }
 
@@ -170,6 +170,6 @@ public sealed class WikiReadingTests : IDisposable
         var store = new FileWikiStore(root);
         Assert.Empty(store.List());
         Assert.All(paths, p => Assert.Contains(
-            "poza katalogiem wiki", Assert.Throws<ScrivenerException>(() => store.Read(p)).Message, StringComparison.Ordinal));
+            "outside the wiki directory", Assert.Throws<ScrivenerException>(() => store.Read(p)).Message, StringComparison.Ordinal));
     }
 }

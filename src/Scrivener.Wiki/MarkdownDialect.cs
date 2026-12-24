@@ -3,7 +3,7 @@ using Scrivener.Core.IO;
 
 namespace Scrivener.Wiki;
 
-/// <summary>Zwykły Markdown: linki <c>[tekst](ścieżka.md)</c>, tagi tylko we front-matter.</summary>
+/// <summary>Plain Markdown: <c>[text](path.md)</c> links, tags only in front matter.</summary>
 public sealed partial class MarkdownDialect : IWikiDialect
 {
     private const string Syntax =
@@ -25,7 +25,7 @@ public sealed partial class MarkdownDialect : IWikiDialect
 
     public string Write(string target, string text, string fromPath, IReadOnlyList<string> articles)
     {
-        // Ścieżka względna wobec folderu artykułu, zapisana dosłownie; spacje i nawiasy wymagają nawiasów ostrych.
+        // Path relative to the article's folder, written literally; spaces and parentheses require angle brackets.
         var from = fromPath.Split('/')[..^1];
         var to = target.Split('/');
         var common = from.Zip(to[..^1]).TakeWhile(p => string.Equals(p.First, p.Second, StringComparison.OrdinalIgnoreCase)).Count();
@@ -49,7 +49,7 @@ public sealed partial class MarkdownDialect : IWikiDialect
 
     public string? Resolve(WikiLink link, string fromPath, IReadOnlyList<string> articles)
     {
-        // Ścieżka względna wobec artykułu, a zaczynająca się od „/” wobec katalogu wiki.
+        // Path relative to the article, or to the wiki directory when it starts with "/".
         var segments = new List<string>(link.Target.StartsWith('/') ? [] : fromPath.Split('/')[..^1]);
         foreach (var segment in link.Target.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(s => s != "."))
         {

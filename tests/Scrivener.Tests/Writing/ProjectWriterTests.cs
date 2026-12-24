@@ -17,13 +17,13 @@ public sealed class ProjectWriterTests : IDisposable
     private const string Scrivx = "Przykład Testowy.scrivx";
     private const string Checksum = "Files/Data/docs.checksum";
 
-    private static readonly byte[] Rtf = Encoding.ASCII.GetBytes(@"{\rtf1\ansi nowa}");
+    private static readonly byte[] Rtf = Encoding.ASCII.GetBytes(@"{\rtf1\ansi new}");
 
     private readonly TestProject files = new();
 
     public static TheoryData<WriteOperation> AllOperations => [.. Enum.GetValues<WriteOperation>()];
 
-    private string Backups => Path.Combine(files.Root, "kopie żółte");
+    private string Backups => Path.Combine(files.Root, "backups żółte");
 
     public void Dispose() => files.Dispose();
 
@@ -34,7 +34,7 @@ public sealed class ProjectWriterTests : IDisposable
     }
 
     private static ChangeRequest Request(WriteOperation operation, string id = TestProject.Scene1) =>
-        new("test", operation, id, "dokument", "pole", "było", "jest ąę");
+        new("test", operation, id, "document", "field", "before", "after ąę");
 
     private static string Data(string id, string file) => $"Files/Data/{id}/{file}";
 
@@ -44,7 +44,7 @@ public sealed class ProjectWriterTests : IDisposable
 
     private ChangeEntry? CreatePage(ProjectWriter writer) => writer.Apply(files.Open(), Request(WriteOperation.CreatePage, Page), p =>
     {
-        EditBinder(p, x => x.Root!.Element("Binder")!.Add(Item(Inbox, "Folder", "Od Claude", Item(Page, "Text", "Nowa strona ż"))));
+        EditBinder(p, x => x.Root!.Element("Binder")!.Add(Item(Inbox, "Folder", "Claude Folder", Item(Page, "Text", "Nowa strona ż"))));
         p.Write(Data(Page, "content.rtf"), Rtf);
     });
 
@@ -66,13 +66,13 @@ public sealed class ProjectWriterTests : IDisposable
     private Dictionary<string, string> State() => Directory.EnumerateFileSystemEntries(files.DirectoryPath, "*", SearchOption.AllDirectories)
         .ToDictionary(
             f => Path.GetRelativePath(files.DirectoryPath, f).Replace('\\', '/'),
-            f => File.Exists(f) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))) : "katalog");
+            f => File.Exists(f) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))) : "directory");
 
     private void AssertDenied(string expected, Action action)
     {
         var before = State();
         var message = Assert.Throws<ScrivenerException>(action).Message;
-        Assert.StartsWith("Odmowa zapisu", message, StringComparison.Ordinal);
+        Assert.StartsWith("Write refused", message, StringComparison.Ordinal);
         Assert.Contains(expected, message, StringComparison.Ordinal);
         Assert.Equal(before, State());
     }
@@ -92,7 +92,7 @@ public sealed class ProjectWriterTests : IDisposable
             after.Where(f => before[f.Key] != f.Value).Select(f => f.Key).Order(StringComparer.Ordinal));
         var newLines = File.ReadAllLines(Path.Combine(files.DirectoryPath, Checksum));
         var synopsis = File.ReadAllBytes(files.DataFile(TestProject.Scene1, "synopsis.txt"));
-#pragma warning disable CA5350 // Format Scrivenera używa SHA-1.
+#pragma warning disable CA5350 // Scrivener's format uses SHA-1.
         Assert.Contains($"{TestProject.Scene1}/synopsis.txt={Convert.ToHexStringLower(SHA1.HashData(synopsis))}", newLines);
 #pragma warning restore CA5350
         Assert.Equal(1, oldLines.Zip(newLines).Count(p => p.First != p.Second));
@@ -101,11 +101,11 @@ public sealed class ProjectWriterTests : IDisposable
         var backup = Path.Combine(Assert.Single(Directory.GetDirectories(Backups)), entry.Backup);
         Assert.True(File.Exists(Path.Combine(backup, Scrivx)));
         Assert.True(File.Exists(Path.Combine(backup, "Files", "Data", TestProject.Scene1, "synopsis.txt")));
-        Assert.Equal("jest ąę", Assert.Single(writer.History(files.Open())).After);
+        Assert.Equal("after ąę", Assert.Single(writer.History(files.Open())).After);
 
         Assert.Equal(entry.Id, writer.UndoLast(files.Open()).Undoes);
         Assert.Equal(before, State());
-        Assert.Contains("Nie ma zmiany", Assert.Throws<ScrivenerException>(() => writer.UndoLast(files.Open())).Message, StringComparison.Ordinal);
+        Assert.Contains("There is no change", Assert.Throws<ScrivenerException>(() => writer.UndoLast(files.Open())).Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class ProjectWriterTests : IDisposable
     {
         foreach (var content in new[] { Rtf, null })
         {
-            AssertDenied("manuskrypcie", () => Writer().Apply(
+            AssertDenied("in the manuscript", () => Writer().Apply(
                 files.Open(), Request(operation), p => p.Write(Data(TestProject.Scene1, "content.rtf"), content)));
         }
     }
@@ -135,29 +135,29 @@ public sealed class ProjectWriterTests : IDisposable
         string[] paths =
         [
             Data(TestProject.Scene1, "content.comments"), Data(TestProject.Scene1, "content.RTF"), Data(TestProject.Scene1, "../x.txt"),
-            Data(Page, "content.rtf"), "Files/user.lock", "Files/search.indexes", "Files/binder.autosave", "../obok.txt", "Inny.scrivx",
+            Data(Page, "content.rtf"), "Files/user.lock", "Files/search.indexes", "Files/binder.autosave", "../beside.txt", "Other.scrivx",
         ];
         foreach (var path in paths)
         {
             AssertDenied("", () => Writer().Apply(files.Open(), Request(operation), p => p.Write(path, Rtf)));
         }
 
-        Assert.False(File.Exists(Path.Combine(files.Root, "obok.txt")));
+        Assert.False(File.Exists(Path.Combine(files.Root, "beside.txt")));
     }
 
     [Theory]
-    [InlineData("tytuł")]
-    [InlineData("typ")]
-    [InlineData("kompilacja")]
-    [InlineData("usunięcie")]
-    [InlineData("przeniesienie")]
-    [InlineData("kolejność")]
-    [InlineData("nowy w Draft")]
-    [InlineData("nowy na głównym poziomie")]
-    [InlineData("nowy folder udający Draft")]
-    [InlineData("duplikat")]
-    [InlineData("definicja")]
-    [InlineData("scena przeniesiona do Od Claude")]
+    [InlineData("title")]
+    [InlineData("type")]
+    [InlineData("compile")]
+    [InlineData("removal")]
+    [InlineData("move")]
+    [InlineData("order")]
+    [InlineData("new in Draft")]
+    [InlineData("new at the top level")]
+    [InlineData("new folder posing as Draft")]
+    [InlineData("duplicate")]
+    [InlineData("definition")]
+    [InlineData("scene moved to Claude Folder")]
     public void ForbiddenBinderChanges_AreRefused(string change)
     {
         foreach (var operation in Enum.GetValues<WriteOperation>())
@@ -172,18 +172,18 @@ public sealed class ProjectWriterTests : IDisposable
             var draft = binder.Elements().First();
             switch (change)
             {
-                case "tytuł": scene.Element("Title")!.Value = "Inny"; break;
-                case "typ": draft.Attribute("Type")!.Value = "Folder"; break;
-                case "kompilacja": scene.Descendants("IncludeInCompile").First().Remove(); break;
-                case "usunięcie": scene.Remove(); break;
-                case "przeniesienie": scene.Remove(); draft.Element("Children")!.Add(scene); break;
-                case "kolejność": draft.Remove(); binder.Add(draft); break;
-                case "nowy w Draft": draft.Element("Children")!.Add(Item(Page, "Text", "Nowa")); break;
-                case "nowy na głównym poziomie": binder.Add(Item(Page, "Text", "Nowa")); break;
-                case "nowy folder udający Draft": binder.Add(Item(Page, "DraftFolder", "Od Claude")); break;
-                case "duplikat": binder.Add(Item(TestProject.Scene1, "Folder", "Od Claude")); break;
-                case "definicja": xml.Descendants("Keyword").First().Remove(); break;
-                case "scena przeniesiona do Od Claude": scene.Remove(); binder.Add(Item(Inbox, "Folder", "Od Claude", scene)); break;
+                case "title": scene.Element("Title")!.Value = "Other"; break;
+                case "type": draft.Attribute("Type")!.Value = "Folder"; break;
+                case "compile": scene.Descendants("IncludeInCompile").First().Remove(); break;
+                case "removal": scene.Remove(); break;
+                case "move": scene.Remove(); draft.Element("Children")!.Add(scene); break;
+                case "order": draft.Remove(); binder.Add(draft); break;
+                case "new in Draft": draft.Element("Children")!.Add(Item(Page, "Text", "New")); break;
+                case "new at the top level": binder.Add(Item(Page, "Text", "New")); break;
+                case "new folder posing as Draft": binder.Add(Item(Page, "DraftFolder", "Claude Folder")); break;
+                case "duplicate": binder.Add(Item(TestProject.Scene1, "Folder", "Claude Folder")); break;
+                case "definition": xml.Descendants("Keyword").First().Remove(); break;
+                case "scene moved to Claude Folder": scene.Remove(); binder.Add(Item(Inbox, "Folder", "Claude Folder", scene)); break;
             }
         }
     }
@@ -195,18 +195,18 @@ public sealed class ProjectWriterTests : IDisposable
 
         var userLock = Path.Combine(files.DirectoryPath, "Files", "user.lock");
         File.WriteAllText(userLock, "[General]");
-        AssertDenied("otwarty w Scrivenerze", () => SetSynopsis(Writer(running: true), "x"));
+        AssertDenied("open in Scrivener", () => SetSynopsis(Writer(running: true), "x"));
         AssertDenied("user.lock", () => SetSynopsis(Writer(), "x"));
         AssertDenied("user.lock", () => Writer().UndoLast(files.Open()));
         File.Delete(userLock);
 
         var version = Path.Combine(files.DirectoryPath, "Files", "version.txt");
         File.WriteAllText(version, "24");
-        AssertDenied("wersja", () => SetSynopsis(Writer(), "x"));
+        AssertDenied("version", () => SetSynopsis(Writer(), "x"));
         File.WriteAllText(version, "23");
 
         Assert.Contains("BackupDirectory", Assert.Throws<ScrivenerException>(
-            () => SetSynopsis(Writer(backups: Path.Combine(files.DirectoryPath, "kopie")), "x")).Message, StringComparison.Ordinal);
+            () => SetSynopsis(Writer(backups: Path.Combine(files.DirectoryPath, "backups")), "x")).Message, StringComparison.Ordinal);
         Assert.NotNull(SetSynopsis(Writer(running: true), "x"));
     }
 
@@ -232,16 +232,16 @@ public sealed class ProjectWriterTests : IDisposable
     public void Notes_CanOnlyGrow()
     {
         var path = Data(TestProject.Scene1, "notes.rtf");
-        AssertDenied("dopisywać", () => Writer().Apply(files.Open(), Request(WriteOperation.AppendNote), p => p.Write(path, Rtf)));
+        AssertDenied("appended to", () => Writer().Apply(files.Open(), Request(WriteOperation.AppendNote), p => p.Write(path, Rtf)));
         AssertDenied("", () => Writer().Apply(files.Open(), Request(WriteOperation.AppendNote), p => p.Write(path, null)));
 
         var old = files.Open().ReadNotes(files.Open().Find(TestProject.Scene1)).PlainText;
         Writer().Apply(files.Open(), Request(WriteOperation.AppendNote), p =>
         {
             var text = Encoding.Latin1.GetString(p.Read(path)!);
-            p.Write(path, Encoding.Latin1.GetBytes(text.Insert(text.LastIndexOf('}'), @"\par dopisek")));
+            p.Write(path, Encoding.Latin1.GetBytes(text.Insert(text.LastIndexOf('}'), @"\par addition")));
         });
-        Assert.Equal(old + "\ndopisek", files.Open().ReadNotes(files.Open().Find(TestProject.Scene1)).PlainText);
+        Assert.Equal(old + "\naddition", files.Open().ReadNotes(files.Open().Find(TestProject.Scene1)).PlainText);
     }
 
     [Fact]
@@ -251,21 +251,21 @@ public sealed class ProjectWriterTests : IDisposable
         var writer = Writer();
         CreatePage(writer);
 
-        Assert.Equal("Od Claude/Nowa strona ż", files.Open().Find(Page).Path);
+        Assert.Equal("Claude Folder/Nowa strona ż", files.Open().Find(Page).Path);
         Assert.True(Directory.Exists(Path.Combine(files.DirectoryPath, "Files", "Data", Inbox)));
 
-        var updated = Encoding.ASCII.GetBytes(@"{\rtf1\ansi druga}");
+        var updated = Encoding.ASCII.GetBytes(@"{\rtf1\ansi second}");
         Assert.NotNull(writer.Apply(files.Open(), Request(WriteOperation.UpdatePage, Page), p => p.Write(Data(Page, "content.rtf"), updated)));
-        AssertDenied("nie należy", () => writer.Apply(
+        AssertDenied("is not among", () => writer.Apply(
             files.Open(), Request(WriteOperation.PullFromWiki, Page), p => p.Write(Data(Page, "content.rtf"), Rtf)));
-        AssertDenied("nie należy", () => Writer(backups: Path.Combine(files.Root, "pusty dziennik")).Apply(
+        AssertDenied("is not among", () => Writer(backups: Path.Combine(files.Root, "empty journal")).Apply(
             files.Open(), Request(WriteOperation.UpdatePage, Page), p => p.Write(Data(Page, "content.rtf"), Rtf)));
         var research = files.Open().Find("Nowy dokument ą").Id;
-        AssertDenied("nie należy", () => writer.Apply(
+        AssertDenied("is not among", () => writer.Apply(
             files.Open(), Request(WriteOperation.UpdatePage, research), p => p.Write(Data(research, "content.rtf"), Rtf)));
 
         writer.UndoLast(files.Open());
-        Assert.Equal("nowa", files.Open().ReadContent(files.Open().Find(Page)).PlainText);
+        Assert.Equal("new", files.Open().ReadContent(files.Open().Find(Page)).PlainText);
         writer.UndoLast(files.Open());
         Assert.Equal(before, State());
     }
@@ -274,11 +274,11 @@ public sealed class ProjectWriterTests : IDisposable
     public void Undo_RefusesWhenAuthorChangedTheFileLater()
     {
         var writer = Writer();
-        SetSynopsis(writer, "pierwsza");
+        SetSynopsis(writer, "first");
         File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "ręczna zmiana autora");
         var before = State();
 
-        Assert.Contains("Nie cofnięto", Assert.Throws<ScrivenerException>(() => writer.UndoLast(files.Open())).Message, StringComparison.Ordinal);
+        Assert.Contains("Not undone", Assert.Throws<ScrivenerException>(() => writer.UndoLast(files.Open())).Message, StringComparison.Ordinal);
         Assert.Equal(before, State());
     }
 
@@ -303,7 +303,7 @@ public sealed class ProjectWriterTests : IDisposable
         {
             var message = Assert.Throws<ScrivenerException>(() => CreatePage(Writer(new FaultyWriter(failingWrite, corrupt)))).Message;
 
-            Assert.Contains("wycofany", message, StringComparison.Ordinal);
+            Assert.Contains("rolled back", message, StringComparison.Ordinal);
             Assert.Equal(before, State());
             Assert.Empty(Writer().History(files.Open()));
         }
@@ -314,11 +314,11 @@ public sealed class ProjectWriterTests : IDisposable
     {
         var before = State();
         var message = Assert.Throws<ScrivenerException>(() => CreatePage(Writer(new FaultyWriter(2, corrupt: false, permanent: true)))).Message;
-        Assert.Contains("Kopia plików sprzed zmiany", message, StringComparison.Ordinal);
+        Assert.Contains("Backup of the files from before the change", message, StringComparison.Ordinal);
         Assert.NotEqual(before, State());
 
         var writer = Writer();
-        SetSynopsis(writer, "po awarii");
+        SetSynopsis(writer, "after the crash");
         writer.UndoLast(files.Open());
 
         Assert.Equal(before, State());
@@ -327,15 +327,15 @@ public sealed class ProjectWriterTests : IDisposable
     [Fact]
     public void ConcurrentServer_IsRefused() => Writer().Apply(files.Open(), Request(WriteOperation.SetSynopsis), p =>
     {
-        Assert.Contains("Inny proces", Assert.Throws<ScrivenerException>(() => SetSynopsis(Writer(), "x")).Message, StringComparison.Ordinal);
+        Assert.Contains("Another server process", Assert.Throws<ScrivenerException>(() => SetSynopsis(Writer(), "x")).Message, StringComparison.Ordinal);
         p.Write(Data(TestProject.Scene1, "synopsis.txt"), Rtf);
     });
 
     [WindowsOnlyFact]
     public async Task AtomicWrite_WaitsForShortLock()
     {
-        var path = Path.Combine(files.Root, "blokada.txt");
-        await File.WriteAllTextAsync(path, "stara", TestContext.Current.CancellationToken);
+        var path = Path.Combine(files.Root, "locked.txt");
+        await File.WriteAllTextAsync(path, "old", TestContext.Current.CancellationToken);
         var blocker = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var write = Task.Run(() => new AtomicFileWriter().Write(path, Rtf), TestContext.Current.CancellationToken);
         await Task.Delay(300, TestContext.Current.CancellationToken);
@@ -347,7 +347,7 @@ public sealed class ProjectWriterTests : IDisposable
         Assert.Empty(Directory.GetFiles(files.Root, "*.tmp"));
     }
 
-    /// <summary>Psuje n-ty zapis: wyjątkiem albo po cichu, złą treścią.</summary>
+    /// <summary>Breaks the n-th write: with an exception or silently, with wrong content.</summary>
     private sealed class FaultyWriter(int failingWrite, bool corrupt, bool permanent = false) : IFileWriter
     {
         private readonly AtomicFileWriter inner = new();
@@ -364,7 +364,7 @@ public sealed class ProjectWriterTests : IDisposable
 
             if (count == failingWrite || (permanent && count > failingWrite))
             {
-                throw new IOException("Dysk pełny");
+                throw new IOException("Disk full");
             }
 
             inner.Write(path, content);
@@ -374,7 +374,7 @@ public sealed class ProjectWriterTests : IDisposable
         {
             if (permanent)
             {
-                throw new IOException("Dysk pełny");
+                throw new IOException("Disk full");
             }
 
             inner.Delete(path);

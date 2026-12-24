@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Po wydaniu stabilnym <tag> usuwa wydania i tagi rc oraz dev, które ono zastępuje (versions.sh prune).
-# Wydanie rc ani dev niczego nie usuwa, a wydania stabilne zostają zawsze.
+# After the stable release <tag>, deletes the rc and dev releases and tags it supersedes (versions.sh prune).
+# An rc or dev release deletes nothing, and stable releases always stay.
 #
 #   scripts/ci/prune-releases.sh <tag>
 #
-# Wymaga GH_TOKEN (contents: write) i GITHUB_REPOSITORY.
+# Requires GH_TOKEN (contents: write) and GITHUB_REPOSITORY.
 set -euo pipefail
 : "${GITHUB_REPOSITORY:?}"
 
@@ -20,5 +20,5 @@ while read -r old; do
   if grep -qxF -- "$old" <<< "$tags"; then
     gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$old" > /dev/null
   fi
-  echo "Usunięto $old"
+  echo "Deleted $old"
 done <<< "$doomed"

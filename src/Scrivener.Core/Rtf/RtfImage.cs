@@ -2,20 +2,20 @@ using System.Buffers.Binary;
 
 namespace Scrivener.Core.Rtf;
 
-/// <summary>Obraz do osadzenia w dokumencie. Wymiary w pikselach; <c>DisplayWidth</c> to życzenie autora, 0 = rozmiar obrazu.</summary>
+/// <summary>An image to embed in a document. Dimensions in pixels; <c>DisplayWidth</c> is the author's wish, 0 = the size of the image.</summary>
 public sealed record RtfImage(byte[] Content, bool IsPng, int Width, int Height)
 {
-    // Szerokość tekstu na domyślnej stronie Scrivenera i wysokość, przy której obraz mieści się na niej w całości.
+    // Text width on Scrivener's default page and the height at which an image fits on it as a whole.
     private const int MaxWidth = 8640;
     private const int MaxHeight = 12000;
     private const int TwipsPerPixel = 15;
 
     public int DisplayWidth { get; init; }
 
-    /// <summary>Zastępuje obraz tam, gdzie liczy się tylko to, że jest.</summary>
+    /// <summary>Stands in for an image where only its presence matters.</summary>
     internal static RtfImage Placeholder { get; } = new([], false, 1, 1);
 
-    /// <summary>Rozmiar w dokumencie, w twipach, z zachowaniem proporcji.</summary>
+    /// <summary>Size in the document, in twips, keeping the proportions.</summary>
     internal (int Width, int Height) Size
     {
         get
@@ -26,7 +26,7 @@ public sealed record RtfImage(byte[] Content, bool IsPng, int Width, int Height)
         }
     }
 
-    /// <summary>Rozpoznaje PNG i JPEG po zawartości; <c>null</c> dla innych i uszkodzonych plików.</summary>
+    /// <summary>Recognizes PNG and JPEG by content; <c>null</c> for other and damaged files.</summary>
     public static RtfImage? Read(byte[] content)
     {
         ReadOnlySpan<byte> data = content;
@@ -40,7 +40,7 @@ public sealed record RtfImage(byte[] Content, bool IsPng, int Width, int Height)
             return null;
         }
 
-        // Segmenty JPEG: znacznik i długość; wymiary są w segmencie ramki (SOF).
+        // JPEG segments: a marker and a length; the dimensions are in the frame segment (SOF).
         var i = 2;
         while (i + 9 <= data.Length && data[i] == 0xFF)
         {

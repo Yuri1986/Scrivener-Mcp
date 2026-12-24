@@ -3,7 +3,7 @@ using Scrivener.Core.Project;
 
 namespace Scrivener.Tests.Infrastructure;
 
-/// <summary>Kopia fixture w katalogu tymczasowym ze spacją i polskimi znakami w ścieżce.</summary>
+/// <summary>A copy of the fixture in a temporary directory with a space and Polish characters in the path.</summary>
 public sealed class TestProject : IDisposable
 {
     public const string Scene1 = "021E7A6D-B6AC-4B12-926C-90E27256A828";
@@ -48,7 +48,7 @@ public sealed class TestProject : IDisposable
             directory = directory.Parent;
         }
 
-        return directory?.FullName ?? throw new InvalidOperationException("Nie znaleziono katalogu repozytorium.");
+        return directory?.FullName ?? throw new InvalidOperationException("The repository directory was not found.");
     }
 }
 

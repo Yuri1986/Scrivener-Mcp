@@ -33,7 +33,7 @@ public sealed class WikiExchangeTests : IDisposable
             File.Copy(file, target);
         }
 
-        // Git nie przechowuje pustych katalogów dokumentów, a kontrola spójności je zgłasza.
+        // Git does not store the empty directories of documents, and the integrity check reports them.
         project = files.Open();
         foreach (var item in project.Items(includeTrash: true).Where(i => i.Parent is not null))
         {
@@ -47,7 +47,7 @@ public sealed class WikiExchangeTests : IDisposable
 
     private ServerOptions Options => new()
     {
-        ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "kopie"), WikiRoot = root,
+        ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "backups"), WikiRoot = root,
     };
 
     public void Dispose() => files.Dispose();
@@ -86,7 +86,7 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(before, State());
     }
 
-    /// <summary>Powiązanie zmienia w pliku tylko własny blok, a jego usunięcie przywraca oryginał co do bajtu.</summary>
+    /// <summary>A link changes only its own block in the file, and removing it restores the original byte for byte.</summary>
     [Theory]
     [InlineData("markdown")]
     [InlineData("wikilinks")]
@@ -109,10 +109,10 @@ public sealed class WikiExchangeTests : IDisposable
     [Theory]
     [InlineData("{title: Ala}\n")]
     [InlineData("title: Ala\nscrivener: {uuid: a,\n  project: b}\nsummary: x\n... \n")]
-    [InlineData("scrivener:\n  uuid: a\n# komentarz\n  project: b\ntitle: Ala\n")]
+    [InlineData("scrivener:\n  uuid: a\n# comment\n  project: b\ntitle: Ala\n")]
     public void UnusualFrontMatter_IsKeptOrRefused(string yaml)
     {
-        var article = WikiArticle.Parse("A.md", Encoding.UTF8.GetBytes($"---\n{yaml}---\ntreść\n"));
+        var article = WikiArticle.Parse("A.md", Encoding.UTF8.GetBytes($"---\n{yaml}---\ncontent ż\n"));
         try
         {
             var linked = article.WithLink("p", TestProject.Scene1, DateTimeOffset.UnixEpoch);
@@ -120,7 +120,7 @@ public sealed class WikiExchangeTests : IDisposable
         }
         catch (ScrivenerException e)
         {
-            Assert.Contains("ont-matter", e.Message, StringComparison.Ordinal);
+            Assert.Contains("ront matter", e.Message, StringComparison.Ordinal);
         }
     }
 
@@ -130,10 +130,10 @@ public sealed class WikiExchangeTests : IDisposable
         exchange.Import(project, store, Ala, null);
         var before = State();
 
-        Refused("już powiązany", () => exchange.Import(project, store, Ala, null));
-        Refused("innym projektem", () => exchange.Import(project, store, "Postacie/Borys", null));
-        Refused("nieczytelny", () => exchange.Import(project, store, "Zepsuty", null));
-        Refused("Nie ma artykułu", () => exchange.Import(project, store, "Nikt", null));
+        Refused("already linked", () => exchange.Import(project, store, Ala, null));
+        Refused("another project", () => exchange.Import(project, store, "Postacie/Borys", null));
+        Refused("unreadable", () => exchange.Import(project, store, "Zepsuty", null));
+        Refused("There is no article", () => exchange.Import(project, store, "Nobody", null));
         Assert.Equal(before, State());
     }
 
@@ -158,15 +158,15 @@ public sealed class WikiExchangeTests : IDisposable
         var item = project.Find("Nowy dokument ą");
         var before = State();
 
-        var result = exchange.Export(project, store, item.Id, "Nowe/Podfolder/Strona ż");
+        var result = exchange.Export(project, store, item.Id, "New/Subfolder/Page ż");
 
-        Assert.Equal("Nowe/Podfolder/Strona ż.md", result.WikiPath);
+        Assert.Equal("New/Subfolder/Page ż.md", result.WikiPath);
         var article = store.Read(result.WikiPath);
         Assert.Equal(item.Title, article.Title);
         Assert.Equal(project.ReadContent(item).ToMarkdown(), article.Body.Trim());
         Assert.Equal(article.SyncHash, article.Link!.SyncHash);
         Assert.Equal(result.WikiPath, project.Definitions.WikiPath(project.Find(item.Id)));
-        Refused("już powiązany", () => exchange.Export(project, store, item.Id, "Inna"));
+        Refused("already linked", () => exchange.Export(project, store, item.Id, "Other"));
 
         writer.UndoLast(project);
         Assert.Equal(before, State());
@@ -177,14 +177,14 @@ public sealed class WikiExchangeTests : IDisposable
     {
         var item = project.Find("Miejsce: Gród Żmijowy");
         var editor = new ProjectEditor(writer, Options, TimeProvider.System);
-        editor.SetSynopsis(project, item.Id, "\"Cudzysłów\": #nie komentarz\n- druga linia");
+        editor.SetSynopsis(project, item.Id, "\"Cudzysłów\": #not a comment\n- second line");
         editor.AddKeywords(project, item.Id, ["yes", "a: b", "zwykły keyword", "12"]);
 
         var article = store.Read(exchange.Export(project, store, item.Id, null).WikiPath);
 
         Assert.Equal("Miejsce- Gród Żmijowy.md", article.Path);
         Assert.Equal("Miejsce: Gród Żmijowy", article.Title);
-        Assert.Equal("\"Cudzysłów\": #nie komentarz\n- druga linia", article.Summary);
+        Assert.Equal("\"Cudzysłów\": #not a comment\n- second line", article.Summary);
         Assert.Equal(project.Definitions.KeywordsOf(project.Find(item.Id)), article.Tags);
     }
 
@@ -193,12 +193,12 @@ public sealed class WikiExchangeTests : IDisposable
     {
         var before = State();
 
-        Refused("proza nie trafia do wiki", () => exchange.Export(project, store, TestProject.Scene1, "Scena"));
-        Refused("proza nie trafia do wiki", () => exchange.Export(project, store, "Szkic", "Scena"));
-        Refused("folder główny", () => exchange.Export(project, store, "Badania", "Badania"));
-        Refused("folder główny", () => exchange.Export(project, store, "Do usunięcia", "Kosz"));
-        Refused("już istnieje", () => exchange.Export(project, store, "Nowy dokument ą", Ala));
-        foreach (var path in new[] { "../poza", ".narzedzie/x", "C:/x", "a/CON", "a?", "a./x" })
+        Refused("prose does not go to the wiki", () => exchange.Export(project, store, TestProject.Scene1, "Scena"));
+        Refused("prose does not go to the wiki", () => exchange.Export(project, store, "Szkic", "Scena"));
+        Refused("main folder", () => exchange.Export(project, store, "Badania", "Badania"));
+        Refused("main folder", () => exchange.Export(project, store, "Do usunięcia", "Kosz"));
+        Refused("already exists", () => exchange.Export(project, store, "Nowy dokument ą", Ala));
+        foreach (var path in new[] { "../outside", ".narzedzie/x", "C:/x", "a/CON", "a?", "a./x" })
         {
             Assert.Throws<ScrivenerException>(() => exchange.Export(project, store, "Nowy dokument ą", path));
         }
@@ -206,15 +206,15 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(before, State());
     }
 
-    /// <summary>Nawet gdyby narzędzie się pomyliło, polityka nie wypuści manuskryptu i nie pozwoli zmienić treści artykułu.</summary>
+    /// <summary>Even if a tool made a mistake, the policy does not let the manuscript out or allow changing an article's content.</summary>
     [Theory]
-    [InlineData(WriteOperation.ExportToWiki, TestProject.Scene1, "Nowy.md", "treść", "spoza manuskryptu")]
-    [InlineData(WriteOperation.ExportToWiki, null, Ala, "treść", "nie może tak zmienić")]
-    [InlineData(WriteOperation.ImportFromWiki, null, Ala, "inna treść", "nie może tak zmienić")]
-    [InlineData(WriteOperation.UnlinkFromWiki, null, Ala, null, "nie usuwa artykułów")]
-    [InlineData(WriteOperation.SetSynopsis, null, "Nowy.md", "treść", "nie może tak zmienić")]
-    [InlineData(WriteOperation.CreatePage, null, "Nowy.md", "treść", "nie może tak zmienić")]
-    [InlineData(WriteOperation.ExportToWiki, null, "../poza.md", "treść", "Niedozwolona ścieżka")]
+    [InlineData(WriteOperation.ExportToWiki, TestProject.Scene1, "New.md", "treść", "outside the manuscript")]
+    [InlineData(WriteOperation.ExportToWiki, null, Ala, "treść", "may not change the article")]
+    [InlineData(WriteOperation.ImportFromWiki, null, Ala, "other content", "may not change the article")]
+    [InlineData(WriteOperation.UnlinkFromWiki, null, Ala, null, "does not delete wiki articles")]
+    [InlineData(WriteOperation.SetSynopsis, null, "New.md", "treść", "may not change the article")]
+    [InlineData(WriteOperation.CreatePage, null, "New.md", "treść", "may not change the article")]
+    [InlineData(WriteOperation.ExportToWiki, null, "../outside.md", "treść", "path not allowed")]
     public void Policy_ProtectsWiki(WriteOperation operation, string? document, string path, string? content, string expected)
     {
         var before = State();
@@ -234,7 +234,7 @@ public sealed class WikiExchangeTests : IDisposable
         var before = State();
         var broken = new WikiExchange(new ProjectEditor(Writer(new FailingWriter(failingWrite)), Options, TimeProvider.System), TimeProvider.System);
 
-        Refused("wycofany", () => broken.Import(project, store, Ala, null));
+        Refused("rolled back", () => broken.Import(project, store, Ala, null));
         Assert.Equal(before, State());
     }
 
@@ -242,10 +242,10 @@ public sealed class WikiExchangeTests : IDisposable
     public void Undo_RefusesWhenArticleChangedLater()
     {
         exchange.Import(project, store, Ala, null);
-        File.AppendAllText(Article(Ala), "dopisek autora\n");
+        File.AppendAllText(Article(Ala), "the author's addition\n");
         var before = State();
 
-        Refused("zmienił się po tej zmianie", () => writer.UndoLast(project));
+        Refused("has changed since that change", () => writer.UndoLast(project));
         Assert.Equal(before, State());
     }
 
@@ -259,13 +259,13 @@ public sealed class WikiExchangeTests : IDisposable
 
         Assert.Null(project.Definitions.WikiPath(project.Find(result.Id)));
         Assert.Single(XDocument.Load(files.ScrivxPath).Descendants("MetaDataField"), f => (string?)f.Attribute("ID") == "wikipath");
-        Refused("nie jest powiązany", () => exchange.Unlink(project, store, result.Id));
+        Refused("is not linked", () => exchange.Unlink(project, store, result.Id));
     }
 
     [Fact]
     public void BackupsInsideWiki_AreRefused()
     {
-        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, WikiRoot = root, BackupDirectory = Path.Combine(root, "kopie") };
+        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, WikiRoot = root, BackupDirectory = Path.Combine(root, "backups") };
         var inside = new ProjectWriter(
             options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter());
 
@@ -283,7 +283,7 @@ public sealed class WikiExchangeTests : IDisposable
 
     private LinkState State(string id) => Assert.Single(Sync.Status(project, store, id, null)).State;
 
-    /// <summary>Edycja autora w Scrivenerze, z pominięciem serwera.</summary>
+    /// <summary>An edit by the author in Scrivener, bypassing the server.</summary>
     private void EditDocument(string id, string old, string changed)
     {
         var path = files.DataFile(id, "content.rtf");
@@ -334,13 +334,13 @@ public sealed class WikiExchangeTests : IDisposable
         var before = State();
 
         var preview = Sync.Push(project, store, id, confirm: false, force: false);
-        Assert.Contains("nic nie zapisano", preview.Outcome, StringComparison.Ordinal);
+        Assert.Contains("nothing was written", preview.Outcome, StringComparison.Ordinal);
         Assert.Contains("[-Drugi-]{+Poprawiony+} wiersz", preview.Difference, StringComparison.Ordinal);
         Assert.Equal(before, State());
 
         var saved = Sync.Push(project, store, id, confirm: true, force: false);
         Assert.Equal(preview.Difference, saved.Difference);
-        // Reszta pliku, z twardym podziałem i gwiazdkami, zostaje znak w znak; w poprawionym akapicie nikną spacje na końcu.
+        // The rest of the file, with its hard line break and asterisks, stays character for character; the corrected paragraph loses its trailing spaces.
         Assert.Equal(original.Replace("Drugi wiersz tego samego akapitu.  ", "Poprawiony wiersz tego samego akapitu.", StringComparison.Ordinal), store.Read(Ala).Unlinked);
         Assert.Equal(LinkState.Synced, State(id));
 
@@ -354,13 +354,13 @@ public sealed class WikiExchangeTests : IDisposable
         var id = Imported();
         var original = store.Read(Ala).Unlinked;
         var editor = new ProjectEditor(writer, Options, TimeProvider.System);
-        editor.SetSynopsis(project, id, "Nowa: synopsa");
+        editor.SetSynopsis(project, id, "New: synopsis");
         editor.RemoveKeywords(project, id, ["postać"]);
 
         Sync.Push(project, store, id, confirm: true, force: false);
 
         var article = store.Read(Ala);
-        Assert.Equal(("Nowa: synopsa", "Ala z Przystani"), (article.Summary, article.Title));
+        Assert.Equal(("New: synopsis", "Ala z Przystani"), (article.Summary, article.Title));
         Assert.Equal(["rzeka/przewoźnicy"], article.Tags);
         Assert.Contains("# komentarz użytkownika\naliases:\n  - Alka\nrok: 0123\n", article.Unlinked, StringComparison.Ordinal);
         Assert.Equal(original[original.IndexOf("---\n#", StringComparison.Ordinal)..], article.Body.Insert(0, "---\n"));
@@ -376,7 +376,7 @@ public sealed class WikiExchangeTests : IDisposable
         Sync.Pull(project, store, id, force: true);
         Assert.Contains("Drugi wiersz", project.ReadContent(project.Find(id)).PlainText, StringComparison.Ordinal);
 
-        EditArticle("Drugi wiersz", "Wiersz z wiki");
+        EditArticle("Drugi wiersz", "Line from the wiki");
         Refused("pull_from_wiki", () => Sync.Push(project, store, id, confirm: true, force: false));
         Sync.Push(project, store, id, confirm: true, force: true);
         Assert.Contains("Drugi wiersz", store.Read(Ala).Body, StringComparison.Ordinal);
@@ -389,8 +389,8 @@ public sealed class WikiExchangeTests : IDisposable
     public void Conflict_OverwritesNothingUntilForced(bool keepWiki)
     {
         var id = Imported();
-        EditDocument(id, "Drugi wiersz", "Wiersz ze Scrivenera");
-        EditArticle("Drugi wiersz", "Wiersz z wiki");
+        EditDocument(id, "Drugi wiersz", "Line from Scrivener");
+        EditArticle("Drugi wiersz", "Line from the wiki");
         Assert.Equal(LinkState.Conflict, State(id));
         var before = State();
 
@@ -398,18 +398,18 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(before, State());
 
         var result = Sync.Pull(project, store, id, force: false);
-        Assert.Contains("KONFLIKT", result.Outcome, StringComparison.Ordinal);
+        Assert.Contains("CONFLICT", result.Outcome, StringComparison.Ordinal);
         Assert.Contains("wiki", result.Difference, StringComparison.Ordinal);
-        Assert.Contains("ze Scrivenera", result.Difference, StringComparison.Ordinal);
+        Assert.Contains("Scrivener", result.Difference, StringComparison.Ordinal);
         var after = State();
         var copy = Assert.Single(after.Keys.Except(before.Keys));
         Assert.Matches(@"Ala\.conflict-\d{8}-\d{6}\.md$", copy);
-        Assert.Contains("Wiersz ze Scrivenera", File.ReadAllText(copy), StringComparison.Ordinal);
+        Assert.Contains("Line from Scrivener", File.ReadAllText(copy), StringComparison.Ordinal);
         Assert.DoesNotContain("scrivener:", File.ReadAllText(copy), StringComparison.Ordinal);
         after.Remove(copy);
         Assert.Equal(before, after);
 
-        // Druga próba nie mnoży kopii.
+        // A second attempt does not multiply the copies.
         Sync.Push(project, store, id, confirm: true, force: false);
         Assert.Equal(before.Count + 1, State().Count);
 
@@ -422,7 +422,7 @@ public sealed class WikiExchangeTests : IDisposable
             Sync.Push(project, store, id, confirm: true, force: true);
         }
 
-        var expected = keepWiki ? "Wiersz z wiki" : "Wiersz ze Scrivenera";
+        var expected = keepWiki ? "Line from the wiki" : "Line from Scrivener";
         Assert.Contains(expected, store.Read(Ala).Body, StringComparison.Ordinal);
         Assert.Contains(expected, project.ReadContent(project.Find(id)).PlainText, StringComparison.Ordinal);
         Assert.Equal(LinkState.Synced, State(id));
@@ -438,20 +438,20 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Null(reminder.Pending(project));
         Assert.Null(reminder.For(project, TestProject.Scene1));
 
-        new ProjectEditor(writer, Options, TimeProvider.System).SetSynopsis(project, id, "Nowa synopsa");
+        new ProjectEditor(writer, Options, TimeProvider.System).SetSynopsis(project, id, "New synopsis");
         Assert.Contains("push_to_wiki", reminder.For(project, id), StringComparison.Ordinal);
-        Assert.Contains("do przeniesienia do wiki: 1", reminder.Pending(project), StringComparison.Ordinal);
+        Assert.Contains("to push to the wiki: 1", reminder.Pending(project), StringComparison.Ordinal);
 
         writer.UndoLast(project);
-        EditArticle("Drugi wiersz", "Wiersz z wiki");
+        EditArticle("Drugi wiersz", "Line from the wiki");
         Assert.Contains("pull_from_wiki", reminder.For(project, id), StringComparison.Ordinal);
-        Assert.Contains("do pobrania z wiki: 1", reminder.Pending(project), StringComparison.Ordinal);
+        Assert.Contains("to pull from the wiki: 1", reminder.Pending(project), StringComparison.Ordinal);
 
-        EditDocument(id, "Drugi wiersz", "Wiersz ze Scrivenera");
-        Assert.Contains("różne zmiany", reminder.For(project, id), StringComparison.Ordinal);
+        EditDocument(id, "Drugi wiersz", "Line from Scrivener");
+        Assert.Contains("different changes", reminder.For(project, id), StringComparison.Ordinal);
 
         Directory.Delete(root, recursive: true);
-        Assert.Contains("Nie udało się sprawdzić", reminder.For(project, id), StringComparison.Ordinal);
+        Assert.Contains("Could not check", reminder.For(project, id), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -464,12 +464,12 @@ public sealed class WikiExchangeTests : IDisposable
 
         Assert.All(statuses, s => Assert.Equal(LinkState.Broken, s.State));
         Assert.Equal([Ala, "Postacie/Alicja.md"], statuses.Select(s => s.WikiPath));
-        Refused("Zerwane powiązanie", () => Sync.Pull(project, store, id, force: true));
-        Refused("nie jest powiązany", () => Sync.Status(project, store, null, "Pusty"));
-        Refused("nie jest powiązany", () => Sync.Pull(project, store, TestProject.Scene1, force: true));
+        Refused("Broken link", () => Sync.Pull(project, store, id, force: true));
+        Refused("is not linked", () => Sync.Status(project, store, null, "Pusty"));
+        Refused("is not linked", () => Sync.Pull(project, store, TestProject.Scene1, force: true));
     }
 
-    /// <summary>Dokument przeniesiony do manuskryptu staje się prozą: wymiana ustaje w obie strony.</summary>
+    /// <summary>A document moved to the manuscript becomes prose: the exchange stops in both directions.</summary>
     [Fact]
     public void DocumentMovedToDraft_IsNeverExchanged()
     {
@@ -479,36 +479,36 @@ public sealed class WikiExchangeTests : IDisposable
         moved.Remove();
         xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == TestProject.Scene2).AddAfterSelf(moved);
         xml.Save(files.ScrivxPath);
-        EditDocument(id, "Drugi wiersz", "Proza");
+        EditDocument(id, "Drugi wiersz", "Prose");
         var before = State();
 
         Assert.Equal(LinkState.Broken, State(id));
-        Refused("manuskrypcie", () => Sync.Push(project, store, id, confirm: true, force: true));
-        Refused("manuskrypcie", () => Sync.Pull(project, store, id, force: true));
+        Refused("in the manuscript", () => Sync.Push(project, store, id, confirm: true, force: true));
+        Refused("in the manuscript", () => Sync.Pull(project, store, id, force: true));
         foreach (var operation in new[] { WriteOperation.PushToWiki, WriteOperation.SaveWikiConflict, WriteOperation.PullFromWiki })
         {
-            Refused("spoza manuskryptu", () => writer.Apply(
+            Refused("outside the manuscript", () => writer.Apply(
                 project, new ChangeRequest("test", operation, id, "", "", null, null), p => p.Write(WikiPaths.Prefix + Ala, [65])));
         }
 
-        Refused("manuskrypcie", () => writer.Apply(
+        Refused("in the manuscript", () => writer.Apply(
             project, new ChangeRequest("test", WriteOperation.PullFromWiki, id, "", "", null, null),
             p => p.Write($"Files/Data/{id}/content.rtf", Encoding.ASCII.GetBytes("{\\rtf1 x}"))));
         Assert.Equal(before, State());
     }
 
-    /// <summary>Dokument autora wyeksportowany do wiki leży poza folderem wiki, więc pull go nie zmieni.</summary>
+    /// <summary>A document by the author exported to the wiki lies outside the wiki folder, so a pull does not change it.</summary>
     [Fact]
     public void Pull_RefusesDocumentsOutsideWikiFolder()
     {
         var id = project.Find("Nowy dokument ą").Id;
-        exchange.Export(project, store, id, "Strona");
+        exchange.Export(project, store, id, "Page");
         Assert.Equal(LinkState.Synced, State(id));
-        File.AppendAllText(Article("Strona.md"), "\nDopisek w wiki.\n");
+        File.AppendAllText(Article("Page.md"), "\nAn addition in the wiki.\n");
         var before = State();
 
         Assert.Equal(LinkState.Pull, State(id));
-        Refused("nie należy do stron", () => Sync.Pull(project, store, id, force: false));
+        Refused("is not among the pages", () => Sync.Pull(project, store, id, force: false));
         Assert.Equal(before, State());
     }
 
@@ -522,8 +522,49 @@ public sealed class WikiExchangeTests : IDisposable
         EditDocument(id, "Drugi wiersz", "Inny wiersz");
         Assert.Equal(LinkState.Push, State(id));
 
-        EditArticle("Drugi wiersz", "Wiersz z wiki");
+        EditArticle("Drugi wiersz", "Line from the wiki");
         Assert.Equal(LinkState.Broken, State(id));
+    }
+
+    [Theory]
+    [InlineData(TestProject.Scene1, "Footnote: ", "Przypis: ", "zmierzchem")]
+    [InlineData(TestProject.Scene2, "[Annotation: ", "[Adnotacja: ", "strona")]
+    [InlineData(TestProject.Scene3, "Comment: ", "Komentarz: ", "Akapit")]
+    public void PolishMarkersOfEarlierVersions_AreNotAChange(string source, string marker, string polish, string word)
+    {
+        var id = project.Find("Nowy dokument ą").Id;
+        foreach (var file in Directory.EnumerateFiles(files.DataFile(source, ""), "content.*"))
+        {
+            File.Copy(file, files.DataFile(id, Path.GetFileName(file)), overwrite: true);
+        }
+
+        var path = exchange.Export(project, store, id, "Exported").WikiPath;
+        var hash = store.Read(path).SyncHash;
+        var journal = Assert.Single(Directory.EnumerateFiles(Options.BackupDirectory!, "changelog.jsonl", SearchOption.AllDirectories));
+        foreach (var file in new[] { Article(path), journal })
+        {
+            var text = File.ReadAllText(file);
+            Assert.Contains(marker, text, StringComparison.Ordinal);
+            File.WriteAllText(file, text.Replace(marker, polish, StringComparison.Ordinal));
+        }
+
+        foreach (var file in new[] { Article(path), journal })
+        {
+            File.WriteAllText(file, File.ReadAllText(file).Replace(hash, store.Read(path).SyncHash, StringComparison.Ordinal));
+        }
+
+        Assert.Equal(LinkState.Synced, State(id));
+
+        var before = store.Read(path).Unlinked;
+        EditDocument(id, word, "changed");
+        Assert.Equal(LinkState.Push, State(id));
+        Sync.Push(project, store, id, confirm: true, force: false);
+
+        // Paragraphs that the author has not changed keep the old marker.
+        var after = store.Read(path).Unlinked;
+        Assert.Contains("changed", after, StringComparison.Ordinal);
+        Assert.Equal(before, after.Replace("changed", word, StringComparison.Ordinal));
+        Assert.Equal(LinkState.Synced, State(id));
     }
 
     private static void Refused(string expected, Action action) =>
@@ -538,7 +579,7 @@ public sealed class WikiExchangeTests : IDisposable
         {
             if (++count == failingWrite)
             {
-                throw new IOException("brak miejsca");
+                throw new IOException("no space left");
             }
 
             inner.Write(path, content);

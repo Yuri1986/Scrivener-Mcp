@@ -7,10 +7,10 @@ namespace Scrivener.Core.Rtf;
 
 public readonly record struct RtfStyle(bool Bold, bool Italic, string? Link, bool Annotation)
 {
-    /// <summary>Tekst w stylu „Code Span”.</summary>
+    /// <summary>Text in the "Code Span" style.</summary>
     public bool Code { get; init; }
 
-    /// <summary>Klucz obrazu do zapisania; w odczytanym dokumencie zawsze <c>null</c>.</summary>
+    /// <summary>Key of an image to be written; always <c>null</c> in a document that was read.</summary>
     public string? Image { get; init; }
 }
 
@@ -20,26 +20,26 @@ public sealed record RtfParagraph(IReadOnlyList<RtfRun> Runs)
 {
     public string Text => string.Concat(Runs.Select(r => r.Text)).TrimEnd();
 
-    /// <summary>Znak punktora albo numer wyświetlany przed elementem listy; <c>null</c> poza listą.</summary>
+    /// <summary>Bullet character or number shown before a list item; <c>null</c> outside a list.</summary>
     public string? ListMarker { get; init; }
 
     public int ListLevel { get; init; }
 
-    /// <summary>Poziom nagłówka ze stylu Scrivenera, od 1; 0 = zwykły akapit.</summary>
+    /// <summary>Heading level from the Scrivener style, from 1; 0 = normal paragraph.</summary>
     public int HeadingLevel { get; init; }
 
     public bool IsQuote { get; init; }
 
-    /// <summary>Akapit w stylu „Code Block”.</summary>
+    /// <summary>Paragraph in the "Code Block" style.</summary>
     public bool IsCode { get; init; }
 
-    /// <summary>Wiersz tabeli. Każdą komórkę kończy tabulator.</summary>
+    /// <summary>Table row. A tab ends each cell.</summary>
     public bool IsRow { get; init; }
 
     public bool IsLastRow { get; init; }
 }
 
-/// <summary>Komentarz lub przypis z <c>content.comments</c>.</summary>
+/// <summary>Comment or footnote from <c>content.comments</c>.</summary>
 public sealed record DocumentComment(string Id, bool IsFootnote, string Text);
 
 internal enum MarkdownLineKind
@@ -53,8 +53,8 @@ internal enum MarkdownLineKind
 }
 
 /// <summary>
-/// Akapit, cały blok kodu albo cała tabela w Markdown. <c>Index</c> i <c>Last</c> to numery pierwszego i ostatniego akapitu
-/// w <see cref="RtfDocument.Paragraphs"/>; -1 dla przypisu.
+/// A paragraph, a whole code block or a whole table in Markdown. <c>Index</c> and <c>Last</c> are the numbers of the first and last
+/// paragraph in <see cref="RtfDocument.Paragraphs"/>; -1 for a footnote.
 /// </summary>
 internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind, int Index, int Last)
 {
@@ -66,14 +66,14 @@ internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind,
     };
 }
 
-/// <summary>Treść dokumentu RTF Scrivenera jako akapity z formatowaniem.</summary>
+/// <summary>Content of a Scrivener RTF document as formatted paragraphs.</summary>
 public sealed partial class RtfDocument
 {
-    /// <summary>Miejsce obrazu w tekście akapitu.</summary>
+    /// <summary>Place of an image in the paragraph text.</summary>
     internal const char ImageCharacter = '\uFFFC';
 
-    /// <summary>Obraz w Markdown odczytanym z dokumentu. Dokument nie przechowuje nazwy pliku.</summary>
-    public const string ImageText = "![obraz]";
+    /// <summary>An image in the Markdown read from a document. The document does not store the file name.</summary>
+    public const string ImageText = "![image]";
 
     private const string CommentScheme = "scrivcmt://";
 
@@ -83,13 +83,13 @@ public sealed partial class RtfDocument
 
     public IReadOnlyList<RtfParagraph> Paragraphs { get; }
 
-    /// <summary>Czysty tekst: jeden akapit w wierszu, z adnotacjami, bez komentarzy, przypisów i znaków list.</summary>
+    /// <summary>Plain text: one paragraph per line, with annotations, without comments, footnotes and list markers.</summary>
     public string PlainText => string.Join('\n', Paragraphs.Select(p => p.Text.Replace(ImageCharacter.ToString(), "", StringComparison.Ordinal).TrimEnd())).TrimEnd();
 
     public int ImageCount => Paragraphs.Sum(p => p.Text.Count(c => c == ImageCharacter));
 
-    /// <param name="rtf">Treść pliku.</param>
-    /// <param name="styleOf">Znaczenie stylu o tym numerze z <c>content.styles</c>.</param>
+    /// <param name="rtf">File content.</param>
+    /// <param name="styleOf">Meaning of the style with this number in <c>content.styles</c>.</param>
     public static RtfDocument Parse(ReadOnlySpan<byte> rtf, Func<int, StyleRole>? styleOf = null) =>
         new(ResolveMarkers(RtfReader.Read(rtf), styleOf ?? (_ => StyleRole.Other)));
 
@@ -106,7 +106,7 @@ public sealed partial class RtfDocument
         return body.ToString();
     }
 
-    /// <summary>Niepuste akapity w Markdown, a po nich przypisy i komentarze.</summary>
+    /// <summary>Non-empty paragraphs in Markdown, followed by footnotes and comments.</summary>
     internal List<MarkdownLine> MarkdownLines(IReadOnlyDictionary<string, DocumentComment>? comments = null)
     {
         var lines = new List<MarkdownLine>();
@@ -129,13 +129,13 @@ public sealed partial class RtfDocument
 
             var paragraph = Paragraphs[i];
             var line = new StringBuilder();
-            // Pogrubienie całego nagłówka pochodzi z jego stylu.
+            // The bold of a whole heading comes from its style.
             foreach (var run in paragraph.HeadingLevel > 0 ? WithoutBold(paragraph.Runs) : paragraph.Runs)
             {
                 AppendRun(line, run, comments, notes);
             }
 
-            // Tabulator na początku akapitu byłby w Markdown blokiem kodu.
+            // In Markdown, a tab at the start of a paragraph would be a code block.
             var text = line.ToString().Trim();
             if (text.Length > 0)
             {
@@ -153,7 +153,7 @@ public sealed partial class RtfDocument
         return lines;
     }
 
-    /// <summary>Koniec tabeli, która zaczyna się w akapicie <paramref name="start"/>.</summary>
+    /// <summary>End of the table that starts in paragraph <paramref name="start"/>.</summary>
     private int TableEnd(int start)
     {
         var end = start;
@@ -172,7 +172,7 @@ public sealed partial class RtfDocument
     {
         var rows = Paragraphs.Skip(start).Take(end - start).Select(Cells).ToList();
         var columns = rows.Max(r => r.Count);
-        // Pierwszy wiersz to nagłówek, więc jego pogrubienie nie jest wyróżnieniem.
+        // The first row is the header, so its bold is not emphasis.
         var lines = rows.Select((row, i) => "| " + string.Join(" | ", Enumerable.Range(0, columns)
             .Select(c => c < row.Count ? Cell(i == 0 ? WithoutBold(row[c]) : row[c]) : "")) + " |").ToList();
         lines.Insert(1, "|" + string.Concat(Enumerable.Repeat(" --- |", columns)));
@@ -212,17 +212,17 @@ public sealed partial class RtfDocument
         return cells;
     }
 
-    /// <summary>Bez pogrubienia, jeśli obejmuje całość: pochodzi wtedy z roli tekstu, a nie od autora.</summary>
+    /// <summary>Without bold if it covers everything: it then comes from the role of the text, not from the author.</summary>
     private static IEnumerable<RtfRun> WithoutBold(IReadOnlyList<RtfRun> runs) =>
         runs.All(r => r.Style.Bold || r.Text.All(c => c == ImageCharacter || char.IsWhiteSpace(c))) ? runs.Select(r => r with { Style = r.Style with { Bold = false } }) : runs;
 
-    /// <summary>Koniec bloku kodu, który zaczyna się w akapicie <paramref name="start"/>: w stylu „Code Block” albo z ogrodzeniem w tekście.</summary>
+    /// <summary>End of the code block that starts in paragraph <paramref name="start"/>: in the "Code Block" style or fenced in the text.</summary>
     private int CodeEnd(int start)
     {
         if (Paragraphs[start].IsCode)
         {
             var end = start + 1;
-            // Pusty akapit mógł stracić styl, a nie rozdziela kodu.
+            // An empty paragraph may have lost its style, but it does not split the code.
             for (var i = end; i < Paragraphs.Count && (Paragraphs[i].IsCode || Paragraphs[i].Text.Length == 0); i++)
             {
                 end = Paragraphs[i].IsCode ? i + 1 : end;
@@ -286,14 +286,14 @@ public sealed partial class RtfDocument
         var formatted = mark + (style.Code ? CodeSpan(core) : core.Replace("*", "\\*", StringComparison.Ordinal)) + new string([.. mark.Reverse()]);
         if (style.Annotation)
         {
-            formatted = $"[Adnotacja: {formatted}]";
+            formatted = $"[Annotation: {formatted}]";
         }
 
         if (style.Link?.StartsWith(CommentScheme, StringComparison.Ordinal) == true)
         {
             if (comments?.GetValueOrDefault(style.Link[CommentScheme.Length..]) is { } comment)
             {
-                notes.Add((comment.IsFootnote ? "Przypis: " : "Komentarz: ") + comment.Text.ReplaceLineEndings(" "));
+                notes.Add((comment.IsFootnote ? "Footnote: " : "Comment: ") + comment.Text.ReplaceLineEndings(" "));
                 formatted += $"[^{notes.Count}]";
             }
         }
@@ -319,9 +319,9 @@ public sealed partial class RtfDocument
     }
 
     /// <summary>
-    /// Zamienia tekstowe znaczniki Scrivenera na styl. Znacznik bywa podzielony między grupy RTF,
-    /// więc szukamy go w złożonym tekście akapitu. Adnotacja i styl mogą obejmować kilka akapitów, a Scrivener otwiera styl
-    /// często już na końcu poprzedniego akapitu, więc liczy się styl tekstu, a nie położenie znacznika.
+    /// Turns Scrivener's text markers into a style. A marker may be split between RTF groups, so it is searched for in the assembled
+    /// paragraph text. An annotation or a style can span several paragraphs, and Scrivener often opens a style already at the end of the
+    /// previous paragraph, so what counts is the style of the text, not the position of the marker.
     /// </summary>
     private static List<RtfParagraph> ResolveMarkers(IReadOnlyList<RtfParagraph> source, Func<int, StyleRole> styleOf)
     {
@@ -354,7 +354,7 @@ public sealed partial class RtfDocument
                     else if (marker.Groups["style"].Value == "Ps")
                     {
                         openStyle = closes ? StyleRole.Other : styleOf(number);
-                        // Pusty wiersz kodu ma tylko znaczniki.
+                        // An empty line of code has only markers.
                         style = hasText || openStyle == StyleRole.Other ? style : openStyle;
                     }
                     else if (marker.Groups["style"].Value == "Cs")
@@ -398,12 +398,12 @@ public sealed partial class RtfDocument
         return result;
     }
 
-    // Scr_H to poziom nagłówka, a Scr_Ps numer stylu z content.styles (docs/FORMAT.md, 3.2). Pozostałe style są pomijane.
+    // Scr_H is the heading level and Scr_Ps the style number from content.styles (docs/FORMAT.md, 3.2). Other styles are skipped.
     [GeneratedRegex(@"(?<start>\{\\Scrv_annot(?:\s*\\color=\{[^}]*\})?\s*\\text=)|(?<end>\s?\\end_Scrv_annot\})|<!?\$Scr_(?<style>\w+)::(?<number>\d{1,9})>")]
     private static partial Regex Markers();
 }
 
-/// <summary>Skleja kolejne znaki o tym samym stylu.</summary>
+/// <summary>Joins consecutive characters of the same style.</summary>
 internal sealed class RunBuilder
 {
     private readonly List<RtfRun> runs = [];

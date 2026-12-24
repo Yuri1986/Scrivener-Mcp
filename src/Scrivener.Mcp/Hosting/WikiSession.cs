@@ -6,12 +6,12 @@ using Scrivener.Wiki;
 
 namespace Scrivener.Mcp.Hosting;
 
-/// <summary>Wiki z konfiguracji. Błąd ustawień zgłasza dopiero użyte narzędzie, żeby nie blokować pracy z projektem.</summary>
+/// <summary>The configured wiki. Only a tool that uses it reports a configuration error, so that work on the project is not blocked.</summary>
 public sealed class WikiSession(IOptions<ServerOptions> options)
 {
     public T Use<T>(Func<IWikiStore, T> operation) => ProjectSession.Guard(() =>
         string.IsNullOrWhiteSpace(options.Value.WikiRoot)
-            ? throw new ScrivenerException("Nie skonfigurowano WikiRoot, więc wiki nie jest dostępna.")
+            ? throw new ScrivenerException("WikiRoot is not configured, so the wiki is not available.")
             : operation(new FileWikiStore(options.Value.WikiRoot, WikiDialects.Get(options.Value.WikiDialect))));
 
     public IReadOnlyList<string> Warnings()
@@ -34,7 +34,7 @@ public sealed class WikiSession(IOptions<ServerOptions> options)
 
         if (PathGuard.IsSynchronized(Path.GetFullPath(root)))
         {
-            warnings.Add("Wiki leży w folderze synchronizowanym (OneDrive lub Dropbox). Synchronizacja może tworzyć własne kopie konfliktowe.");
+            warnings.Add("The wiki lies in a synced folder (OneDrive or Dropbox). Syncing may create its own conflict copies.");
         }
 
         return warnings;

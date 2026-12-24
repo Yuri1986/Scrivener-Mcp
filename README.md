@@ -1,225 +1,227 @@
 # Scrivener MCP (.NET 10)
 
-Lokalny serwer [MCP](https://modelcontextprotocol.io) (transport stdio) dla projektów Scrivener 3 na Windows.
-Pomaga autorowi powieści pracować z Claude Desktop: czyta cały projekt, a zapisuje wyłącznie informacje
-pomocnicze (synopsy, notatki, metadane, nowe strony poza manuskryptem). Wymienia też artykuły o świecie
-z lokalną wiki w Markdown.
+A local [MCP](https://modelcontextprotocol.io) server (stdio transport) for Scrivener 3 projects on Windows.
+It helps a novelist work with Claude Desktop: it reads the whole project, but writes only supporting information
+(synopses, notes, metadata, new pages outside the manuscript). It also exchanges articles about the story world
+with a local Markdown wiki.
 
-**Proza w manuskrypcie (folder Draft/Manuscript) nigdy nie jest modyfikowana przez serwer.**
-To reguła egzekwowana w kodzie (`WritePolicy`), nie tylko w opisach narzędzi.
+**The server never modifies the prose in the manuscript (the Draft/Manuscript folder).**
+This rule is enforced in code (`WritePolicy`), not just in the tool descriptions.
 
-Serwer nie używa kluczy API i domyślnie nie wykonuje połączeń sieciowych. Jedyny wyjątek to [aktualizacja](#aktualizacja) z GitHuba.
+The server uses no API keys and makes no network connections by default. The only exception is [updating](#updating) from GitHub.
 
-> Status: **wszystkie etapy gotowe.** Serwer czyta projekt, snapshoty i wiki, sprawdza spójność, zapisuje synopsy, notatki i metadane oraz tworzy własne strony. Artykuły wiki wymienia z projektem w obie strony.
-> Format projektu Scrivenera na Windows opisuje [docs/FORMAT.md](docs/FORMAT.md).
+> Status: **all stages are done.** The server reads the project, its snapshots and the wiki, checks integrity, writes synopses, notes and metadata, and creates its own pages. It exchanges wiki articles with the project in both directions.
+> The format of a Scrivener project on Windows is described in [docs/FORMAT.md](docs/FORMAT.md).
 
-## Narzędzia
+## Tools
 
-| Narzędzie | Co robi |
+| Tool | What it does |
 | --- | --- |
-| `find_projects`, `open_project`, `server_status` | wybór projektu z `ProjectRoots`, stan serwera |
-| `project_overview`, `get_binder` | struktura projektu; przegląd z liczbą słów, synopsą i pierwszym zdaniem |
-| `read_document`, `read_folder` | treść jako Markdown z przypisami i komentarzami |
-| `search`, `find_mentions` | dosłowny tekst; wszystkie zdania z imieniem lub nazwą, także z końcówką odmiany |
-| `word_counts` | liczba słów jak pod edytorem Scrivenera |
-| `get_metadata`, `list_metadata_definitions`, `query_by_metadata` | etykiety, statusy, keywordy, pola własne |
-| `export_outline` | konspekt jako tabela Markdown lub CSV |
-| `list_snapshots`, `read_snapshot`, `compare_snapshot` | snapshoty; różnica względem bieżącej wersji słowo po słowie, bez formatowania |
-| `verify_integrity` | brakujące i nieczytelne pliki, powtórzone UUID, osierocone katalogi; niczego nie naprawia |
-| `wiki_list`, `wiki_read`, `wiki_search` | artykuły z katalogu `WikiRoot` ([docs/WIKI-FORMAT.md](docs/WIKI-FORMAT.md)) |
-| `set_synopsis`, `append_note` | nowa synopsa; dopisanie sekcji z datą do notatek |
-| `set_label`, `set_status`, `add_keywords`, `remove_keywords`, `set_custom_metadata` | metadane; tylko nowe keywordy mogą powstać automatycznie |
-| `create_page`, `update_page` | strony w Markdown w folderze „Od Claude” (`InboxFolderTitle`), zawsze poza manuskryptem |
-| `import_from_wiki`, `export_to_wiki`, `unlink` | dokument z artykułu, nowy artykuł z dokumentu spoza manuskryptu, usunięcie powiązania |
-| `link_status` | stan powiązań: zgodne, do pull, do push, konflikt, zerwane |
-| `pull_from_wiki`, `push_to_wiki` | aktualizacja powiązanej pary; push najpierw pokazuje podgląd, a konflikt niczego nie nadpisuje |
-| `undo_last_change` | cofa ostatnią zmianę zapisaną przez serwer |
-| `install_update` | instaluje nowszą wersję serwera; istnieje tylko przy `CheckForUpdates=true` |
+| `find_projects`, `open_project`, `server_status` | choosing a project from `ProjectRoots`, server status |
+| `project_overview`, `get_binder` | project structure; an overview with word counts, synopses and first sentences |
+| `read_document`, `read_folder` | content as Markdown with footnotes and comments |
+| `search`, `find_mentions` | literal text; every sentence with a given name, including its inflected forms |
+| `word_counts` | word counts as shown below Scrivener's editor |
+| `get_metadata`, `list_metadata_definitions`, `query_by_metadata` | labels, statuses, keywords, custom fields |
+| `export_outline` | the outline as a Markdown table or CSV |
+| `list_snapshots`, `read_snapshot`, `compare_snapshot` | snapshots; word-by-word difference from the current version, without formatting |
+| `verify_integrity` | missing and unreadable files, duplicate UUIDs, orphaned directories; repairs nothing |
+| `wiki_list`, `wiki_read`, `wiki_search` | articles from the `WikiRoot` folder ([docs/WIKI-FORMAT.md](docs/WIKI-FORMAT.md)) |
+| `set_synopsis`, `append_note` | a new synopsis; a dated section appended to the notes |
+| `set_label`, `set_status`, `add_keywords`, `remove_keywords`, `set_custom_metadata` | metadata; only new keywords can be created automatically |
+| `create_page`, `update_page` | Markdown pages in "Claude Folder" (`InboxFolderTitle`), always outside the manuscript |
+| `import_from_wiki`, `export_to_wiki`, `unlink` | a document from an article, a new article from a document outside the manuscript, removing a link |
+| `link_status` | state of the links: in sync, to pull, to push, conflict, broken |
+| `pull_from_wiki`, `push_to_wiki` | updating a linked pair; push shows a preview first, and a conflict overwrites nothing |
+| `undo_last_change` | undoes the last change written by the server |
+| `install_update` | installs a newer version of the server; exists only with `CheckForUpdates=true` |
 
-Dokument można wskazać przez UUID, tytuł albo ścieżkę w binderze. Długie wyniki są dzielone na strony (`MaxResultChars`).
-Serwer czyta pliki na dysku, więc widzi stan po ostatnim autozapisie Scrivenera. Projekt może być przy tym otwarty.
+A document can be given by UUID, title or binder path. Long results are split into pages (`MaxResultChars`).
+The server reads the files on disk, so it sees the state after Scrivener's last autosave. The project may be open meanwhile.
 
-## Jak działa zapis
+## How writing works
 
-Zapis wymaga `AllowWrites=true` i projektu zamkniętego w Scrivenerze. Dopóki istnieje `Files\user.lock`, serwer odmawia,
-także po awarii Scrivenera: wtedy otwórz projekt i zamknij go normalnie.
+Writing requires `AllowWrites=true` and a project that is closed in Scrivener. While `Files\user.lock` exists, the server refuses,
+also after a Scrivener crash: in that case open the project and close it normally.
 
-Każda zmiana najpierw powstaje w pamięci i przechodzi przez `WritePolicy`. Potem serwer kopiuje `.scrivx` i zmieniane pliki,
-zapisuje je atomowo, sprawdza wynik i dopisuje wpis do dziennika. Gdy coś się nie uda, przywraca stan sprzed zmiany.
-Razem ze zmianą aktualizuje indeks `Files\search.indexes`, żeby tablica korkowa i wyszukiwanie w Scrivenerze pokazywały nowy stan.
-Zapis przerwany zamknięciem serwera jest wycofywany przed następną zmianą.
+Every change is first prepared in memory and passes through `WritePolicy`. The server then copies the `.scrivx` and the files to be changed,
+writes them atomically, verifies the result and adds an entry to the journal. If anything fails, it restores the state from before the change.
+Along with the change it updates the `Files\search.indexes` index, so that the corkboard and search in Scrivener show the new state.
+A write interrupted by the server shutting down is rolled back before the next change.
 
-Kopie i `changelog.jsonl` leżą w `BackupDirectory\<projekt>-<identyfikator>\`, domyślnie w `%LOCALAPPDATA%\ScrivenerMcp\backups`.
-Zawierają treść z projektu. Serwer sam ich nie usuwa.
+Backups and `changelog.jsonl` are kept in `BackupDirectory\<project>-<identifier>\`, by default under `%LOCALAPPDATA%\ScrivenerMcp\backups`.
+They contain text from the project. The server never deletes them.
 
-`undo_last_change` odmawia, gdy zmienione pliki są nowsze niż zapis serwera, żeby nie skasować późniejszej pracy autora.
+`undo_last_change` refuses when the changed files are newer than the server's write, so that it does not discard later work by the author.
 
-Reguły zapisu obowiązują tylko wtedy, gdy Claude korzysta z narzędzi tego serwera. Jeśli dasz mu dostęp do folderu projektu,
-może zmieniać pliki bezpośrednio, z pominięciem `WritePolicy`. Nie podłączaj więc folderu z projektem do rozmowy.
+The write rules apply only when Claude uses this server's tools. If you give Claude access to the project folder,
+it can change files directly, bypassing `WritePolicy`. So do not attach the project folder to a conversation.
 
-### Strony i Markdown
+### Pages and Markdown
 
-`create_page` tworzy dokument w folderze serwera i dodaje brakujący folder na najwyższym poziomie bindera. `update_page` zmienia tylko
-strony utworzone w ten sposób. Odmawia, gdy autor zmienił stronę po ostatnim zapisie serwera (chyba że `overwrite=true`) i zawsze, gdy strona
-ma komentarze lub przypisy.
+`create_page` creates a document in the server's folder and adds that folder at the top level of the binder if it is missing. `update_page` changes
+only pages created this way. It refuses when the author has changed the page since the server's last write (unless `overwrite=true`), and always when
+the page has comments or footnotes.
 
-Obsługiwane są: akapity, listy, tabele, pogrubienie, kursywa, linki `http(s)`, a także nagłówki, cytaty i kod, jeśli projekt ma ich style
-(domyślnie „Heading 1”, „Heading 2”, „Block Quote”, „Code Block” i „Code Span”). Każdy niepusty wiersz to osobny akapit. Pozostała składnia, np. obrazy,
-`[[linki]]` i `###`, zostaje w tekście dosłownie. Artykuły z wiki mają więcej formatowania: [docs/WIKI-FORMAT.md](docs/WIKI-FORMAT.md).
+Supported: paragraphs, lists, tables, bold, italics, `http(s)` links, and also headings, quotes and code if the project has styles for them
+("Heading 1", "Heading 2", "Block Quote", "Code Block" and "Code Span" by default). Every non-empty line is a separate paragraph. Other syntax, such as images,
+`[[links]]` and `###`, stays in the text literally. Wiki articles have more formatting: [docs/WIKI-FORMAT.md](docs/WIKI-FORMAT.md).
 
-Logi: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
+Logs: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
 
-## Instalacja (Windows)
+## Installation (Windows)
 
-1. Pobierz `ScrivenerMcp-<wersja>-win-x64.zip` z zakładki Releases tego repozytorium (wersje `dev` to nocne buildy z `main`)
-   albo zbuduj sam: `./publish.ps1` (wymaga .NET 10 SDK).
-2. Umieść `ScrivenerMcp.exe` w stałym katalogu, np. `C:\Narzedzia\ScrivenerMcp\`.
-   Exe jest self-contained: nie wymaga zainstalowanego .NET, Node ani npx.
-3. Obok exe skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw ścieżki.
+1. Download `ScrivenerMcp-<version>-win-x64.zip` from this repository's Releases (`dev` versions are nightly builds from `main`)
+   or build it yourself: `./publish.ps1` (requires the .NET 10 SDK).
+2. Put `ScrivenerMcp.exe` in a permanent folder, e.g. `C:\Tools\ScrivenerMcp\`.
+   The exe is self-contained: it needs no installed .NET, Node or npx.
+3. Next to the exe, copy `appsettings.example.json` as `appsettings.json` and set the paths.
 
-Exe nie jest podpisany. Inteligentna kontrola aplikacji (Smart App Control) w Windows 11 może go zablokować komunikatem
-„Zasady kontroli aplikacji zablokowały ten plik” i nie pozwala dodać wyjątku dla jednego programu.
+The exe is not signed. Smart App Control in Windows 11 may block it with a message that an Application Control policy
+has blocked the file, and it does not allow an exception for a single program.
 
-### Przykładowy `appsettings.json`
+### Example `appsettings.json`
 
 ```jsonc
 {
-  "ProjectRoots": [ "C:\\Pisanie" ],
+  "ProjectRoots": [ "C:\\Writing" ],
   "AllowWrites": false,
-  "InboxFolderTitle": "Od Claude",
-  "BackupDirectory": "C:\\PisanieKopie\\ScrivenerMcp",
+  "InboxFolderTitle": "Claude Folder",
+  "BackupDirectory": "C:\\WritingBackup\\ScrivenerMcp",
   "MaxResultChars": 40000,
-  "WikiRoot": "C:\\Pisanie\\Wiki",
+  "WikiRoot": "C:\\Writing\\Wiki",
   "WikiDialect": "markdown",
   "WikiFolderTitle": "Wiki",
-  // true = Claude mówi o nowych wersjach i może je instalować za Twoją zgodą
+  // true = Claude tells you about new versions and may install them with your consent
   "CheckForUpdates": false,
-  // Które wersje instalować, także komendą "ScrivenerMcp.exe update":
-  //   "stable" = tylko stabilne (np. 1.2.0)
-  //   "rc"     = kandydaci do wydania i stabilne (np. 1.2.0-rc.1)
-  //   "dev"    = wszystkie, także nocne buildy (np. 1.2.1-dev.3)
+  // Which versions to install, also with the command "ScrivenerMcp.exe update":
+  //   "stable" = stable versions only (e.g. 1.2.0)
+  //   "rc"     = release candidates and stable versions (e.g. 1.2.0-rc.1)
+  //   "dev"    = all versions, including nightly builds (e.g. 1.2.1-dev.3)
   "UpdateChannel": "stable"
 }
 ```
 
-Każde ustawienie można nadpisać zmienną środowiskową z prefiksem `SCRIVENERMCP_`,
-np. `SCRIVENERMCP_AllowWrites=true`, `SCRIVENERMCP_ProjectRoots__0=C:\Pisanie`.
+Every setting can be overridden by an environment variable with the `SCRIVENERMCP_` prefix,
+e.g. `SCRIVENERMCP_AllowWrites=true`, `SCRIVENERMCP_ProjectRoots__0=C:\Writing`.
 
-`BackupDirectory` powinien leżeć poza projektem i poza folderem synchronizowanym (OneDrive, Dropbox).
+`BackupDirectory` should be outside the project and outside any synced folder (OneDrive, Dropbox).
 
-### Konfiguracja Claude Desktop
+Versions up to 1.0.0-rc.1 used the folder title "Od Claude" by default. To keep using that folder, set `"InboxFolderTitle": "Od Claude"`.
 
-Plik konfiguracyjny:
+### Claude Desktop configuration
 
-| Wariant Claude Desktop | Ścieżka |
+Configuration file:
+
+| Claude Desktop variant | Path |
 | --- | --- |
-| MSIX (Microsoft Store / nowy instalator) | `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\claude_desktop_config.json` |
-| Instalator klasyczny | `%APPDATA%\Claude\claude_desktop_config.json` |
+| MSIX (Microsoft Store / new installer) | `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\claude_desktop_config.json` |
+| Classic installer | `%APPDATA%\Claude\claude_desktop_config.json` |
 
-`<id>` to sufiks pakietu MSIX; znajdziesz go poleceniem
+`<id>` is the suffix of the MSIX package; find it with
 `Get-ChildItem $env:LOCALAPPDATA\Packages -Filter 'Claude_*'`.
 
 ```json
 {
   "mcpServers": {
     "scrivener": {
-      "command": "C:\\Narzedzia\\ScrivenerMcp\\ScrivenerMcp.exe",
+      "command": "C:\\Tools\\ScrivenerMcp\\ScrivenerMcp.exe",
       "args": []
     }
   }
 }
 ```
 
-`publish.ps1` wypisuje gotowy fragment z właściwą ścieżką do exe.
-Po zmianie konfiguracji zamknij Claude Desktop całkowicie (także z zasobnika) i uruchom ponownie.
+`publish.ps1` prints a ready snippet with the right path to the exe.
+After changing the configuration, quit Claude Desktop completely (from the system tray too) and start it again.
 
-## Aktualizacja
+## Updating
 
-### Z terminala (zawsze dostępna)
+### From a terminal (always available)
 
 ```powershell
-cd C:\Narzedzia\ScrivenerMcp
-.\ScrivenerMcp.exe update                  # najnowsza według UpdateChannel; --check tylko sprawdza
-.\ScrivenerMcp.exe update --channel rc     # jednorazowo inny kanał niż w ustawieniach
-.\ScrivenerMcp.exe update 1.2.0-rc.1       # podana wersja, także starsza
-.\ScrivenerMcp.exe rollback                # powrót do poprzedniej wersji
+cd C:\Tools\ScrivenerMcp
+.\ScrivenerMcp.exe update                  # the newest one according to UpdateChannel; --check only checks
+.\ScrivenerMcp.exe update --channel rc     # a different channel than in the settings, once
+.\ScrivenerMcp.exe update 1.2.0-rc.1       # the given version, which may be older
+.\ScrivenerMcp.exe rollback                # back to the previous version
 ```
 
-Nowa wersja działa po całkowitym zamknięciu Claude Desktop (także z zasobnika) i ponownym uruchomieniu. Zmienia się tylko
-`ScrivenerMcp.exe`, a poprzedni zostaje obok jako `ScrivenerMcp.previous.exe`. Gdy nowy w ogóle się nie uruchamia, użyj
+The new version runs after you quit Claude Desktop completely (from the system tray too) and start it again. Only
+`ScrivenerMcp.exe` changes, and the previous one stays next to it as `ScrivenerMcp.previous.exe`. If the new one does not start at all, use
 `.\ScrivenerMcp.previous.exe rollback`.
 
-### Przez Claude (do włączenia)
+### Through Claude (opt-in)
 
-Z `"CheckForUpdates": true` serwer sprawdza GitHuba przy starcie i co 12 godzin. O nowej wersji mówi Claude w wyniku najbliższego narzędzia
-i w `server_status`, a po Twojej zgodzie wywołuje `install_update` z numerem wersji. `UpdateChannel` (`stable`, `rc`, `dev`) określa, które wersje
-wolno mu proponować i instalować. Tego samego ustawienia używa `update` w terminalu. Brak sieci nie wpływa na resztę serwera.
+With `"CheckForUpdates": true` the server checks GitHub at startup and every 12 hours. Claude mentions a new version in the result of the next tool
+and in `server_status`, and with your consent calls `install_update` with the version number. `UpdateChannel` (`stable`, `rc`, `dev`) sets which versions
+it may offer and install. `update` in the terminal uses the same setting. Being offline does not affect the rest of the server.
 
-Serwer nie odróżnia Twojej zgody od decyzji Claude. Zgodą jest okno Claude Desktop z pytaniem o użycie `install_update`,
-więc nie ustawiaj dla tego narzędzia „zawsze zezwalaj”.
+The server cannot tell your consent from a decision made by Claude. The consent is the Claude Desktop prompt asking about the use of `install_update`,
+so do not set "always allow" for this tool.
 
-### Co jest sprawdzane
+### What is verified
 
-Exe pochodzi wyłącznie z Releases tego repozytorium. Serwer porównuje go z `SHA256SUMS.txt` i uruchamia na próbę, zanim cokolwiek podmieni.
-Wykrywa to uszkodzone pobranie i blokadę Windows, ale nie podmienione wydanie: suma leży obok pliku, a exe nie jest podpisany.
+The exe comes only from this repository's Releases. The server compares it with `SHA256SUMS.txt` and runs it as a trial before replacing anything.
+This detects a damaged download and blocking by Windows, but not a tampered release: the checksum sits next to the file, and the exe is not signed.
 
-Dopóki repozytorium jest prywatne, potrzebny jest token GitHuba (fine-grained, tylko to repozytorium, `Contents: Read-only`)
-jako `"GitHubToken"` w `appsettings.json` albo zmienna `SCRIVENERMCP_GitHubToken`. W pliku leży otwartym tekstem, więc nadaj mu krótką ważność.
-Po upublicznieniu repozytorium usuń go.
+As long as the repository is private, a GitHub token is needed (fine-grained, this repository only, `Contents: Read-only`)
+as `"GitHubToken"` in `appsettings.json` or the variable `SCRIVENERMCP_GitHubToken`. The file stores it as plain text, so give it a short lifetime.
+Remove it once the repository is public.
 
-## Rozwój
+## Development
 
-| Gdzie | Co |
+| Where | What |
 | --- | --- |
-| Sesja Claude Code w chmurze (kontener Linux) | kod, testy niezależne od systemu, dokumentacja, commity i PR-y, śledzenie CI |
-| GitHub Actions `windows-latest` | pełny zestaw testów, w tym `WindowsOnly`; **jedyne miarodajne źródło informacji, czy wszystko działa** |
-| Komputer autora (Windows) | test ręczny ([docs/MANUAL-TEST.md](docs/MANUAL-TEST.md)), konfiguracja Claude Desktop |
+| Claude Code cloud session (Linux container) | code, system-independent tests, documentation, commits and PRs, following CI |
+| GitHub Actions `windows-latest` | the full test suite, including `WindowsOnly`; **the only authoritative source on whether everything works** |
+| Author's computer (Windows) | manual test ([docs/MANUAL-TEST.md](docs/MANUAL-TEST.md)), Claude Desktop configuration |
 
-Wydania, wersje i workflowy Nightly, Health i Release opisuje [docs/RELEASING.md](docs/RELEASING.md).
+Releases, versions and the Nightly, Health and Release workflows are described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ```bash
 dotnet build
-dotnet test                                        # w Linux testy WindowsOnly są pomijane z powodem
+dotnet test                                        # on Linux the WindowsOnly tests are skipped with a reason
 dotnet test --filter-not-trait "Category=WindowsOnly"
-dotnet test --filter-trait "Category=WindowsOnly"   # tylko testy Windows
+dotnet test --filter-trait "Category=WindowsOnly"   # Windows tests only
 ```
 
-Testy używają xUnit v3 na Microsoft Testing Platform (`global.json` → `test.runner`).
-Test wymagający Windows oznacz `[WindowsOnlyFact]` / `[WindowsOnlyTheory]`
-(`tests/Scrivener.Tests/Infrastructure`): poza Windows jest raportowany jako pominięty, a trait
-`Category=WindowsOnly` pozwala go filtrować.
+The tests use xUnit v3 on Microsoft Testing Platform (`global.json` → `test.runner`).
+Mark a test that needs Windows with `[WindowsOnlyFact]` / `[WindowsOnlyTheory]`
+(`tests/Scrivener.Tests/Infrastructure`): outside Windows it is reported as skipped, and the trait
+`Category=WindowsOnly` allows filtering it.
 
-Projekty celują w `net10.0`. `RuntimeIdentifier` (`win-x64`) jest ustawiany tylko przy publikacji.
-Kod zależny od Windows trafia za interfejs, z implementacją oznaczoną `[SupportedOSPlatform("windows")]`;
-analizator platform (CA1416) działa, a ostrzeżenia są błędami.
+The projects target `net10.0`. `RuntimeIdentifier` (`win-x64`) is set only when publishing.
+Windows-specific code goes behind an interface, with the implementation marked `[SupportedOSPlatform("windows")]`;
+the platform analyzer (CA1416) is on, and warnings are errors.
 
-### Rozwój w chmurze
+### Development in the cloud
 
-`scripts/cloud-setup.sh` instaluje .NET 10 SDK, jeśli go nie ma, i wykonuje `dotnet restore`.
-Najpierw próbuje oficjalnego `dotnet-install.sh` (kanał 10.0), a gdy ta domena jest niedostępna,
-pakietu `dotnet-sdk-10.0` z archiwum Ubuntu (apt).
+`scripts/cloud-setup.sh` installs the .NET 10 SDK if it is missing and runs `dotnet restore`.
+It first tries the official `dotnet-install.sh` (channel 10.0) and, when that domain is unavailable,
+the `dotnet-sdk-10.0` package from the Ubuntu archive (apt).
 
-Wymagany dostęp sieciowy (ustalony przy pierwszym uruchomieniu skryptu, 2026-12-21):
+Required network access (established when the script was first run, 2026-12-21):
 
-| Domena | Po co | Uwagi |
+| Domain | Purpose | Notes |
 | --- | --- | --- |
-| `api.nuget.org` | `dotnet restore` | wymagana zawsze |
-| `builds.dotnet.microsoft.com` | `dotnet-install.sh` i pobranie SDK | domyślny poziom dostępu jej **nie** obejmuje |
-| `archive.ubuntu.com`, `security.ubuntu.com` (`*.ubuntu.com`) | apt: `dotnet-sdk-10.0` (droga zapasowa) | objęte domyślnym poziomem dostępu |
+| `api.nuget.org` | `dotnet restore` | always required |
+| `builds.dotnet.microsoft.com` | `dotnet-install.sh` and the SDK download | **not** covered by the default access level |
+| `archive.ubuntu.com`, `security.ubuntu.com` (`*.ubuntu.com`) | apt: `dotnet-sdk-10.0` (fallback) | covered by the default access level |
 
-Przy domyślnym poziomie dostępu skrypt instaluje SDK z apt; to wystarcza do budowania i testów.
-Żeby używać oficjalnego instalatora (najnowsze wydanie SDK), dodaj `builds.dotnet.microsoft.com`
-do własnej listy domen środowiska.
-Telemetria .NET jest wyłączona (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`).
+With the default access level the script installs the SDK from apt; this is enough for building and testing.
+To use the official installer (the newest SDK release), add `builds.dotnet.microsoft.com`
+to the environment's own list of domains.
+.NET telemetry is off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`).
 
-W kontenerze **nie da się** sprawdzić: zachowania Scrivenera, formatu projektu tworzonego na Windows,
-blokad plików i zapisu atomowego na NTFS, wykrywania procesu `Scrivener.exe`, długich ścieżek Win32,
-ścieżki MSIX Claude Desktop ani działania exe. Zmiana w tych obszarach nie jest zweryfikowana,
-dopóki nie przejdzie CI na Windows i, tam gdzie dotyczy, testu ręcznego autora.
+The container **cannot** verify: Scrivener's behaviour, the format of a project created on Windows,
+file locks and atomic writes on NTFS, detection of the `Scrivener.exe` process, long Win32 paths,
+the MSIX path of Claude Desktop, or whether the exe works. A change in these areas is not verified
+until it passes CI on Windows and, where applicable, the author's manual test.
 
-## Licencja i znaki towarowe
+## License and trademarks
 
-Licencja MIT, patrz [LICENSE](LICENSE).
+MIT license, see [LICENSE](LICENSE).
 
-Projekt nie jest powiązany z Literature & Latte Ltd. ani przez nią wspierany.
-Scrivener jest zarejestrowanym znakiem towarowym Literature & Latte Ltd.
+This project is not affiliated with or endorsed by Literature & Latte Ltd.
+Scrivener is a registered trademark of Literature & Latte Ltd.

@@ -13,20 +13,20 @@ internal enum DiffKind
 internal readonly record struct DiffPiece(DiffKind Kind, string Text);
 
 /// <summary>
-/// Różnica dwóch tekstów: najpierw akapit po akapicie, a w zmienionym miejscu słowo po słowie.
-/// Akapit prozy bywa długi, więc samo wskazanie zmienionego akapitu nie pokazałoby zmiany.
+/// Difference between two texts: first paragraph by paragraph, then word by word in the changed place.
+/// A prose paragraph can be long, so pointing at the changed paragraph alone would not show the change.
 /// </summary>
 public static partial class TextDiff
 {
-    /// <summary>Powyżej tylu porównań szczegółowe porównanie kosztowałoby za dużo pamięci; blok jest wtedy pokazany w całości.</summary>
+    /// <summary>Above this many comparisons a detailed diff would take too much memory; the block is then shown as a whole.</summary>
     private const long MaxCells = 16_000_000;
 
-    /// <summary>Przy mniejszym podobieństwie zmiany słowo po słowie są nieczytelne.</summary>
+    /// <summary>Below this similarity, word-by-word changes are unreadable.</summary>
     private const double MinSimilarity = 0.4;
 
     /// <summary>
-    /// Pusty wynik oznacza identyczne teksty. Wiersze: <c>- </c> usunięty, <c>+ </c> dodany,
-    /// <c>~ </c> zmieniony, z wstawkami <c>[-usunięte-]</c> i <c>{+dodane+}</c>; <c>¶</c> to granica akapitu.
+    /// An empty result means identical texts. Lines: <c>- </c> removed, <c>+ </c> added, <c>~ </c> changed, with the insertions
+    /// <c>[-removed-]</c> and <c>{+added+}</c>; <c>¶</c> is a paragraph boundary.
     /// </summary>
     public static string Render(string before, string after)
     {
@@ -67,7 +67,7 @@ public static partial class TextDiff
 
     private static List<string> Texts(List<DiffPiece> pieces, DiffKind kind) => [.. pieces.Where(p => p.Kind == kind).Select(p => p.Text)];
 
-    /// <summary>Po jednym akapicie bez zmian przy każdej różnicy, reszta tylko policzona.</summary>
+    /// <summary>One unchanged paragraph around each difference; the rest are only counted.</summary>
     private static void AppendContext(StringBuilder output, List<DiffPiece> block, bool changeBefore, bool changeAfter)
     {
         var head = changeBefore ? 1 : 0;
@@ -81,7 +81,7 @@ public static partial class TextDiff
             }
             else if (i == head)
             {
-                output.Append("  … bez zmian, akapitów: ").Append(hidden).Append('\n');
+                output.Append("  … unchanged paragraphs: ").Append(hidden).Append('\n');
             }
         }
     }
@@ -115,7 +115,7 @@ public static partial class TextDiff
         return total > 0 && common / total >= MinSimilarity ? Smooth(pieces) : null;
     }
 
-    /// <summary>Spacja między dwoma zmienionymi słowami należy do zmiany, żeby zmienione zdanie było jedną wstawką.</summary>
+    /// <summary>A space between two changed words belongs to the change, so that a changed sentence is a single insertion.</summary>
     private static List<DiffPiece> Smooth(List<DiffPiece> pieces)
     {
         var result = new List<DiffPiece>();
@@ -172,7 +172,7 @@ public static partial class TextDiff
         }
     }
 
-    /// <summary>Najdłuższy wspólny podciąg, po odcięciu wspólnego początku i końca.</summary>
+    /// <summary>Longest common subsequence, after cutting off the common beginning and end.</summary>
     internal static List<DiffPiece> Compare(string[] before, string[] after)
     {
         var start = 0;

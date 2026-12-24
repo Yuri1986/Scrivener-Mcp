@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Testy scripts/ci/versions.sh.
+# Tests of scripts/ci/versions.sh.
 set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ci/versions.sh"

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Serwer MCP (stdio). stdout zarezerwowany dla protokołu: logi tylko na stderr i do pliku.
-    Publikacja (single-file, self-contained, win-x64) wyłącznie przez publish.ps1 / CI,
-    bez RuntimeIdentifier w tym pliku.
+    MCP server (stdio). stdout is reserved for the protocol: logs go only to stderr and to a file.
+    Publishing (single-file, self-contained, win-x64) only through publish.ps1 / CI,
+    without a RuntimeIdentifier in this file.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

@@ -3,20 +3,20 @@ using Scrivener.Core.IO;
 
 namespace Scrivener.Wiki;
 
-/// <summary>Wiki jako katalog plików <c>.md</c>. Pliki i katalogi zaczynające się od kropki należą do narzędzia wiki i są pomijane.</summary>
+/// <summary>A wiki as a directory of <c>.md</c> files. Files and directories starting with a dot belong to the wiki tool and are skipped.</summary>
 public sealed class FileWikiStore : IWikiStore
 {
     private readonly string root;
 
-    /// <param name="root">Katalog wiki.</param>
-    /// <param name="dialect">Składnia linków i tagów; domyślnie zwykły Markdown.</param>
+    /// <param name="root">Wiki directory.</param>
+    /// <param name="dialect">Syntax of links and tags; plain Markdown by default.</param>
     public FileWikiStore(string root, IWikiDialect? dialect = null)
     {
         Dialect = dialect ?? new MarkdownDialect();
         this.root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (!Directory.Exists(this.root))
         {
-            throw new ScrivenerException($"Katalog wiki nie istnieje: {this.root}");
+            throw new ScrivenerException($"The wiki directory does not exist: {this.root}");
         }
     }
 
@@ -48,7 +48,7 @@ public sealed class FileWikiStore : IWikiStore
         {
             foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos("*", options))
             {
-                // Dowiązanie może prowadzić poza wiki albo tworzyć pętlę.
+                // A link may lead outside the wiki or form a loop.
                 if (entry.Name.StartsWith('.') || entry.LinkTarget is not null)
                 {
                     continue;
@@ -77,6 +77,6 @@ public sealed class FileWikiStore : IWikiStore
         var full = WikiPaths.Locate(root, relative);
         return File.Exists(full)
             ? WikiArticle.Parse(relative, SharedFile.ReadAllBytes(full))
-            : throw new ScrivenerException($"Nie ma artykułu {relative}. Użyj wiki_list, żeby zobaczyć ścieżki.");
+            : throw new ScrivenerException($"There is no article {relative}. Use wiki_list to see the paths.");
     }
 }
