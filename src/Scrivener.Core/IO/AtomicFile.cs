@@ -48,7 +48,8 @@ public sealed class AtomicFileWriter : IFileWriter
 
     public void Delete(string path) => Retry(() => File.Delete(path));
 
-    private static void Retry(Action action)
+    /// <summary>Powtarza operację na pliku, dopóki blokada może być chwilowa (łącznie około 3 sekund).</summary>
+    public static void Retry(Action action)
     {
         for (var attempt = 0; ; attempt++)
         {

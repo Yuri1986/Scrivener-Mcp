@@ -11,6 +11,8 @@ public class ServerOptionsTests
         var options = new ServerOptions();
 
         Assert.False(options.AllowWrites);
+        Assert.False(options.CheckForUpdates);
+        Assert.Equal("stable", options.UpdateChannel);
         Assert.Equal("Od Claude", options.InboxFolderTitle);
         Assert.Equal("Wiki", options.WikiFolderTitle);
         Assert.Equal("markdown", options.WikiDialect);
@@ -27,6 +29,8 @@ public class ServerOptionsTests
 
         Assert.NotNull(options);
         Assert.False(options.AllowWrites);
+        Assert.False(options.CheckForUpdates);
+        Assert.Equal("stable", options.UpdateChannel);
         Assert.Equal(["C:\\Pisanie"], options.ProjectRoots);
         Assert.Equal("Od Claude", options.InboxFolderTitle);
     }

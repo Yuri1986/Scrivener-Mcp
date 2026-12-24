@@ -131,3 +131,17 @@ Na tej samej kopii projektu i wiki, z zamkniętym Scrivenerem przy każdym zapis
    zapis `![[portret.jpg]]` bez zmian.
 4. Otwórz „Alę” jeszcze raz. Oczekiwane: po zapisie przez Scrivenera oba obrazy nadal są widoczne.
 5. Wstaw własny obraz w innym akapicie i zamknij projekt. „Pobierz Alę z wiki z force”. Oczekiwane: odmowa z powodu wstawionego obrazu.
+
+## Aktualizacja serwera
+
+Potrzebne są dwa wydania z komendą `update`; niżej `A` to starsze, a `B` nowsze. Użyj osobnego katalogu, np. `C:\Narzedzia\ScrivenerMcpTest`,
+z własnym `appsettings.json`. Przy prywatnym repozytorium ustaw `GitHubToken` (README). Dla wersji `dev` ustaw `"UpdateChannel": "dev"`.
+
+1. Rozpakuj `A` i w terminalu uruchom `.\ScrivenerMcp.exe update --check`. Oczekiwane: numer `B`, nic się nie zmienia.
+2. Wskaż ten exe w konfiguracji Claude Desktop, ustaw `"CheckForUpdates": true` i uruchom Claude Desktop ponownie.
+   Zapytaj o stan serwera. Oczekiwane: Claude mówi o `B` i pyta o zgodę, niczego nie instaluje.
+3. Zgódź się. Oczekiwane: okno zgody na `install_update` z numerem `B`, potem informacja o restarcie.
+4. Bez restartu poproś o przegląd projektu i listę artykułów wiki. Oczekiwane: serwer działa dalej.
+5. Zamknij Claude Desktop całkowicie i uruchom ponownie. Oczekiwane: `server_status` pokazuje `B`, ustawienia są bez zmian.
+6. Uruchom `.\ScrivenerMcp.exe rollback` i zrestartuj Claude Desktop. Oczekiwane: działa `A`, a Claude nie proponuje `B` ponownie.
+7. Ustaw `"CheckForUpdates": false` i uruchom ponownie. Oczekiwane: nie ma narzędzia `install_update`, a `update --check` w terminalu działa.

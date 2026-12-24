@@ -1,6 +1,12 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Text;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Scrivener.Core;
+using Scrivener.Core.IO;
 using Scrivener.Mcp.Hosting;
+using Scrivener.Mcp.Updates;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Mcp;
@@ -34,11 +40,13 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     private readonly TestProject files = new();
     private McpClient client = null!;
 
-    public async ValueTask InitializeAsync() => client = await McpClient.CreateAsync(
+    public async ValueTask InitializeAsync() => client = await Connect(checkForUpdates: false, PublishedExe);
+
+    private Task<McpClient> Connect(bool checkForUpdates, string? exe) => McpClient.CreateAsync(
         new StdioClientTransport(new StdioClientTransportOptions
         {
             Name = "scrivener",
-            Command = PublishedExe ?? "dotnet",
+            Command = exe ?? "dotnet",
             Arguments = PublishedExe is null ? [Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll")] : [],
             EnvironmentVariables = new Dictionary<string, string?>
             {
@@ -47,6 +55,10 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
                 ["SCRIVENERMCP_BackupDirectory"] = Path.Combine(files.Root, "kopie"),
                 ["SCRIVENERMCP_WikiRoot"] = Path.Combine(TestProject.FixturesDirectory, "wiki", "wikilinks"),
                 ["SCRIVENERMCP_WikiDialect"] = "wikilinks",
+                ["SCRIVENERMCP_CheckForUpdates"] = checkForUpdates ? "true" : "false",
+                // Błędne ustawienia aktualizacji nie mogą zatrzymać serwera ani narzędzi. Takiego kanału serwer nie sprawdzi w sieci.
+                ["SCRIVENERMCP_UpdateChannel"] = "nieznany",
+                ["SCRIVENERMCP_GitHubToken"] = "tajny żeton",
             },
         }),
         cancellationToken: TestContext.Current.CancellationToken);
@@ -172,6 +184,122 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         (text, isError) = await Call("update_page", new() { ["document"] = TestProject.Scene1, ["content"] = "x", ["overwrite"] = true });
         Assert.True(isError);
         Assert.Contains("manuskrypcie", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UpdateTool_ExistsOnlyWhenEnabled()
+    {
+        await using var updating = await Connect(checkForUpdates: true, PublishedExe);
+        var tools = await updating.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var tool = Assert.Single(tools, t => t.Name == "install_update");
+        Assert.True(tool.ProtocolTool.Annotations?.DestructiveHint);
+        Assert.False(tool.ProtocolTool.Annotations?.ReadOnlyHint);
+        Assert.True(tool.ProtocolTool.Annotations?.OpenWorldHint);
+        Assert.Equal(ReadingTools.Length + WritingTools.Length + 1, tools.Count);
+
+        var refused = await updating.CallToolAsync(
+            "install_update", new Dictionary<string, object?> { ["version"] = "najnowsza" }, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(refused.IsError);
+        Assert.Contains("nie jest numerem wersji", refused.Content.OfType<TextContentBlock>().Single().Text, StringComparison.Ordinal);
+
+        var status = await updating.CallToolAsync("server_status", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.NotEqual(true, status.IsError);
+        Assert.DoesNotContain("tajny", status.Content.OfType<TextContentBlock>().Single().Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task VersionCommand_PrintsOnlyVersion()
+    {
+        var (output, exitCode) = await RunCommand(PublishedExe, "--version");
+
+        Assert.Equal(0, exitCode);
+        Assert.Matches(@"^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+(\.[0-9]+)?)?\r?\n$", output);
+    }
+
+    /// <summary>
+    /// Podmienia opublikowany exe pod działającym serwerem. Serwer musi dalej odpowiadać, choć pod jego nazwą jest inny plik:
+    /// bez wczytania bibliotek z góry kończył się awarią przy pierwszym nowym narzędziu.
+    /// </summary>
+    [Fact]
+    public async Task RunningExe_SurvivesReplacement()
+    {
+        Assert.SkipWhen(PublishedExe is null || !OperatingSystem.IsWindows(), "Wymaga opublikowanego exe na Windows (workflow Package).");
+        var directory = Directory.CreateTempSubdirectory("scrivener exe ").FullName;
+        try
+        {
+            var exe = Path.Combine(directory, "ScrivenerMcp.exe");
+            var previous = Path.Combine(directory, "ScrivenerMcp.previous.exe");
+            File.Copy(PublishedExe!, exe);
+            await File.WriteAllTextAsync(previous, "inny plik", TestContext.Current.CancellationToken);
+            await using (var running = await Connect(checkForUpdates: false, exe))
+            {
+                var (output, exitCode) = await RunCommand(exe, "rollback");
+                Assert.True(exitCode == 0, output);
+                Assert.Equal("inny plik", await File.ReadAllTextAsync(exe, TestContext.Current.CancellationToken));
+
+                foreach (var tool in new[] { "project_overview", "wiki_list", "link_status", "verify_integrity" })
+                {
+                    var result = await running.CallToolAsync(tool, cancellationToken: TestContext.Current.CancellationToken);
+                    Assert.NotEqual(true, result.IsError);
+                }
+
+                // Powrót z zachowanego pliku, gdy bieżący exe się nie uruchamia.
+                (output, exitCode) = await RunCommand(previous, "rollback");
+                Assert.True(exitCode == 0, output);
+            }
+
+            Assert.Equal(0, (await RunCommand(exe, "--version")).ExitCode);
+        }
+        finally
+        {
+            AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
+        }
+    }
+
+    [Fact]
+    public async Task PublishedExe_InstallsFromPackage()
+    {
+        Assert.SkipWhen(PublishedExe is null || !OperatingSystem.IsWindows(), "Wymaga opublikowanego exe na Windows (workflow Package).");
+        var directory = Directory.CreateTempSubdirectory("scrivener exe ").FullName;
+        try
+        {
+            var exe = Path.Combine(directory, "ScrivenerMcp.exe");
+            await File.WriteAllTextAsync(exe, "stara wersja", TestContext.Current.CancellationToken);
+            using var package = new MemoryStream();
+            using (var zip = new ZipArchive(package, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                zip.CreateEntryFromFile(PublishedExe!, "ScrivenerMcp.exe", CompressionLevel.Fastest);
+            }
+
+            var version = ReleaseVersion.Parse((await RunCommand(PublishedExe, "--version")).Output);
+            var installer = UpdateInstaller.ForPublishedExe(exe);
+            await Assert.ThrowsAsync<ScrivenerException>(() =>
+                installer.InstallAsync(version with { Major = 99 }, package.ToArray(), TestContext.Current.CancellationToken));
+            Assert.Equal("stara wersja", await File.ReadAllTextAsync(exe, TestContext.Current.CancellationToken));
+
+            await installer.InstallAsync(version, package.ToArray(), TestContext.Current.CancellationToken);
+            Assert.Equal(version, installer.Installed);
+            Assert.Equal("stara wersja", await File.ReadAllTextAsync(installer.PreviousPath, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
+        }
+    }
+
+    private static async Task<(string Output, int ExitCode)> RunCommand(string? exe, string argument)
+    {
+        using var process = Process.Start(new ProcessStartInfo(exe ?? "dotnet",
+            exe is null ? [Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll"), argument] : [argument])
+        {
+            RedirectStandardOutput = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            CreateNoWindow = true,
+        })!;
+        var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        return (output, process.ExitCode);
     }
 
     [Fact]

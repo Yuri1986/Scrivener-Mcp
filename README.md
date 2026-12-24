@@ -8,7 +8,7 @@ z lokalną wiki w Markdown.
 **Proza w manuskrypcie (folder Draft/Manuscript) nigdy nie jest modyfikowana przez serwer.**
 To reguła egzekwowana w kodzie (`WritePolicy`), nie tylko w opisach narzędzi.
 
-Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
+Serwer nie używa kluczy API i domyślnie nie wykonuje połączeń sieciowych. Jedyny wyjątek to [aktualizacja](#aktualizacja) z GitHuba.
 
 > Status: **wszystkie etapy gotowe.** Serwer czyta projekt, snapshoty i wiki, sprawdza spójność, zapisuje synopsy, notatki i metadane oraz tworzy własne strony. Artykuły wiki wymienia z projektem w obie strony.
 > Format projektu Scrivenera na Windows opisuje [docs/FORMAT.md](docs/FORMAT.md).
@@ -34,6 +34,7 @@ Serwer nie używa kluczy API i nie wykonuje połączeń sieciowych.
 | `link_status` | stan powiązań: zgodne, do pull, do push, konflikt, zerwane |
 | `pull_from_wiki`, `push_to_wiki` | aktualizacja powiązanej pary; push najpierw pokazuje podgląd, a konflikt niczego nie nadpisuje |
 | `undo_last_change` | cofa ostatnią zmianę zapisaną przez serwer |
+| `install_update` | instaluje nowszą wersję serwera; istnieje tylko przy `CheckForUpdates=true` |
 
 Dokument można wskazać przez UUID, tytuł albo ścieżkę w binderze. Długie wyniki są dzielone na strony (`MaxResultChars`).
 Serwer czyta pliki na dysku, więc widzi stan po ostatnim autozapisie Scrivenera. Projekt może być przy tym otwarty.
@@ -81,7 +82,7 @@ Exe nie jest podpisany. Inteligentna kontrola aplikacji (Smart App Control) w Wi
 
 ### Przykładowy `appsettings.json`
 
-```json
+```jsonc
 {
   "ProjectRoots": [ "C:\\Pisanie" ],
   "AllowWrites": false,
@@ -90,7 +91,14 @@ Exe nie jest podpisany. Inteligentna kontrola aplikacji (Smart App Control) w Wi
   "MaxResultChars": 40000,
   "WikiRoot": "C:\\Pisanie\\Wiki",
   "WikiDialect": "markdown",
-  "WikiFolderTitle": "Wiki"
+  "WikiFolderTitle": "Wiki",
+  // true = Claude mówi o nowych wersjach i może je instalować za Twoją zgodą
+  "CheckForUpdates": false,
+  // Które wersje instalować, także komendą "ScrivenerMcp.exe update":
+  //   "stable" = tylko stabilne (np. 1.2.0)
+  //   "rc"     = kandydaci do wydania i stabilne (np. 1.2.0-rc.1)
+  //   "dev"    = wszystkie, także nocne buildy (np. 1.2.1-dev.3)
+  "UpdateChannel": "stable"
 }
 ```
 
@@ -124,6 +132,40 @@ Plik konfiguracyjny:
 
 `publish.ps1` wypisuje gotowy fragment z właściwą ścieżką do exe.
 Po zmianie konfiguracji zamknij Claude Desktop całkowicie (także z zasobnika) i uruchom ponownie.
+
+## Aktualizacja
+
+### Z terminala (zawsze dostępna)
+
+```powershell
+cd C:\Narzedzia\ScrivenerMcp
+.\ScrivenerMcp.exe update                  # najnowsza według UpdateChannel; --check tylko sprawdza
+.\ScrivenerMcp.exe update --channel rc     # jednorazowo inny kanał niż w ustawieniach
+.\ScrivenerMcp.exe update 1.2.0-rc.1       # podana wersja, także starsza
+.\ScrivenerMcp.exe rollback                # powrót do poprzedniej wersji
+```
+
+Nowa wersja działa po całkowitym zamknięciu Claude Desktop (także z zasobnika) i ponownym uruchomieniu. Zmienia się tylko
+`ScrivenerMcp.exe`, a poprzedni zostaje obok jako `ScrivenerMcp.previous.exe`. Gdy nowy w ogóle się nie uruchamia, użyj
+`.\ScrivenerMcp.previous.exe rollback`.
+
+### Przez Claude (do włączenia)
+
+Z `"CheckForUpdates": true` serwer sprawdza GitHuba przy starcie i co 12 godzin. O nowej wersji mówi Claude w wyniku najbliższego narzędzia
+i w `server_status`, a po Twojej zgodzie wywołuje `install_update` z numerem wersji. `UpdateChannel` (`stable`, `rc`, `dev`) określa, które wersje
+wolno mu proponować i instalować. Tego samego ustawienia używa `update` w terminalu. Brak sieci nie wpływa na resztę serwera.
+
+Serwer nie odróżnia Twojej zgody od decyzji Claude. Zgodą jest okno Claude Desktop z pytaniem o użycie `install_update`,
+więc nie ustawiaj dla tego narzędzia „zawsze zezwalaj”.
+
+### Co jest sprawdzane
+
+Exe pochodzi wyłącznie z Releases tego repozytorium. Serwer porównuje go z `SHA256SUMS.txt` i uruchamia na próbę, zanim cokolwiek podmieni.
+Wykrywa to uszkodzone pobranie i blokadę Windows, ale nie podmienione wydanie: suma leży obok pliku, a exe nie jest podpisany.
+
+Dopóki repozytorium jest prywatne, potrzebny jest token GitHuba (fine-grained, tylko to repozytorium, `Contents: Read-only`)
+jako `"GitHubToken"` w `appsettings.json` albo zmienna `SCRIVENERMCP_GitHubToken`. W pliku leży otwartym tekstem, więc nadaj mu krótką ważność.
+Po upublicznieniu repozytorium usuń go.
 
 ## Rozwój
 
