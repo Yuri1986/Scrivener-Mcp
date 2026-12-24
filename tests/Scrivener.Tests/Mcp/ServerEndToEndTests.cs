@@ -93,6 +93,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [InlineData("project_overview", null, null, "Synopsa: Ala wypływa z przystani")]
     [InlineData("get_binder", null, null, "Do usunięcia [Text]")]
     [InlineData("read_document", "document", "Scena 1: Żółta łódź", "**łodzią**")]
+    [InlineData("read_document", "document", "E698DD3D-5DD5-46B0-A76D-AF39BFE4EEB7", "_Image file: this server does not read its content._")]
     [InlineData("read_folder", "folder", "Rozdział 2 - Środek", "Wspomnienie z dzieciństwa")]
     [InlineData("search", "query", "PRZYPIS ĄĘ", "Akapitów z „PRZYPIS ĄĘ”: 1")]
     [InlineData("search", "query", "macierzanka", "— notatki")]

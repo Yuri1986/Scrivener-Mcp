@@ -47,6 +47,10 @@ public sealed class BinderItem
     /// <summary>Czy element należy do manuskryptu. Decyduje typ korzenia, nigdy tytuł.</summary>
     public bool IsInDraft => Root.Type == BinderItemTypes.Draft;
 
+    /// <summary>Whether the content is text; <c>false</c> for imported files such as Image or PDF.</summary>
+    public bool HasReadableText =>
+        Type is BinderItemTypes.Text or BinderItemTypes.Folder or BinderItemTypes.Draft or BinderItemTypes.Research or BinderItemTypes.Trash;
+
     public bool IsInTrash => Root.Type == BinderItemTypes.Trash;
 
     public string Path => Parent is null ? Title : Parent.Path + "/" + Title;

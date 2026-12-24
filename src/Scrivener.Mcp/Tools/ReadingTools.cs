@@ -164,6 +164,8 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
     {
         text.Append(CultureInfo.InvariantCulture, $"{heading} {item.Title}\n\n");
         Section("Synopsa", includeSynopsis ? project.ReadSynopsis(item) : "");
+        // Otherwise a PDF or an image would look like an empty document.
+        Section(null, item.HasReadableText ? "" : $"_{item.Type} file: this server does not read its content._");
         Section(null, project.ReadContent(item).ToMarkdown(project.ReadComments(item)));
         Section("Notatki", includeNotes ? project.ReadNotes(item).ToMarkdown() : "");
 
