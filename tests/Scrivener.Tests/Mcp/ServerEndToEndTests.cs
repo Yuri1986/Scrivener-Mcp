@@ -4,6 +4,7 @@ using System.Text;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Scrivener.Core;
+using Scrivener.Core.IO;
 using Scrivener.Mcp.Hosting;
 using Scrivener.Mcp.Updates;
 using Scrivener.Tests.Infrastructure;
@@ -252,7 +253,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
         }
     }
 
@@ -283,7 +284,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
         }
     }
 

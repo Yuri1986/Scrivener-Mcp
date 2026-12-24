@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
+using Scrivener.Core.IO;
 using Scrivener.Mcp.Tools;
 using Scrivener.Mcp.Updates;
 using Scrivener.Tests.Infrastructure;
@@ -32,7 +33,8 @@ public sealed class UpdateTests : IDisposable
     public void Dispose()
     {
         gitHub.Dispose();
-        Directory.Delete(directory, recursive: true);
+        // Windows trzyma plik exe jeszcze chwilę po zakończeniu procesu.
+        AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
     }
 
     private static ReleaseVersion Version(string text) => ReleaseVersion.Parse(text);
