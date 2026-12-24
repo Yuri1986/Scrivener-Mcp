@@ -26,6 +26,10 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Test skryptów CI
+        shell: bash
+        run: for test in scripts/tests/*.test.sh; do echo "== $test"; "$test"; done
+
       - name: Restore
         run: dotnet restore ScrivenerMcp.slnx
 
@@ -56,3 +60,5 @@ jobs:
         with:
           name: ScrivenerMcp-win-x64
           path: publish/win-x64
+          # Do codziennego użytku są wydania z Nightly i Release, a miejsce na artefakty jest ograniczone.
+          retention-days: 7

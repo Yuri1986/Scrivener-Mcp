@@ -6,11 +6,14 @@
 .EXAMPLE
   ./publish.ps1
   ./publish.ps1 -OutputDirectory C:\Narzedzia\ScrivenerMcp
+  ./publish.ps1 -Version 1.2.0
 #>
 [CmdletBinding()]
 param(
     [string] $OutputDirectory = (Join-Path $PSScriptRoot 'publish/win-x64'),
     [string] $Configuration = 'Release',
+    # Wersja pokazywana przez server_status. Nadają ją workflowy Nightly i Release.
+    [string] $Version = '0.0.0-local',
     [switch] $NoConfigSnippet
 )
 
@@ -24,7 +27,8 @@ dotnet publish $project `
     --output $OutputDirectory `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:DebugType=embedded
+    -p:DebugType=embedded `
+    "-p:Version=$Version"
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish zakończył się kodem $LASTEXITCODE" }
 
 $exe = (Resolve-Path (Join-Path $OutputDirectory 'ScrivenerMcp.exe')).Path

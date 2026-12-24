@@ -5,7 +5,10 @@ using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Mcp;
 
-/// <summary>Uruchamia prawdziwy proces serwera i rozmawia z nim po stdio, tak jak Claude Desktop.</summary>
+/// <summary>
+/// Uruchamia prawdziwy proces serwera i rozmawia z nim po stdio, tak jak Claude Desktop.
+/// Zmienna SCRIVENER_E2E_EXE wskazuje opublikowany exe: workflow paczki sprawdza nim plik, który trafi do wydania.
+/// </summary>
 public sealed class ServerEndToEndTests : IAsyncLifetime
 {
     private static readonly string[] WritingTools =
@@ -26,6 +29,8 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         "word_counts",
     ];
 
+    private static readonly string? PublishedExe = Environment.GetEnvironmentVariable("SCRIVENER_E2E_EXE") is { Length: > 0 } path ? path : null;
+
     private readonly TestProject files = new();
     private McpClient client = null!;
 
@@ -33,8 +38,8 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         new StdioClientTransport(new StdioClientTransportOptions
         {
             Name = "scrivener",
-            Command = "dotnet",
-            Arguments = [Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll")],
+            Command = PublishedExe ?? "dotnet",
+            Arguments = PublishedExe is null ? [Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll")] : [],
             EnvironmentVariables = new Dictionary<string, string?>
             {
                 ["SCRIVENERMCP_ProjectRoots__0"] = files.Root,

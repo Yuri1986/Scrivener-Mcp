@@ -1,0 +1,97 @@
+name: Package
+
+# Wspólna część Nightly i Release: pełne testy, a potem paczka, która trafi do wydania, sprawdzona przez uruchomienie
+# opublikowanego exe. Wszystko w jednym zadaniu Windows, żeby nie budować dwa razy.
+# Dla PR-a, który zmienia sposób budowania paczki, działa jako próba: niczego nie publikuje.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Wersja bez „v”, np. 1.2.0-rc.1.
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/package.yml
+      - publish.ps1
+      - global.json
+      - Directory.Build.props
+      - Directory.Packages.props
+      - src/Scrivener.Mcp/Scrivener.Mcp.csproj
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  package:
+    name: Testy i paczka win-x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version || format('0.0.0-pr.{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build
+        run: dotnet build ScrivenerMcp.slnx --configuration Release
+
+      - name: Test (wszystkie, łącznie z WindowsOnly)
+        run: >
+          dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release
+          --report-xunit-trx --results-directory TestResults
+
+      - name: Publikacja exe
+        shell: pwsh
+        run: ./publish.ps1 -OutputDirectory publish/win-x64 -Version $env:VERSION -NoConfigSnippet
+
+      - name: Wersja w exe
+        shell: pwsh
+        run: |
+          $actual = (Get-Item publish/win-x64/ScrivenerMcp.exe).VersionInfo.ProductVersion
+          Write-Host "ProductVersion: $actual"
+          if (($actual -split '\+')[0] -ne $env:VERSION) { throw "Oczekiwano wersji $env:VERSION, a exe ma $actual" }
+
+      # Te same testy end-to-end co wyżej, ale rozmawiają z opublikowanym exe zamiast z ScrivenerMcp.dll.
+      - name: Test opublikowanego exe
+        shell: pwsh
+        run: |
+          $env:SCRIVENER_E2E_EXE = (Resolve-Path publish/win-x64/ScrivenerMcp.exe).Path
+          dotnet test --project tests/Scrivener.Tests --no-build --configuration Release `
+            --filter-class Scrivener.Tests.Mcp.ServerEndToEndTests --minimum-expected-tests 20 `
+            --report-xunit-trx --results-directory TestResults/exe
+          exit $LASTEXITCODE
+
+      - name: Wyniki testów
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-package
+          path: TestResults
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -DestinationPath "dist/ScrivenerMcp-$env:VERSION-win-x64.zip" -Path `
+            publish/win-x64/ScrivenerMcp.exe, publish/win-x64/appsettings.example.json, LICENSE
+
+      # Artefakt tylko przenosi zip do zadania, które tworzy wydanie.
+      - name: Zip dla wydania
+        if: inputs.version != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: dist
+          if-no-files-found: error
+          retention-days: 1

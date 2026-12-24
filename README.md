@@ -70,7 +70,7 @@ Logi: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
 
 ## Instalacja (Windows)
 
-1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego udanego przebiegu CI na gałęzi `main`
+1. Pobierz `ScrivenerMcp-<wersja>-win-x64.zip` z zakładki Releases tego repozytorium (wersje `dev` to nocne buildy z `main`)
    albo zbuduj sam: `./publish.ps1` (wymaga .NET 10 SDK).
 2. Umieść `ScrivenerMcp.exe` w stałym katalogu, np. `C:\Narzedzia\ScrivenerMcp\`.
    Exe jest self-contained: nie wymaga zainstalowanego .NET, Node ani npx.
@@ -132,6 +132,8 @@ Po zmianie konfiguracji zamknij Claude Desktop całkowicie (także z zasobnika) 
 | Sesja Claude Code w chmurze (kontener Linux) | kod, testy niezależne od systemu, dokumentacja, commity i PR-y, śledzenie CI |
 | GitHub Actions `windows-latest` | pełny zestaw testów, w tym `WindowsOnly`; **jedyne miarodajne źródło informacji, czy wszystko działa** |
 | Komputer autora (Windows) | test ręczny ([docs/MANUAL-TEST.md](docs/MANUAL-TEST.md)), konfiguracja Claude Desktop |
+
+Wydania, wersje i workflowy Nightly, Health i Release opisuje [docs/RELEASING.md](docs/RELEASING.md).
 
 ```bash
 dotnet build
