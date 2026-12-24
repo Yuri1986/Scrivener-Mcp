@@ -26,6 +26,18 @@ public sealed class ScrivenerProjectTests : IDisposable
     }
 
     [Fact]
+    public void Open_OlderFormat_IsRefusedInsteadOfLookingEmpty()
+    {
+        var data = Path.Combine(files.DirectoryPath, "Files", "Data");
+        Directory.CreateDirectory(Path.Combine(files.DirectoryPath, "Files", "Docs"));
+        files.Open(); // a leftover Docs folder next to Data does not matter
+
+        Directory.Delete(data, recursive: true);
+
+        Assert.Contains("older than Scrivener 3", Assert.Throws<ScrivenerException>(files.Open).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Draft_IsRecognizedByTypeNotTitle()
     {
         var xml = XDocument.Load(files.ScrivxPath);
