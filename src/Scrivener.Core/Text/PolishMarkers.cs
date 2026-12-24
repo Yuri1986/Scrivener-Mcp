@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Scrivener.Core.Text;
 
 /// <summary>
-/// Markers that versions up to 1.0.0-dev.2 wrote in Polish. They remain in the change journal and in exported articles, so texts are
+/// Markers that versions up to 1.0.0-rc.1 wrote in Polish. They remain in the change journal and in exported articles, so texts are
 /// compared in the English form: otherwise an update of the server would look like a change made by the author.
 /// </summary>
 public static partial class PolishMarkers

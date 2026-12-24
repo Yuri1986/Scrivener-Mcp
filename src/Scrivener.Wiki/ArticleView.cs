@@ -334,7 +334,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
     [GeneratedRegex(@"\\(?<escaped>[\\`*_{}\[\]()#+.!>|~-])|\*")]
     private static partial Regex Marks();
 
-    // Version 1.0.0-dev.2 and earlier wrote the Polish marker, which may still be in articles.
+    // Version 1.0.0-rc.1 and earlier wrote the Polish marker, which may still be in articles.
     [GeneratedRegex(@"!\[(?:image|obraz)\](?!\()")]
     private static partial Regex ImageToken();
 

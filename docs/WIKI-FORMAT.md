@@ -95,7 +95,7 @@ An internal Scrivener link to a document outside the wiki appears in the article
 but an import restores it without loss.
 Footnotes and comments appear in the article as Markdown footnotes `[^1]`, starting with `Footnote:` or `Comment:`. An import does not turn them back into Scrivener footnotes.
 
-Versions up to 1.0.0-dev.2 wrote these markers in Polish (`![obraz]`, `Przypis:`, `Komentarz:`, `[Adnotacja: …]`). The server treats both forms as equal,
+Versions up to 1.0.0-rc.1 wrote these markers in Polish (`![obraz]`, `Przypis:`, `Komentarz:`, `[Adnotacja: …]`). The server treats both forms as equal,
 so existing articles stay in sync, and push leaves the old form in unchanged paragraphs.
 
 ## Write rules

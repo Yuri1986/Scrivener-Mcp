@@ -107,7 +107,7 @@ e.g. `SCRIVENERMCP_AllowWrites=true`, `SCRIVENERMCP_ProjectRoots__0=C:\Writing`.
 
 `BackupDirectory` should be outside the project and outside any synced folder (OneDrive, Dropbox).
 
-Versions up to 1.0.0-dev.2 used the folder title "Od Claude" by default. To keep using that folder, set `"InboxFolderTitle": "Od Claude"`.
+Versions up to 1.0.0-rc.1 used the folder title "Od Claude" by default. To keep using that folder, set `"InboxFolderTitle": "Od Claude"`.
 
 ### Claude Desktop configuration
 
