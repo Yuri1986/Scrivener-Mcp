@@ -164,6 +164,7 @@ Przykład Testowy.scriv/
 - **[Z] Tabele:** wiersz to `\trowd…\cellxN`, komórki `\pard\plain \intbl\itap1{…}\cell`, a na końcu grupa z powtórzoną definicją i `\row`.
   Ostatni wiersz ma `\lastrow`. Tabela nie ma wiersza nagłówka.
 - **[Z] Obraz w tekście:** `{\*\shppict{\pict{\*\nisusfilename …}\picwN\pichN\picwgoalN\pichgoalN\jpegblip <hex>}}`; wymiary docelowe to piksele × 15.
+- **[?] Obraz PNG:** serwer zapisuje go tak samo, z `\pngblip`. To zapis zgodny ze specyfikacją RTF, ale niesprawdzony w Scrivenerze.
 - **[?]** Wyróżnienie markerem i przekreślenie nie wystąpiły.
 
 ### 3.3. Linki, komentarze, przypisy, adnotacje

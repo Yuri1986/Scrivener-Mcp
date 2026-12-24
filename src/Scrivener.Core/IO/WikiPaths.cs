@@ -2,10 +2,12 @@ using System.Text.RegularExpressions;
 
 namespace Scrivener.Core.IO;
 
-/// <summary>Jedyna droga od ścieżki artykułu do pliku: tylko pliki <c>.md</c> wewnątrz katalogu wiki.</summary>
+/// <summary>Jedyna droga od ścieżki do pliku wiki: artykuły <c>.md</c> i, tylko do odczytu, obrazy wewnątrz katalogu wiki.</summary>
 public static partial class WikiPaths
 {
     public const string Extension = ".md";
+
+    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg"];
 
     /// <summary>Początek ścieżki pliku wiki w zestawie zmian. Pozostałe ścieżki są względem folderu projektu.</summary>
     public const string Prefix = "wiki:";
@@ -19,6 +21,13 @@ public static partial class WikiPaths
             relative += Extension;
         }
 
+        return Checked(relative, path);
+    }
+
+    public static bool IsImage(string path) => ImageExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+    private static string Checked(string relative, string path)
+    {
         // Nazwy z kropką na początku należą do narzędzia wiki. Dwukropek na Windows oznacza dysk albo strumień alternatywny.
         return relative.Split('/').Any(s => s.Trim().Length == 0 || s.StartsWith('.') || s.AsSpan().ContainsAny(':', '\0'))
             ? throw new ScrivenerException($"Niedozwolona ścieżka artykułu: „{path}”. Podaj ścieżkę względem katalogu wiki, np. Postacie/Ala.md.")
@@ -42,13 +51,20 @@ public static partial class WikiPaths
     }
 
     /// <summary>Pełna ścieżka pliku. Odrzuca wszystko, co po rozwinięciu dowiązań leży poza <paramref name="root"/>.</summary>
-    public static string Locate(string root, string relative)
+    public static string Locate(string root, string relative) => Resolve(root, Normalize(relative));
+
+    /// <summary>Pełna ścieżka obrazu, z tymi samymi ograniczeniami co dla artykułu.</summary>
+    public static string LocateImage(string root, string relative) => IsImage(relative)
+        ? Resolve(root, Checked(relative, relative))
+        : throw new ScrivenerException($"To nie jest obraz PNG ani JPEG: „{relative}”.");
+
+    private static string Resolve(string root, string relative)
     {
         var top = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        var full = Path.GetFullPath(Path.Combine([top, .. Normalize(relative).Split('/')]));
+        var full = Path.GetFullPath(Path.Combine([top, .. relative.Split('/')]));
         return PathGuard.IsInside(full, top) && PathGuard.IsReallyInside(full, top)
             ? full
-            : throw new ScrivenerException($"Artykuł leży poza katalogiem wiki: „{relative}”.");
+            : throw new ScrivenerException($"Plik leży poza katalogiem wiki: „{relative}”.");
     }
 
     [GeneratedRegex(@"[<>:""/\\|?*\x00-\x1F]")]

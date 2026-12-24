@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Scrivener.Core.Project;
 using Scrivener.Core.Rtf;
@@ -8,9 +9,14 @@ namespace Scrivener.Wiki;
 /// <summary>Artykuły powiązane z dokumentami projektu: cele, do których mogą prowadzić linki wewnętrzne Scrivenera.</summary>
 public sealed class LinkedArticles
 {
+    // W RTF obraz zajmuje dwa razy tyle co plik, a każda zmiana dokumentu tworzy kopię.
+    private const long MaxImageBytes = 10 * 1024 * 1024;
+
     private readonly ScrivenerProject project;
     private readonly IWikiStore store;
     private readonly Lazy<IReadOnlyList<string>> articles;
+    private readonly Lazy<IReadOnlyList<string>> images;
+    private readonly Dictionary<string, bool> readable = [];
     private readonly Dictionary<string, string> documents = new(StringComparer.OrdinalIgnoreCase);
 
     public LinkedArticles(ScrivenerProject project, IWikiStore store)
@@ -18,6 +24,7 @@ public sealed class LinkedArticles
         this.project = project;
         this.store = store;
         articles = new(store.List);
+        images = new(store.Images);
         foreach (var item in project.Items())
         {
             if (project.Definitions.WikiPath(item) is { } path)
@@ -32,6 +39,24 @@ public sealed class LinkedArticles
     /// <summary>UUID dokumentu, do którego prowadzi link; <c>null</c>, gdy artykułu nie ma w projekcie.</summary>
     internal string? Document(WikiLink link, string from) =>
         documents.Count > 0 && store.Dialect.Resolve(link, from, articles.Value) is { } path ? documents.GetValueOrDefault(path) : null;
+
+    /// <summary>Ścieżka obrazu, który można osadzić; <c>null</c>, gdy go nie ma, jest za duży albo uszkodzony.</summary>
+    internal string? ImagePath(WikiLink image, string from)
+    {
+        if (store.Dialect.ResolveImage(image, from, images.Value) is not { } path)
+        {
+            return null;
+        }
+
+        if (!readable.TryGetValue(path, out var isReadable))
+        {
+            readable[path] = isReadable = Image(path) is not null;
+        }
+
+        return isReadable ? path : null;
+    }
+
+    internal RtfImage? Image(string path) => store.ReadImage(path, MaxImageBytes) is { } content ? RtfImage.Read(content) : null;
 
     internal string? Path(string documentId) => documents.FirstOrDefault(d => string.Equals(d.Value, documentId, StringComparison.OrdinalIgnoreCase)).Key;
 
@@ -55,6 +80,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         // Linki najpierw, bo kod i komentarze trzeba rozpoznać w całym tekście. Wiersze zostają na swoich miejscach.
         var original = markdown.Split('\n');
         var lines = linked.Dialect.ReplaceLinks(markdown, (link, source) => ShownLink(link, source)?.Text).Split('\n');
+        lines = linked.Dialect.ReplaceImages(string.Join('\n', lines), (image, _) => ShownImage(image)).Split('\n');
         string? fence = null;
         var table = 0; // Pierwszy wiersz za bieżącą tabelą.
         for (var i = 0; i < lines.Length; i++)
@@ -75,9 +101,36 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         return string.Join('\n', lines);
     }
 
+    /// <summary>Obraz dla klucza z <see cref="Show"/>.</summary>
+    public RtfImage? Image(string key)
+    {
+        var parts = key.Split('?');
+        return linked.Image(Uri.UnescapeDataString(parts[0])) is { } image
+            ? image with { DisplayWidth = parts.Length > 1 && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var width) ? width : 0 }
+            : null;
+    }
+
+    /// <summary>Liczba obrazów osadzonych w artykule, także takich, których plik zniknął.</summary>
+    public int CountImages(string markdown) => Images(markdown).Count;
+
+    /// <summary>
+    /// Obrazy, które autor przeniósł do innego akapitu, dostają zapis z artykułu. Obraz wstawiony w Scrivenerze zostaje jako
+    /// <see cref="RtfDocument.ImageText"/>, bo serwer nie zapisuje plików graficznych.
+    /// </summary>
+    public string RestoreMovedImages(string markdown)
+    {
+        var missing = Images(body);
+        foreach (var present in Images(markdown))
+        {
+            missing.Remove(present);
+        }
+
+        return RestoreImages(markdown, missing);
+    }
+
     public string Restore(string shown, string? original)
     {
-        var text = RestoreLinks(shown, original);
+        var text = RestoreImages(RestoreLinks(shown, original), original is null ? [] : Images(original));
         text = ShownTask().Replace(text, m => $"{m.Groups["marker"].Value}[{(m.Groups["box"].Value == "☐" ? " " : "x")}]");
         if (original is null)
         {
@@ -93,6 +146,35 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         return Heading().Match(original) is { Success: true } heading && !HasStyle(heading) && Unbold(text) is { } name
             ? $"{heading.Groups["marks"].Value} {name}"
             : text;
+    }
+
+    private List<string> Images(string markdown)
+    {
+        var result = new List<string>();
+        linked.Dialect.ReplaceImages(markdown, (_, source) =>
+        {
+            result.Add(source);
+            return null;
+        });
+        return result;
+    }
+
+    private static string RestoreImages(string text, List<string> sources)
+    {
+        var next = 0;
+        return ImageToken().Replace(text, match => next < sources.Count ? sources[next++] : match.Value);
+    }
+
+    private string? ShownImage(WikiLink image)
+    {
+        if (linked.ImagePath(image, path) is not { } file)
+        {
+            return null;
+        }
+
+        // Rozmiar w pikselach, np. ![[mapa.png|300]] albo ![opis|300x200](mapa.png).
+        var size = ImageSize().Match(image.Text) is { Success: true } match ? "?" + match.Groups["width"].Value : "";
+        return $"![](scrivimg://{Uri.EscapeDataString(file)}{size})";
     }
 
     private string ShowLine(string line)
@@ -251,6 +333,12 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
     [GeneratedRegex(@"\\(?<escaped>[\\`*_{}\[\]()#+.!>|~-])|\*")]
     private static partial Regex Marks();
+
+    [GeneratedRegex(@"!\[obraz\](?!\()")]
+    private static partial Regex ImageToken();
+
+    [GeneratedRegex(@"(?:^|\|)\s*(?<width>[1-9]\d{0,3})(?:x\d{1,4})?\s*$")]
+    private static partial Regex ImageSize();
 
     [GeneratedRegex(@"(?<!\\)\|")]
     private static partial Regex Pipe();

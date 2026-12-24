@@ -72,7 +72,7 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
     public string Pull(
         [Description(DocumentDescription)] string? document = null,
         [Description("true = wszystkie dokumenty, których artykuł się zmienił albo których wygląd można odświeżyć")] bool all = false,
-        [Description("true odrzuca zmiany zrobione w Scrivenerze; tylko za zgodą autora i tylko dla jednego dokumentu")] bool force = false) => Use((project, store) =>
+        [Description("true odrzuca zmiany zrobione w Scrivenerze; tylko za zgodą autora i tylko dla jednego dokumentu. Przy zgodnych stronach wczytuje artykuł jeszcze raz, np. po podmianie pliku obrazu")] bool force = false) => Use((project, store) =>
     {
         if (all == !string.IsNullOrWhiteSpace(document) || (all && force))
         {

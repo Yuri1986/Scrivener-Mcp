@@ -189,7 +189,7 @@ public static partial class MarkdownMerge
     /// <summary>Treść, jaką dokument będzie miał po zapisaniu w nim <paramref name="markdown"/>.</summary>
     public static RtfDocument Render(string markdown, StyleSheet styles)
     {
-        var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, styles);
+        var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, styles, _ => RtfImage.Placeholder);
         var ids = used is null ? [] : StyleSheet.ParseIds(used);
         return RtfDocument.Parse(rtf, styles.Resolver(ids));
     }

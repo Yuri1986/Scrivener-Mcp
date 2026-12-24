@@ -64,6 +64,7 @@ Składnię, która w Scrivenerze byłaby nieczytelna, dokument pokazuje inaczej:
 | `[[Miejsca/Gród]]` | klikalny link „Gród” |
 | blok kodu z ogrodzeniem | akapity w stylu „Code Block”, bez ogrodzenia i nazwy języka |
 | `` `kod` `` | tekst w stylu „Code Span” |
+| `![[mapa.png]]`, `![opis](Obrazy/mapa.jpg)` | obraz; szerokość z zapisu `\|300`, najwyżej szerokość strony |
 | tabela z wierszem kresek pod nagłówkiem | tabela Scrivenera z pogrubionym nagłówkiem; bez wyrównania kolumn |
 | `> [!note] Tytuł` | cytat z pogrubionym tytułem; bez tytułu rodzaj calloutu, np. „Note” |
 | nagłówek poziomu, na który projekt nie ma stylu | pogrubiony akapit |
@@ -78,7 +79,17 @@ Składnię, która w Scrivenerze byłaby nieczytelna, dokument pokazuje inaczej:
 - W tabeli push zmienia tylko edytowane wiersze i zachowuje wyrównanie kolumn. Tabela bez `|` na początku wierszy albo z wierszem
   dłuższym od nagłówka zostaje tekstem. Kilka akapitów w jednej komórce łączy się w jeden.
 
-Osadzenia i obrazy, komentarze, wyróżnienia (`==…==`, `~~…~~`) i HTML zostają w dokumencie dosłownie jako tekst.
+### Obrazy
+
+- Działają pliki PNG i JPEG z katalogu wiki, do 10 MB. W dialekcie `wikilinks` wystarczy nazwa pliku. Pozostałe formaty, adresy `http(s)`
+  oraz brakujące i uszkodzone pliki zostają w dokumencie jako zapis dosłowny.
+- Dokument dostaje kopię obrazu. Po podmianie pliku pod tą samą nazwą trzeba poprosić o `pull_from_wiki` z `force=true`.
+- Push zachowuje zapis obrazu z artykułu, także po przeniesieniu do innego akapitu. Dokument nie zna nazw plików, więc po zamianie
+  obrazów miejscami serwer przypisuje je według kolejności. Warto to sprawdzić w podglądzie zmian.
+- Obraz wstawiony w Scrivenerze trafia do artykułu jako `![obraz]`, bo serwer nie zapisuje plików graficznych. Dopóki jest w dokumencie,
+  `pull_from_wiki` odmawia zastąpienia treści, także z `force=true`.
+
+Osadzenia notatek, komentarze, wyróżnienia (`==…==`, `~~…~~`) i HTML zostają w dokumencie dosłownie jako tekst.
 
 Link wewnętrzny Scrivenera do dokumentu spoza wiki trafia do artykułu jako `[tekst](scrivlnk://UUID)`. Poza Scrivenerem nie działa,
 ale import odtworzy go bez strat.

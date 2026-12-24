@@ -22,7 +22,24 @@ public sealed class FileWikiStore : IWikiStore
 
     public IWikiDialect Dialect { get; }
 
-    public IReadOnlyList<string> List()
+    public IReadOnlyList<string> List() => Files(name => name.EndsWith(WikiPaths.Extension, StringComparison.OrdinalIgnoreCase));
+
+    public IReadOnlyList<string> Images() => Files(WikiPaths.IsImage);
+
+    public byte[]? ReadImage(string path, long maxBytes)
+    {
+        try
+        {
+            var full = WikiPaths.LocateImage(root, path);
+            return new FileInfo(full) is { Exists: true } file && file.Length <= maxBytes ? SharedFile.ReadAllBytes(full) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ScrivenerException)
+        {
+            return null;
+        }
+    }
+
+    private List<string> Files(Func<string, bool> matches)
     {
         var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
         var result = new List<string>();
@@ -41,7 +58,7 @@ public sealed class FileWikiStore : IWikiStore
                 {
                     pending.Push(entry.FullName);
                 }
-                else if (entry.Name.EndsWith(WikiPaths.Extension, StringComparison.OrdinalIgnoreCase))
+                else if (matches(entry.Name))
                 {
                     result.Add(Path.GetRelativePath(root, entry.FullName).Replace('\\', '/'));
                 }

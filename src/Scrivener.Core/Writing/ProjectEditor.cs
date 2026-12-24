@@ -27,7 +27,9 @@ public sealed record PageResult(string Id, string Document, ChangeEntry? Entry, 
 /// <param name="Tags">Keywordy; nieznane powstaną w projekcie.</param>
 /// <param name="Base">Artykuł bez bloku <c>scrivener:</c>.</param>
 /// <param name="Content">Plik artykułu z zapisanym powiązaniem.</param>
-public sealed record ArticleContent(string WikiPath, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string Base, byte[] Content);
+/// <param name="Images">Obrazy, do których odwołuje się <paramref name="Shown"/>.</param>
+public sealed record ArticleContent(string WikiPath, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string Base, byte[] Content,
+    Func<string, RtfImage?>? Images = null);
 
 /// <summary>Artykuł wiki do utworzenia w projekcie.</summary>
 /// <param name="DocumentId">UUID nowego dokumentu, już wpisany w <paramref name="Content"/>.</param>
@@ -40,8 +42,10 @@ public sealed record ArticleContent(string WikiPath, string Body, string Shown, 
 /// <param name="Parent">Podfolder w folderze wiki.</param>
 /// <param name="Base">Artykuł bez bloku <c>scrivener:</c>.</param>
 /// <param name="Content">Plik artykułu z zapisanym powiązaniem.</param>
+/// <param name="Images">Obrazy, do których odwołuje się <paramref name="Shown"/>.</param>
 public sealed record ArticleImport(
-    string DocumentId, string WikiPath, string Title, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string? Parent, string Base, byte[] Content);
+    string DocumentId, string WikiPath, string Title, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string? Parent, string Base, byte[] Content,
+    Func<string, RtfImage?>? Images = null);
 
 /// <summary>Zmiany synops, notatek, metadanych i stron serwera. Każda idzie przez <see cref="ProjectWriter"/>.</summary>
 public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock)
@@ -201,7 +205,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
             {
                 editor.SetKeywords(article.DocumentId, [.. keywords.Select(k => known.FirstOrDefault(d => d.Title == k)?.Id ?? editor.AddKeywordDefinition(k))]);
                 SetWikiPath(project, editor, article.DocumentId, article.WikiPath);
-            });
+            }, article.Images);
             if (synopsis.Length > 0)
             {
                 plan.Write($"Files/Data/{article.DocumentId}/synopsis.txt", Encoding.UTF8.GetBytes(synopsis));
@@ -252,7 +256,9 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
 
         // Tam, gdzie pull i tak odmówi, nie ma czego proponować.
         return root.Type == BinderItemTypes.Folder && root.Title == options.WikiFolderTitle && project.ReadComments(item).Count == 0
-            && Look(project.ReadContent(item)) != Look(MarkdownMerge.Render(Lines(shown).Trim('\n'), project.Styles));
+            && project.ReadContent(item) is var now && MarkdownMerge.Render(Lines(shown).Trim('\n'), project.Styles) is var better
+            // Mniej obrazów oznacza, że ich pliki zniknęły z wiki, a odświeżenie usunęłoby je także z dokumentu.
+            && better.ImageCount >= now.ImageCount && Look(now) != Look(better);
 
         static (string, int) Look(RtfDocument document) => (document.ToMarkdown(), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code))));
     }
@@ -286,7 +292,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
             var content = plan.Read(DataFile(item, "content.rtf"));
             if (body.Length > 0 || content is not null)
             {
-                WritePage(project, plan, item.Id, shown, content ?? Template(project, plan, null, PageTemplates));
+                WritePage(project, plan, item.Id, shown, content ?? Template(project, plan, null, PageTemplates), article.Images);
             }
 
             if (state.Synopsis != project.ReadSynopsis(item))
@@ -355,6 +361,11 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
                 throw new ScrivenerException($"Strona „{item.Title}” ma komentarze lub przypisy, a zastąpienie treści by je usunęło. Utwórz nową stronę.");
             }
 
+            if (project.ReadContent(item).ImageCount > 0)
+            {
+                throw new ScrivenerException($"Strona „{item.Title}” ma obrazy, a zastąpienie treści by je usunęło. Utwórz nową stronę.");
+            }
+
             if (!overwrite && Rendered(project, last) != before)
             {
                 throw new ScrivenerException(
@@ -385,7 +396,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     /// <summary>Dodaje dokument i brakujące foldery nad nim. Zwraca tytuły utworzonych folderów.</summary>
     private List<string> AddPage(
         ScrivenerProject project, ChangePlan plan, string rootTitle, BinderItem? folder, string? newFolder, string id, string name, string body,
-        Action<ScrivxEditor> edit)
+        Action<ScrivxEditor> edit, Func<string, RtfImage?>? images = null)
     {
         var scrivx = Path.GetFileName(project.ScrivxPath);
         var editor = new ScrivxEditor(plan.Read(scrivx)!);
@@ -403,7 +414,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         plan.Write(scrivx, editor.ToBytes());
         if (body.Length > 0)
         {
-            WritePage(project, plan, id, body, Template(project, plan, null, PageTemplates));
+            WritePage(project, plan, id, body, Template(project, plan, null, PageTemplates), images);
         }
 
         return created;
@@ -420,9 +431,9 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     private static string PathOf(string rootTitle, BinderItem? folder, string? newFolder, string name) =>
         string.Join('/', new[] { folder?.Path ?? rootTitle, newFolder, name }.OfType<string>());
 
-    private static void WritePage(ScrivenerProject project, ChangePlan plan, string id, string content, byte[]? template)
+    private static void WritePage(ScrivenerProject project, ChangePlan plan, string id, string content, byte[]? template, Func<string, RtfImage?>? images = null)
     {
-        var (rtf, styles) = RtfWriter.FromMarkdown(content, template, project.Styles);
+        var (rtf, styles) = RtfWriter.FromMarkdown(content, template, project.Styles, images);
         plan.Write($"Files/Data/{id}/content.rtf", rtf);
         plan.Write($"Files/Data/{id}/content.styles", styles);
     }

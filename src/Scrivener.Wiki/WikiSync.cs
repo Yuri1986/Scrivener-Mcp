@@ -95,7 +95,7 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
     {
         var item = Linked(project, document);
         var (status, _, article, last, view) = Verified(project, store, item);
-        if (status is { State: LinkState.Synced, IsOutdated: false })
+        if (status is { State: LinkState.Synced, IsOutdated: false } && !force)
         {
             return new SyncResult("bez zmian: obie strony są zgodne", item.Path, article.Path, "");
         }
@@ -111,10 +111,17 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
                 $"Zmienił się tylko dokument „{item.Title}”, a pull odrzuciłby te zmiany. Użyj push_to_wiki albo, za zgodą autora, force=true.");
         }
 
+        // Obraz, którego pliku brakowało, dokument pokazuje dosłownie, więc też zajmuje miejsce z artykułu.
+        var content = project.ReadContent(item);
+        if (content.ImageCount > 0 && content.ImageCount + view.CountImages(content.PlainText) > view.CountImages(last.Article))
+        {
+            throw new ScrivenerException($"Dokument „{item.Title}” ma obraz wstawiony w Scrivenerze, a zastąpienie treści by go usunęło.");
+        }
+
         var linked = article.WithLink(project.Identifier, item.Id, clock.GetUtcNow());
         editor.PullArticle(project, item, new ArticleContent(
-            article.Path, article.Body, view.Show(Lines(article.Body)), article.Summary, article.Tags, article.Unlinked, linked.ToBytes()));
-        if (status.IsOutdated)
+            article.Path, article.Body, view.Show(Lines(article.Body)), article.Summary, article.Tags, article.Unlinked, linked.ToBytes(), view.Image));
+        if (status.State == LinkState.Synced)
         {
             return new SyncResult("odświeżono wygląd dokumentu; treść się nie zmieniła", item.Path, article.Path, "");
         }
@@ -263,6 +270,7 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
     private static WikiArticle FromDocument(ScrivenerProject project, BinderItem item, WikiArticle article, WikiState last, ArticleView view, bool force)
     {
         var body = MarkdownMerge.Apply(article.Body, project.ReadContent(item), project.ReadComments(item), project.Styles, view);
+        body = view.RestoreMovedImages(body);
         // Tytuł mógł się różnić już po pull, bo serwer nie zmienia tytułów w binderze. To nie jest zmiana autora.
         var renamed = item.Title != article.Title && (force || (last.Title is not null && last.Title != item.Title));
         var synopsis = project.ReadSynopsis(item);

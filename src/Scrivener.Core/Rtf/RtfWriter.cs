@@ -46,7 +46,7 @@ internal static partial class RtfWriter
     /// Zamienia Markdown na nowy dokument z nagłówkiem skopiowanym z <paramref name="template"/>.
     /// <c>Styles</c> to treść <c>content.styles</c> albo <c>null</c>, gdy dokument nie używa stylów.
     /// </summary>
-    public static (byte[] Rtf, byte[]? Styles) FromMarkdown(string markdown, byte[]? template, StyleSheet sheet)
+    public static (byte[] Rtf, byte[]? Styles) FromMarkdown(string markdown, byte[]? template, StyleSheet sheet, Func<string, RtfImage?>? images = null)
     {
         var blocks = MarkdownParser.Parse(markdown, sheet);
         var header = WithoutGroup(WithoutGroup(
@@ -129,6 +129,13 @@ internal static partial class RtfWriter
         {
             foreach (var (value, style) in runs)
             {
+                if (style.Image is { } key)
+                {
+                    var image = images?.Invoke(key);
+                    text.Insert(text.Length, image is null ? $"{{\\f{font}\\fs{fontSize} {Escape($"![](scrivimg://{key})")}}}" : Picture(image), value.Length);
+                    continue;
+                }
+
                 var (runFont, runSize, content) = (font, fontSize, value);
                 if (style.Code && sheet.CodeSpan is { } span)
                 {
@@ -215,6 +222,13 @@ internal static partial class RtfWriter
         var table = GroupEnd(header, header.IndexOf("{\\fonttbl", StringComparison.Ordinal));
         var number = 1 + FontNumber().Matches(header[..table]).Max(m => int.Parse(m.ValueSpan[3..], CultureInfo.InvariantCulture));
         return (header.Insert(table, $"{{\\f{number}\\fmodern\\fcharset238\\fprq2 {name};}}"), number);
+    }
+
+    private static string Picture(RtfImage image)
+    {
+        var (width, height) = image.Size;
+        return $"{{\\*\\shppict{{\\pict\\picw{image.Width}\\pich{image.Height}\\picwgoal{width}\\pichgoal{height}" +
+            $"\\{(image.IsPng ? "png" : "jpeg")}blip {Convert.ToHexStringLower(image.Content)}}}}}";
     }
 
     private static string WithoutGroup(string rtf, string opening)

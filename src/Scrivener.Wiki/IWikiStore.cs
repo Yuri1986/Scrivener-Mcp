@@ -8,6 +8,12 @@ public interface IWikiStore
     /// <summary>Ścieżki wszystkich artykułów, posortowane.</summary>
     IReadOnlyList<string> List();
 
+    /// <summary>Ścieżki obrazów PNG i JPEG.</summary>
+    IReadOnlyList<string> Images();
+
+    /// <summary>Zawartość obrazu; <c>null</c>, gdy pliku nie można odczytać albo jest większy niż <paramref name="maxBytes"/>.</summary>
+    byte[]? ReadImage(string path, long maxBytes);
+
     bool Exists(string path);
 
     WikiArticle Read(string path);
