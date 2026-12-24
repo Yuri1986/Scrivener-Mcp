@@ -65,7 +65,9 @@ internal sealed class UpdateInstaller
             return;
         }
 
-        var candidate = Sibling(".new");
+        // Windows trzyma exe jeszcze chwilę po próbnym uruchomieniu. Własna nazwa sprawia, że resztka po nieudanej próbie nie blokuje następnej,
+        // a końcówka „.old”, że usunie ją najbliższa udana aktualizacja.
+        var candidate = DisposableName();
         try
         {
             Extract(package, candidate);
@@ -91,7 +93,7 @@ internal sealed class UpdateInstaller
         }
         finally
         {
-            TryDelete(candidate);
+            TryDelete(candidate, wait: true);
         }
     }
 
@@ -208,7 +210,7 @@ internal sealed class UpdateInstaller
         if (File.Exists(previous))
         {
             // Może jeszcze działać, gdy od ostatniej aktualizacji nie było restartu, a wtedy nie da się go usunąć.
-            retired = Sibling($".{Guid.NewGuid():N}.old");
+            retired = DisposableName();
             AtomicFileWriter.Retry(() => File.Move(previous, retired));
         }
 
@@ -261,6 +263,8 @@ internal sealed class UpdateInstaller
     private string Sibling(string suffix) =>
         Path.Combine(Path.GetDirectoryName(target)!, Path.GetFileNameWithoutExtension(target) + suffix + Path.GetExtension(target));
 
+    private string DisposableName() => Sibling($".{Guid.NewGuid():N}.old");
+
     private void RemoveRetired()
     {
         var pattern = $"{Path.GetFileNameWithoutExtension(target)}.*.old{Path.GetExtension(target)}";
@@ -270,15 +274,22 @@ internal sealed class UpdateInstaller
         }
     }
 
-    private static void TryDelete(string path)
+    private static void TryDelete(string path, bool wait = false)
     {
         try
         {
-            File.Delete(path);
+            if (wait)
+            {
+                AtomicFileWriter.Retry(() => File.Delete(path));
+            }
+            else
+            {
+                File.Delete(path);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Plik jeszcze działa. Usunie go następna aktualizacja.
+            // Plik jest jeszcze używany. Usunie go następna aktualizacja.
         }
     }
 }

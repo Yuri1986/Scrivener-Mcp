@@ -142,6 +142,32 @@ public sealed class UpdateTests : IDisposable
         }
     }
 
+    [WindowsOnlyFact]
+    public async Task Install_WorksWhileFailedAttemptIsStillLocked()
+    {
+        FileStream? held = null;
+        try
+        {
+            await Assert.ThrowsAsync<ScrivenerException>(() => Installer(file =>
+            {
+                held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+                return "";
+            }).InstallAsync(Version("1.1.0"), FakeGitHub.Zip("1.1.0"), Token));
+            Assert.Equal("1.0.0", File.ReadAllText(Exe));
+
+            await Installer().InstallAsync(Version("1.1.0"), FakeGitHub.Zip("1.1.0"), Token);
+            Assert.Equal("1.1.0", File.ReadAllText(Exe));
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+
+        // Resztkę usuwa następna aktualizacja.
+        await Installer().InstallAsync(Version("1.2.0"), FakeGitHub.Zip("1.2.0"), Token);
+        Assert.Equal(3, Files().Length);
+    }
+
     [Fact]
     public async Task Install_RefusesWhileAnotherIsRunning()
     {
