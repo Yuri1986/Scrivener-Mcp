@@ -13,7 +13,7 @@ public sealed class ServerOptions
     public bool AllowWrites { get; init; }
 
     /// <summary>Title of the binder folder (outside Draft) for new pages from Claude.</summary>
-    public string InboxFolderTitle { get; init; } = "From Claude";
+    public string InboxFolderTitle { get; init; } = "Claude Folder";
 
     /// <summary>Backup directory; empty = the default one in %LOCALAPPDATA%\ScrivenerMcp\backups.</summary>
     public string? BackupDirectory { get; init; }

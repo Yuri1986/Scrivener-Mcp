@@ -13,7 +13,7 @@ public class ServerOptionsTests
         Assert.False(options.AllowWrites);
         Assert.False(options.CheckForUpdates);
         Assert.Equal("stable", options.UpdateChannel);
-        Assert.Equal("From Claude", options.InboxFolderTitle);
+        Assert.Equal("Claude Folder", options.InboxFolderTitle);
         Assert.Equal("Wiki", options.WikiFolderTitle);
         Assert.Equal("markdown", options.WikiDialect);
         Assert.Empty(options.ProjectRoots);
@@ -32,6 +32,6 @@ public class ServerOptionsTests
         Assert.False(options.CheckForUpdates);
         Assert.Equal("stable", options.UpdateChannel);
         Assert.Equal(["C:\\Writing"], options.ProjectRoots);
-        Assert.Equal("From Claude", options.InboxFolderTitle);
+        Assert.Equal("Claude Folder", options.InboxFolderTitle);
     }
 }

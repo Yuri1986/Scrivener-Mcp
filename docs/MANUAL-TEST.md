@@ -50,7 +50,7 @@ Only on a copy of the test project, with `"AllowWrites": true` and Scrivener clo
 
 1. Ask: "Create a page 'Postać: Żaneta' in Scrivener in the subfolder 'Postacie': headings 1 and 2, a paragraph with bold, italics and a link,
    a bulleted list with a nested one, a numbered list, a quote".
-2. Open the project. Expected: no messages, a "From Claude" folder before the trash, with "Postacie" and the page in it.
+2. Open the project. Expected: no messages, "Claude Folder" before the trash, with "Postacie" and the page in it.
 3. Check the formatting: the font as in the rest of the project, the styles "Heading 1", "Heading 2" and "Block Quote" recognised in the style list,
    correct Polish characters.
 4. In both lists add an item with the Enter key. Expected: the next bullet and the next number. Check the indentation of the nested list.

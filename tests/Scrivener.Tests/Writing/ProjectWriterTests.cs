@@ -44,7 +44,7 @@ public sealed class ProjectWriterTests : IDisposable
 
     private ChangeEntry? CreatePage(ProjectWriter writer) => writer.Apply(files.Open(), Request(WriteOperation.CreatePage, Page), p =>
     {
-        EditBinder(p, x => x.Root!.Element("Binder")!.Add(Item(Inbox, "Folder", "From Claude", Item(Page, "Text", "Nowa strona ż"))));
+        EditBinder(p, x => x.Root!.Element("Binder")!.Add(Item(Inbox, "Folder", "Claude Folder", Item(Page, "Text", "Nowa strona ż"))));
         p.Write(Data(Page, "content.rtf"), Rtf);
     });
 
@@ -157,7 +157,7 @@ public sealed class ProjectWriterTests : IDisposable
     [InlineData("new folder posing as Draft")]
     [InlineData("duplicate")]
     [InlineData("definition")]
-    [InlineData("scene moved to From Claude")]
+    [InlineData("scene moved to Claude Folder")]
     public void ForbiddenBinderChanges_AreRefused(string change)
     {
         foreach (var operation in Enum.GetValues<WriteOperation>())
@@ -180,10 +180,10 @@ public sealed class ProjectWriterTests : IDisposable
                 case "order": draft.Remove(); binder.Add(draft); break;
                 case "new in Draft": draft.Element("Children")!.Add(Item(Page, "Text", "New")); break;
                 case "new at the top level": binder.Add(Item(Page, "Text", "New")); break;
-                case "new folder posing as Draft": binder.Add(Item(Page, "DraftFolder", "From Claude")); break;
-                case "duplicate": binder.Add(Item(TestProject.Scene1, "Folder", "From Claude")); break;
+                case "new folder posing as Draft": binder.Add(Item(Page, "DraftFolder", "Claude Folder")); break;
+                case "duplicate": binder.Add(Item(TestProject.Scene1, "Folder", "Claude Folder")); break;
                 case "definition": xml.Descendants("Keyword").First().Remove(); break;
-                case "scene moved to From Claude": scene.Remove(); binder.Add(Item(Inbox, "Folder", "From Claude", scene)); break;
+                case "scene moved to Claude Folder": scene.Remove(); binder.Add(Item(Inbox, "Folder", "Claude Folder", scene)); break;
             }
         }
     }
@@ -251,7 +251,7 @@ public sealed class ProjectWriterTests : IDisposable
         var writer = Writer();
         CreatePage(writer);
 
-        Assert.Equal("From Claude/Nowa strona ż", files.Open().Find(Page).Path);
+        Assert.Equal("Claude Folder/Nowa strona ż", files.Open().Find(Page).Path);
         Assert.True(Directory.Exists(Path.Combine(files.DirectoryPath, "Files", "Data", Inbox)));
 
         var updated = Encoding.ASCII.GetBytes(@"{\rtf1\ansi second}");

@@ -175,7 +175,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     {
         var (text, isError) = await Call("create_page", new() { ["title"] = "Postać: Żaneta", ["content"] = "# Żaneta\n\n> quote" });
         Assert.False(isError, text);
-        Assert.Contains("From Claude/Postać: Żaneta", text, StringComparison.Ordinal);
+        Assert.Contains("Claude Folder/Postać: Żaneta", text, StringComparison.Ordinal);
         (text, isError) = await Call("update_page", new() { ["document"] = "Postać: Żaneta", ["content"] = "Second version" });
         Assert.False(isError, text);
         (text, _) = await Call("read_document", new() { ["document"] = "Postać: Żaneta" });

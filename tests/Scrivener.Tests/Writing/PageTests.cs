@@ -36,10 +36,10 @@ public sealed class PageTests : IDisposable
         var before = State();
         var result = editor.CreatePage(project, "Postać: Żaneta & \"spółka\"", "# Żaneta\n\n> Źdźbło", "Postacie");
 
-        Assert.Equal(["From Claude", "Postacie"], result.CreatedFolders);
+        Assert.Equal(["Claude Folder", "Postacie"], result.CreatedFolders);
         var page = project.Find(result.Id);
-        Assert.Equal("From Claude/Postacie/Postać: Żaneta & \"spółka\"", page.Path);
-        Assert.Equal(["Szkic", "Badania", "From Claude", "Kosz"], project.Roots.Select(r => r.Title));
+        Assert.Equal("Claude Folder/Postacie/Postać: Żaneta & \"spółka\"", page.Path);
+        Assert.Equal(["Szkic", "Badania", "Claude Folder", "Kosz"], project.Roots.Select(r => r.Title));
         Assert.Equal("# Żaneta\n\n> Źdźbło", Read(result.Id));
 
         // content.styles has no checksum, and the font comes from the project.
@@ -57,9 +57,9 @@ public sealed class PageTests : IDisposable
     public void SecondPage_ReusesFolders()
     {
         editor.CreatePage(project, "a", "x", "Postacie");
-        Assert.Empty(editor.CreatePage(project, "b", "x", "from claude/postacie").CreatedFolders);
+        Assert.Empty(editor.CreatePage(project, "b", "x", "claude folder/postacie").CreatedFolders);
         Assert.Empty(editor.CreatePage(project, "c", "x", null).CreatedFolders);
-        Assert.Equal("From Claude/Postacie/a/d", editor.CreatePage(project, "d", "x", "a").Document);
+        Assert.Equal("Claude Folder/Postacie/a/d", editor.CreatePage(project, "d", "x", "a").Document);
 
         Assert.Contains("already has", Assert.Throws<ScrivenerException>(() => editor.CreatePage(project, "A", "y", "Postacie")).Message, StringComparison.Ordinal);
     }

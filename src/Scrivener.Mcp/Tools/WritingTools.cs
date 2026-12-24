@@ -58,7 +58,7 @@ public sealed class WritingTools(ProjectSession session, ProjectWriter writer, P
         session.Use(project => WriteResult.From(editor.SetCustomMetadata(project, document, field, value)));
 
     [McpServerTool(Name = "create_page", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a new document in the server's folder (InboxFolderTitle, “From Claude” by default), never in the manuscript. " +
+    [Description("Creates a new document in the server's folder (InboxFolderTitle, “Claude Folder” by default), never in the manuscript. " +
         "The folder is created on first use." + Requirements)]
     public PageWriteResult CreatePage(
         [Description("Page title")] string title,
