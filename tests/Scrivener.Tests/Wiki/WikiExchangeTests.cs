@@ -24,7 +24,7 @@ public sealed class WikiExchangeTests : IDisposable
 
     public WikiExchangeTests()
     {
-        root = Path.Combine(files.Root, "Wiki żółta");
+        root = Path.Combine(files.Root, "Wiki ż");
         var source = Path.Combine(TestProject.FixturesDirectory, "wiki", "markdown");
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
@@ -132,14 +132,14 @@ public sealed class WikiExchangeTests : IDisposable
 
         Refused("already linked", () => exchange.Import(project, store, Ala, null));
         Refused("another project", () => exchange.Import(project, store, "Postacie/Borys", null));
-        Refused("unreadable", () => exchange.Import(project, store, "Zepsuty", null));
+        Refused("unreadable", () => exchange.Import(project, store, "Broken", null));
         Refused("There is no article", () => exchange.Import(project, store, "Nobody", null));
         Assert.Equal(before, State());
     }
 
     [Theory]
-    [InlineData("Pusty")]
-    [InlineData("Linie poziome")]
+    [InlineData("Empty")]
+    [InlineData("Horizontal rules")]
     [InlineData("Miejsca/Gród Żmijowy")]
     public void Import_HandlesUnusualArticles(string path)
     {
@@ -177,14 +177,14 @@ public sealed class WikiExchangeTests : IDisposable
     {
         var item = project.Find("Miejsce: Gród Żmijowy");
         var editor = new ProjectEditor(writer, Options, TimeProvider.System);
-        editor.SetSynopsis(project, item.Id, "\"Cudzysłów\": #not a comment\n- second line");
-        editor.AddKeywords(project, item.Id, ["yes", "a: b", "zwykły keyword", "12"]);
+        editor.SetSynopsis(project, item.Id, "\"Quotes ł\": #not a comment\n- second line");
+        editor.AddKeywords(project, item.Id, ["yes", "a: b", "plain keyword ł", "12"]);
 
         var article = store.Read(exchange.Export(project, store, item.Id, null).WikiPath);
 
         Assert.Equal("Miejsce- Gród Żmijowy.md", article.Path);
         Assert.Equal("Miejsce: Gród Żmijowy", article.Title);
-        Assert.Equal("\"Cudzysłów\": #not a comment\n- second line", article.Summary);
+        Assert.Equal("\"Quotes ł\": #not a comment\n- second line", article.Summary);
         Assert.Equal(project.Definitions.KeywordsOf(project.Find(item.Id)), article.Tags);
     }
 
@@ -196,9 +196,9 @@ public sealed class WikiExchangeTests : IDisposable
         Refused("prose does not go to the wiki", () => exchange.Export(project, store, TestProject.Scene1, "Scena"));
         Refused("prose does not go to the wiki", () => exchange.Export(project, store, "Szkic", "Scena"));
         Refused("main folder", () => exchange.Export(project, store, "Badania", "Badania"));
-        Refused("main folder", () => exchange.Export(project, store, "Do usunięcia", "Kosz"));
+        Refused("main folder", () => exchange.Export(project, store, "Do usunięcia", "Trash"));
         Refused("already exists", () => exchange.Export(project, store, "Nowy dokument ą", Ala));
-        foreach (var path in new[] { "../outside", ".narzedzie/x", "C:/x", "a/CON", "a?", "a./x" })
+        foreach (var path in new[] { "../outside", ".tool/x", "C:/x", "a/CON", "a?", "a./x" })
         {
             Assert.Throws<ScrivenerException>(() => exchange.Export(project, store, "Nowy dokument ą", path));
         }
@@ -208,13 +208,13 @@ public sealed class WikiExchangeTests : IDisposable
 
     /// <summary>Even if a tool made a mistake, the policy does not let the manuscript out or allow changing an article's content.</summary>
     [Theory]
-    [InlineData(WriteOperation.ExportToWiki, TestProject.Scene1, "New.md", "treść", "outside the manuscript")]
-    [InlineData(WriteOperation.ExportToWiki, null, Ala, "treść", "may not change the article")]
+    [InlineData(WriteOperation.ExportToWiki, TestProject.Scene1, "New.md", "content ść", "outside the manuscript")]
+    [InlineData(WriteOperation.ExportToWiki, null, Ala, "content ść", "may not change the article")]
     [InlineData(WriteOperation.ImportFromWiki, null, Ala, "other content", "may not change the article")]
     [InlineData(WriteOperation.UnlinkFromWiki, null, Ala, null, "does not delete wiki articles")]
-    [InlineData(WriteOperation.SetSynopsis, null, "New.md", "treść", "may not change the article")]
-    [InlineData(WriteOperation.CreatePage, null, "New.md", "treść", "may not change the article")]
-    [InlineData(WriteOperation.ExportToWiki, null, "../outside.md", "treść", "path not allowed")]
+    [InlineData(WriteOperation.SetSynopsis, null, "New.md", "content ść", "may not change the article")]
+    [InlineData(WriteOperation.CreatePage, null, "New.md", "content ść", "may not change the article")]
+    [InlineData(WriteOperation.ExportToWiki, null, "../outside.md", "content ść", "path not allowed")]
     public void Policy_ProtectsWiki(WriteOperation operation, string? document, string path, string? content, string expected)
     {
         var before = State();
@@ -303,19 +303,19 @@ public sealed class WikiExchangeTests : IDisposable
     public void Pull_UpdatesDocument_AndUndoRestoresBothSides()
     {
         var id = Imported();
-        EditArticle("Twardy podział wiersza.", "Zmienione w wiki: źdźbło.");
-        EditArticle("[postać, rzeka/przewoźnicy]", "[postać, łódź nowa]");
-        EditArticle("zna *każdy* nurt", "zna *prawie każdy* nurt");
+        EditArticle("Twardy podział wiersza.", "Changed in the wiki: źdźbło.");
+        EditArticle("[postać, rzeka/przewoźnicy]", "[postać, new łódź]");
+        EditArticle("zna *każdy* nurt", "zna *almost każdy* nurt");
         Assert.Equal(LinkState.Pull, State(id));
         var before = State();
 
         var result = Sync.Pull(project, store, id, force: false);
 
         var item = project.Find(id);
-        Assert.Contains("+ Zmienione w wiki: źdźbło.", result.Difference, StringComparison.Ordinal);
-        Assert.Contains("Zmienione w wiki: źdźbło.", project.ReadContent(item).PlainText, StringComparison.Ordinal);
-        Assert.Equal("Przewoźniczka: zna *prawie każdy* nurt.", project.ReadSynopsis(item));
-        Assert.Equal(["postać", "łódź nowa"], project.Definitions.KeywordsOf(item));
+        Assert.Contains("+ Changed in the wiki: źdźbło.", result.Difference, StringComparison.Ordinal);
+        Assert.Contains("Changed in the wiki: źdźbło.", project.ReadContent(item).PlainText, StringComparison.Ordinal);
+        Assert.Equal("Przewoźniczka: zna *almost każdy* nurt.", project.ReadSynopsis(item));
+        Assert.Equal(["postać", "new łódź"], project.Definitions.KeywordsOf(item));
         Assert.Equal(LinkState.Synced, State(id));
         Assert.Empty(IntegrityCheck.Run(project));
 
@@ -329,19 +329,19 @@ public sealed class WikiExchangeTests : IDisposable
     {
         var id = Imported();
         var original = store.Read(Ala).Unlinked;
-        EditDocument(id, "Drugi wiersz", "Poprawiony wiersz");
+        EditDocument(id, "Drugi wiersz", "Corrected line");
         Assert.Equal(LinkState.Push, State(id));
         var before = State();
 
         var preview = Sync.Push(project, store, id, confirm: false, force: false);
         Assert.Contains("nothing was written", preview.Outcome, StringComparison.Ordinal);
-        Assert.Contains("[-Drugi-]{+Poprawiony+} wiersz", preview.Difference, StringComparison.Ordinal);
+        Assert.Contains("[-Drugi wiersz-]{+Corrected line+}", preview.Difference, StringComparison.Ordinal);
         Assert.Equal(before, State());
 
         var saved = Sync.Push(project, store, id, confirm: true, force: false);
         Assert.Equal(preview.Difference, saved.Difference);
         // The rest of the file, with its hard line break and asterisks, stays character for character; the corrected paragraph loses its trailing spaces.
-        Assert.Equal(original.Replace("Drugi wiersz tego samego akapitu.  ", "Poprawiony wiersz tego samego akapitu.", StringComparison.Ordinal), store.Read(Ala).Unlinked);
+        Assert.Equal(original.Replace("Drugi wiersz tego samego akapitu.  ", "Corrected line tego samego akapitu.", StringComparison.Ordinal), store.Read(Ala).Unlinked);
         Assert.Equal(LinkState.Synced, State(id));
 
         writer.UndoLast(project);
@@ -371,7 +371,7 @@ public sealed class WikiExchangeTests : IDisposable
     public void OppositeDirection_RequiresForce()
     {
         var id = Imported();
-        EditDocument(id, "Drugi wiersz", "Inny wiersz");
+        EditDocument(id, "Drugi wiersz", "Another line");
         Refused("push_to_wiki", () => Sync.Pull(project, store, id, force: false));
         Sync.Pull(project, store, id, force: true);
         Assert.Contains("Drugi wiersz", project.ReadContent(project.Find(id)).PlainText, StringComparison.Ordinal);
@@ -458,14 +458,14 @@ public sealed class WikiExchangeTests : IDisposable
     public void Status_ReportsBrokenLinks()
     {
         var id = Imported();
-        File.Move(Article(Ala), Article("Postacie/Alicja.md"));
+        File.Move(Article(Ala), Article("Postacie/Alice.md"));
 
         var statuses = Sync.Status(project, store, null, null);
 
         Assert.All(statuses, s => Assert.Equal(LinkState.Broken, s.State));
-        Assert.Equal([Ala, "Postacie/Alicja.md"], statuses.Select(s => s.WikiPath));
+        Assert.Equal([Ala, "Postacie/Alice.md"], statuses.Select(s => s.WikiPath));
         Refused("Broken link", () => Sync.Pull(project, store, id, force: true));
-        Refused("is not linked", () => Sync.Status(project, store, null, "Pusty"));
+        Refused("is not linked", () => Sync.Status(project, store, null, "Empty"));
         Refused("is not linked", () => Sync.Pull(project, store, TestProject.Scene1, force: true));
     }
 
@@ -519,7 +519,7 @@ public sealed class WikiExchangeTests : IDisposable
         Directory.Delete(Options.BackupDirectory!, recursive: true);
         Assert.Equal(LinkState.Synced, State(id));
 
-        EditDocument(id, "Drugi wiersz", "Inny wiersz");
+        EditDocument(id, "Drugi wiersz", "Another line");
         Assert.Equal(LinkState.Push, State(id));
 
         EditArticle("Drugi wiersz", "Line from the wiki");

@@ -23,7 +23,7 @@ public sealed class ProjectWriterTests : IDisposable
 
     public static TheoryData<WriteOperation> AllOperations => [.. Enum.GetValues<WriteOperation>()];
 
-    private string Backups => Path.Combine(files.Root, "backups żółte");
+    private string Backups => Path.Combine(files.Root, "backups ż");
 
     public void Dispose() => files.Dispose();
 
@@ -44,7 +44,7 @@ public sealed class ProjectWriterTests : IDisposable
 
     private ChangeEntry? CreatePage(ProjectWriter writer) => writer.Apply(files.Open(), Request(WriteOperation.CreatePage, Page), p =>
     {
-        EditBinder(p, x => x.Root!.Element("Binder")!.Add(Item(Inbox, "Folder", "Claude Folder", Item(Page, "Text", "Nowa strona ż"))));
+        EditBinder(p, x => x.Root!.Element("Binder")!.Add(Item(Inbox, "Folder", "Claude Folder", Item(Page, "Text", "New page ż"))));
         p.Write(Data(Page, "content.rtf"), Rtf);
     });
 
@@ -84,7 +84,7 @@ public sealed class ProjectWriterTests : IDisposable
         var oldLines = File.ReadAllLines(Path.Combine(files.DirectoryPath, Checksum));
         var writer = Writer();
 
-        var entry = SetSynopsis(writer, "Nowa synopsa: źdźbło")!;
+        var entry = SetSynopsis(writer, "New synopsis: źdźbło")!;
 
         var after = State();
         Assert.Equal(
@@ -251,7 +251,7 @@ public sealed class ProjectWriterTests : IDisposable
         var writer = Writer();
         CreatePage(writer);
 
-        Assert.Equal("Claude Folder/Nowa strona ż", files.Open().Find(Page).Path);
+        Assert.Equal("Claude Folder/New page ż", files.Open().Find(Page).Path);
         Assert.True(Directory.Exists(Path.Combine(files.DirectoryPath, "Files", "Data", Inbox)));
 
         var updated = Encoding.ASCII.GetBytes(@"{\rtf1\ansi second}");
@@ -275,7 +275,7 @@ public sealed class ProjectWriterTests : IDisposable
     {
         var writer = Writer();
         SetSynopsis(writer, "first");
-        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "ręczna zmiana autora");
+        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "manual change by the author ę");
         var before = State();
 
         Assert.Contains("Not undone", Assert.Throws<ScrivenerException>(() => writer.UndoLast(files.Open())).Message, StringComparison.Ordinal);

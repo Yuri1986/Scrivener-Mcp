@@ -159,7 +159,7 @@ Przykład Testowy.scriv/
   without `\pard`. The bullet or number is in a `{\listtext …}` group and is not part of the content.
 - **[V]** A nested list written by the server has its own `\lsN` that defines the levels down to its own (`\ilvl1` and deeper) and an indent of 720 per level.
   It is not modelled on a file from Scrivener, but Scrivener displays it, and Enter after the last item gives the next bullet or number (2026-12-23).
-- **[V]** A style that spans several paragraphs has one pair of markers (`tests/fixtures/style/zapis/`). The start may be written **at the end of the previous
+- **[V]** A style that spans several paragraphs has one pair of markers (`tests/fixtures/style/saved/`). The start may be written **at the end of the previous
   paragraph**: `Heading<!$Scr_Ps::0><$Scr_Ps::1>}\par …`. So the style of a paragraph is the one open at its text, not the one whose marker sits in it.
 - **[V]** A character style has the markers `<$Scr_Cs::N>…<!$Scr_Cs::N>`, with a number from the same `content.styles` list. "Code Span" and "Code Block" use
   the Consolas font with a separate entry in `\fonttbl`. A line break inside a paragraph is `\line`.
