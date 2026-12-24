@@ -8,7 +8,7 @@ z `%LOCALAPPDATA%\ScrivenerMcp\logs`. Log może zawierać ścieżki i tytuły z 
 
 Używaj projektu testowego skopiowanego z `tests/fixtures/Przykład Testowy.scriv` do `C:\Pisanie\Test\`.
 
-1. Pobierz artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
+1. Pobierz najnowsze wydanie (`ScrivenerMcp-<wersja>-win-x64.zip`) albo artefakt `ScrivenerMcp-win-x64` z ostatniego przebiegu CI na `main` i rozpakuj do `C:\Narzedzia\ScrivenerMcp\`.
 2. Skopiuj `appsettings.example.json` jako `appsettings.json` i ustaw `"ProjectRoots": [ "C:\\Pisanie\\Test" ]`.
 3. Dodaj serwer do konfiguracji Claude Desktop (patrz README) i uruchom Claude Desktop ponownie.
    Oczekiwane: serwer `scrivener` ma 37 narzędzi, w tym 15 zapisujących.

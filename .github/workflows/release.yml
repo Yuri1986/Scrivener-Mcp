@@ -1,0 +1,95 @@
+name: Release
+
+# Ręczne wydanie z main: Actions → Release → Run workflow, wersja X.Y.Z i rodzaj. Numer rc.N dobiera się sam.
+# Kolejność: numer, pełne testy i próba opublikowanego exe (package.yml), wydanie z tagiem, a po stabilnym usunięcie
+# zastąpionych rc i dev. Do ostatniego kroku nic nie powstaje, więc nieudany przebieg niczego nie zostawia.
+# Szczegóły: docs/RELEASING.md.
+run-name: Release ${{ inputs.version }} (${{ inputs.kind }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Wersja X.Y.Z, bez „v” i bez sufiksu (np. 1.0.0)"
+        required: true
+        type: string
+      kind:
+        description: "Rodzaj: rc (następny X.Y.Z-rc.N) albo stable (X.Y.Z)"
+        required: true
+        type: choice
+        default: rc
+        options:
+          - rc
+          - stable
+      description:
+        description: "Opis na początku informacji o wydaniu (opcjonalny)"
+        required: false
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Numer wersji
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+      - name: Wolny numer
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_KIND: ${{ inputs.kind }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Wydanie robi się z main, a nie z $GITHUB_REF_NAME"; exit 1
+          fi
+          tags="$(scripts/ci/list-tags.sh)"
+          version="$(scripts/ci/versions.sh next-release "$INPUT_VERSION" "$INPUT_KIND" <<< "$tags" 2> error.txt)" || {
+            echo "::error::$(cat error.txt)"; exit 1
+          }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "::notice::Wydanie $version z $GITHUB_SHA"
+
+  package:
+    name: Paczka
+    needs: version
+    uses: ./.github/workflows/package.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  release:
+    name: Wydanie
+    needs: [version, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: dist
+      - name: Utwórz i sprawdź wydanie
+        env:
+          RELEASE_DESCRIPTION: ${{ inputs.description }}
+        run: scripts/ci/publish-release.sh "$VERSION" "$GITHUB_SHA" dist
+      - name: Usuń zastąpione rc i dev
+        run: scripts/ci/prune-releases.sh "v$VERSION"
