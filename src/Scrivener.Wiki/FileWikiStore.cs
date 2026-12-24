@@ -8,14 +8,19 @@ public sealed class FileWikiStore : IWikiStore
 {
     private readonly string root;
 
-    public FileWikiStore(string root)
+    /// <param name="root">Katalog wiki.</param>
+    /// <param name="dialect">Składnia linków i tagów; domyślnie zwykły Markdown.</param>
+    public FileWikiStore(string root, IWikiDialect? dialect = null)
     {
+        Dialect = dialect ?? new MarkdownDialect();
         this.root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (!Directory.Exists(this.root))
         {
             throw new ScrivenerException($"Katalog wiki nie istnieje: {this.root}");
         }
     }
+
+    public IWikiDialect Dialect { get; }
 
     public IReadOnlyList<string> List()
     {

@@ -21,7 +21,7 @@ public sealed class WikiTools(WikiSession wiki, ProjectSession session, IOptions
     public string List(
         [Description(FolderDescription)] string? folder = null,
         [Description("Tylko artykuły z tym tagiem; „a” obejmuje też „a/b”")] string? tag = null,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => wiki.Use((store, dialect) =>
+        [Description("Numer strony wyniku, od 1")] int page = 1) => wiki.Use(store =>
     {
         var text = new StringBuilder();
         var wanted = tag?.Trim().TrimStart('#') ?? "";
@@ -34,7 +34,7 @@ public sealed class WikiTools(WikiSession wiki, ProjectSession session, IOptions
                 continue;
             }
 
-            var tags = article.Tags.Union(dialect.FindTags(article.Body), StringComparer.OrdinalIgnoreCase).ToList();
+            var tags = article.Tags.Union(store.Dialect.FindTags(article.Body), StringComparer.OrdinalIgnoreCase).ToList();
             if (wanted.Length > 0 && !tags.Exists(t => string.Equals(t, wanted, StringComparison.OrdinalIgnoreCase)
                 || t.StartsWith(wanted + "/", StringComparison.OrdinalIgnoreCase)))
             {
@@ -60,16 +60,16 @@ public sealed class WikiTools(WikiSession wiki, ProjectSession session, IOptions
     [Description("Artykuł wiki dosłownie, razem z front-matter, poprzedzony listą linków do innych artykułów.")]
     public string Read(
         [Description("Ścieżka względem katalogu wiki, np. Postacie/Ala.md")] string path,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => wiki.Use((store, dialect) =>
+        [Description("Numer strony wyniku, od 1")] int page = 1) => wiki.Use(store =>
     {
         var article = store.Read(path);
         var text = new StringBuilder($"Artykuł: {article.Path}\n");
-        var links = dialect.FindLinks(article.Body);
+        var links = store.Dialect.FindLinks(article.Body);
         if (links.Count > 0)
         {
             var articles = store.List();
             text.Append("Linki: ")
-                .AppendJoin("; ", links.Select(l => dialect.Resolve(l, article.Path, articles) ?? $"{l.Target} (nie ma takiego artykułu)").Distinct()).Append('\n');
+                .AppendJoin("; ", links.Select(l => store.Dialect.Resolve(l, article.Path, articles) ?? $"{l.Target} (nie ma takiego artykułu)").Distinct()).Append('\n');
         }
 
         if (DescribeLink(article.Link) is { } link)
@@ -86,7 +86,7 @@ public sealed class WikiTools(WikiSession wiki, ProjectSession session, IOptions
         [Description("Szukany tekst")] string query,
         [Description(FolderDescription)] string? folder = null,
         [Description("Rozróżniaj wielkość liter")] bool caseSensitive = false,
-        [Description("Numer strony wyniku, od 1")] int page = 1) => wiki.Use((store, _) =>
+        [Description("Numer strony wyniku, od 1")] int page = 1) => wiki.Use(store =>
     {
         var needle = query.Trim().Normalize(NormalizationForm.FormC);
         if (needle.Length == 0)

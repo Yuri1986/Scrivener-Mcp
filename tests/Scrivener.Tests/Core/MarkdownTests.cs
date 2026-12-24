@@ -17,7 +17,7 @@ public sealed class MarkdownTests : IDisposable
     {
         var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, sheet ?? styles);
         var ids = used is null ? [] : StyleSheet.ParseIds(used);
-        return RtfDocument.Parse(rtf, n => styles.IsBlockQuote(ids[n])).ToMarkdown();
+        return RtfDocument.Parse(rtf, styles.Resolver(ids)).ToMarkdown();
     }
 
     [Theory]
@@ -29,8 +29,12 @@ public sealed class MarkdownTests : IDisposable
     [InlineData("[strona ż](https://example.com/ąę_(x)) i [scena](scrivlnk://021E7A6D-B6AC-4B12-926C-90E27256A828)")]
     [InlineData("[artykuł](postacie/ala.md), [[Ala|alias]], ![[mapa.png]], ![obraz](https://example.com/a.png)")]
     [InlineData("### Bez stylu w projekcie")]
-    [InlineData("| a | b |\n\n| --- | --- |\n\n| 1 | 2 |")]
+    [InlineData("| a | b |\n| --- | --- |\n| 1 *x* | `k` \\| ż |")]
+    [InlineData("przed\n\n| a |\n| --- |\n\n| b |\n| --- |\n|  |\n\n- po")]
+    [InlineData("| a | b |\n\nto nie tabela")]
+    [InlineData("**`gruby kod *x*`** i ``a`b``")]
     [InlineData("---")]
+    [InlineData("a\n\n```\nkod *x* żółć\n\n    wcięty \\\\ {}\n```\n\nb")]
     [InlineData("> [!note] Uwaga")]
     [InlineData("<div class=\"x\">html</div>")]
     [InlineData("snake_case_nazwa, 2 \\* 3, {nawiasy}, C:\\Pisanie, `kod`")]
@@ -43,12 +47,18 @@ public sealed class MarkdownTests : IDisposable
     [InlineData("***a** b*", "***a*** *b*")]
     [InlineData("* a\n\n* b\n  dalej", "- a\n- b dalej")]
     [InlineData("- a\n\n1. b", "- a\n1. b")]
-    [InlineData("```\n# *nie* nagłówek\n```\n# tak", "```\n\n# \\*nie\\* nagłówek\n\n```\n\n# tak")]
+    [InlineData("~~~csharp\n# *nie* nagłówek\n~~~\n# tak", "```\n# *nie* nagłówek\n```\n\n# tak")]
+    [InlineData("```\n```", "```\n```")]
+    [InlineData("```\nniezamknięty\n", "```\nniezamknięty\n```")]
+    [InlineData("````\n```\n````", "````\n```\n````")]
     [InlineData("**niezamknięte i *też", "\\*\\*niezamknięte i \\*też")]
     public void Markdown_IsNormalized(string markdown, string expected) => Assert.Equal(expected, RoundTrip(markdown));
 
     [Fact]
     public void MissingStyles_KeepHeadingAndQuoteAsText() => Assert.Equal("# Tytuł\n\n> cytat", RoundTrip("# Tytuł\n> cytat", StyleSheet.Empty));
+
+    [Fact]
+    public void MissingCodeStyle_KeepsFence() => Assert.Equal("```sql\nkod *x*\n\n  dalej\n```\n\nb", RoundTrip("```sql\nkod *x*\n\n  dalej\n```\nb", StyleSheet.Empty));
 
     /// <summary>Kluczowe fragmenty muszą wyglądać tak, jak zapisuje je Scrivener (tests/fixtures/style).</summary>
     [Fact]

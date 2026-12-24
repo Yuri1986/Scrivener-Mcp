@@ -11,7 +11,7 @@ namespace Scrivener.Mcp.Tools;
 public sealed class WritingTools(ProjectSession session, ProjectWriter writer, ProjectEditor editor, WikiReminder reminder)
 {
     private const string Requirements = " Wymaga AllowWrites=true i projektu zamkniętego w Scrivenerze. Można cofnąć przez undo_last_change.";
-    private const string Markdown = "Markdown: akapity, nagłówki # i ##, listy, cytaty >, **pogrubienie**, *kursywa* i linki http(s). " +
+    private const string Markdown = "Markdown: akapity, nagłówki # i ##, listy, cytaty >, tabele, kod, **pogrubienie**, *kursywa* i linki http(s). " +
         "Każdy wiersz to osobny akapit. Inna składnia zostaje w tekście dosłownie";
     private const string DocumentDescription = "UUID, tytuł albo ścieżka w binderze";
 

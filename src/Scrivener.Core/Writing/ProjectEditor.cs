@@ -22,24 +22,26 @@ public sealed record PageResult(string Id, string Document, ChangeEntry? Entry, 
 /// <summary>Artykuł wiki do zapisania w powiązanym dokumencie.</summary>
 /// <param name="WikiPath">Ścieżka artykułu względem katalogu wiki.</param>
 /// <param name="Body">Treść w Markdown.</param>
+/// <param name="Shown">Treść w postaci, w jakiej ma ją pokazać dokument.</param>
 /// <param name="Summary">Synopsa.</param>
 /// <param name="Tags">Keywordy; nieznane powstaną w projekcie.</param>
 /// <param name="Base">Artykuł bez bloku <c>scrivener:</c>.</param>
 /// <param name="Content">Plik artykułu z zapisanym powiązaniem.</param>
-public sealed record ArticleContent(string WikiPath, string Body, string Summary, IReadOnlyList<string> Tags, string Base, byte[] Content);
+public sealed record ArticleContent(string WikiPath, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string Base, byte[] Content);
 
 /// <summary>Artykuł wiki do utworzenia w projekcie.</summary>
 /// <param name="DocumentId">UUID nowego dokumentu, już wpisany w <paramref name="Content"/>.</param>
 /// <param name="WikiPath">Ścieżka artykułu względem katalogu wiki.</param>
 /// <param name="Title">Tytuł dokumentu.</param>
 /// <param name="Body">Treść w Markdown.</param>
+/// <param name="Shown">Treść w postaci, w jakiej ma ją pokazać dokument.</param>
 /// <param name="Summary">Synopsa.</param>
 /// <param name="Tags">Keywordy; nieznane powstaną w projekcie.</param>
 /// <param name="Parent">Podfolder w folderze wiki.</param>
 /// <param name="Base">Artykuł bez bloku <c>scrivener:</c>.</param>
 /// <param name="Content">Plik artykułu z zapisanym powiązaniem.</param>
 public sealed record ArticleImport(
-    string DocumentId, string WikiPath, string Title, string Body, string Summary, IReadOnlyList<string> Tags, string? Parent, string Base, byte[] Content);
+    string DocumentId, string WikiPath, string Title, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string? Parent, string Base, byte[] Content);
 
 /// <summary>Zmiany synops, notatek, metadanych i stron serwera. Każda idzie przez <see cref="ProjectWriter"/>.</summary>
 public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock)
@@ -181,6 +183,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     {
         var name = Title(article.Title, "title");
         var body = Lines(article.Body).Trim('\n');
+        var shown = Lines(article.Shown).Trim('\n');
         var synopsis = Lines(article.Summary).Trim();
         var names = article.Tags.Count == 0 ? [] : Names(article.Tags);
         VerifyCharacters(synopsis);
@@ -190,11 +193,11 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         var known = project.Definitions.Keywords;
         List<string> keywords = [.. names.Select(n => known.FirstOrDefault(k => Same(k.Title, n))?.Title ?? n)];
         List<string> created = [];
-        var state = new WikiState(article.WikiPath, article.Base, Rendered(project, body), synopsis, keywords, name);
+        var state = new WikiState(article.WikiPath, article.Base, Rendered(project, shown), synopsis, keywords, name);
         var request = new ChangeRequest("import_from_wiki", WriteOperation.ImportFromWiki, article.DocumentId, path, "artykuł wiki", "", body, state);
         var entry = Write(project, request, plan =>
         {
-            created = AddPage(project, plan, options.WikiFolderTitle, folder, newFolder, article.DocumentId, name, body, editor =>
+            created = AddPage(project, plan, options.WikiFolderTitle, folder, newFolder, article.DocumentId, name, shown, editor =>
             {
                 editor.SetKeywords(article.DocumentId, [.. keywords.Select(k => known.FirstOrDefault(d => d.Title == k)?.Id ?? editor.AddKeywordDefinition(k))]);
                 SetWikiPath(project, editor, article.DocumentId, article.WikiPath);
@@ -234,8 +237,24 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     {
         var known = project.Definitions.Keywords;
         return new WikiState(
-            article.WikiPath, article.Base, Rendered(project, Lines(article.Body).Trim('\n')), Lines(article.Summary).Trim(),
+            article.WikiPath, article.Base, Rendered(project, Lines(article.Shown).Trim('\n')), Lines(article.Summary).Trim(),
             article.Tags.Count == 0 ? [] : [.. Names(article.Tags).Select(n => known.FirstOrDefault(k => Same(k.Title, n))?.Title ?? n)], title);
+    }
+
+    /// <summary>Czy ponowne zapisanie artykułu poprawiłoby wygląd dokumentu, np. pojawiły się nowe cele linków.</summary>
+    public bool IsOutdated(ScrivenerProject project, BinderItem item, string shown)
+    {
+        var root = item;
+        while (root.Parent is { } parent)
+        {
+            root = parent;
+        }
+
+        // Tam, gdzie pull i tak odmówi, nie ma czego proponować.
+        return root.Type == BinderItemTypes.Folder && root.Title == options.WikiFolderTitle && project.ReadComments(item).Count == 0
+            && Look(project.ReadContent(item)) != Look(MarkdownMerge.Render(Lines(shown).Trim('\n'), project.Styles));
+
+        static (string, int) Look(RtfDocument document) => (document.ToMarkdown(), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code))));
     }
 
     public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => writer.LastExchange(project, item.Id);
@@ -250,6 +269,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
 
         var state = StateFrom(project, item.Title, article);
         var body = Lines(article.Body).Trim('\n');
+        var shown = Lines(article.Shown).Trim('\n');
         VerifyCharacters(state.Synopsis);
         var known = project.Definitions.Keywords;
         List<string> created = [.. state.Keywords.Where(n => !known.Any(k => k.Title == n))];
@@ -266,7 +286,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
             var content = plan.Read(DataFile(item, "content.rtf"));
             if (body.Length > 0 || content is not null)
             {
-                WritePage(project, plan, item.Id, body, content ?? Template(project, plan, null, PageTemplates));
+                WritePage(project, plan, item.Id, shown, content ?? Template(project, plan, null, PageTemplates));
             }
 
             if (state.Synopsis != project.ReadSynopsis(item))

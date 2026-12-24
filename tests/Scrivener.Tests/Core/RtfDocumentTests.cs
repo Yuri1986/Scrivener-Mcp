@@ -62,12 +62,34 @@ public class RtfDocumentTests
         using var files = new TestProject();
         var styles = files.Open().Styles;
 
-        var markdown = RtfDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "content.rtf")), n => styles.IsBlockQuote(ids[n])).ToMarkdown();
+        var markdown = RtfDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "content.rtf")), styles.Resolver(ids)).ToMarkdown();
 
         Assert.Contains("\n\n> Kto płynie nocą, ten słyszy własne myśli.\n\nAla", markdown, StringComparison.Ordinal);
         Assert.Equal("> a\n>\n> b\n\nc", RtfDocument.Parse(
-            Encoding.Latin1.GetBytes(Header + @"<$Scr_Ps::0>a\par b<!$Scr_Ps::0>\par c}"), _ => true).ToMarkdown());
+            Encoding.Latin1.GetBytes(Header + @"<$Scr_Ps::0>a\par b<!$Scr_Ps::0>\par c}"), _ => StyleRole.Quote).ToMarkdown());
     }
+
+    /// <summary>Pliki zapisane przez Scrivenera: styl otwarty na końcu poprzedniego akapitu, tabela, obraz i oba style kodu.</summary>
+    [Theory]
+    [InlineData("artykul", "# Nagłówek\n\n> [!note] Callout\n>\n> Treść calloutu ^blok-1\n\n%% komentarz")]
+    [InlineData("elementy", " – `tym` – w swoim środku.\n\n```\nPierwsze zdanie Code Block.\n\nDrugie zdanie Code Block.\n```\n\n| Sprawdzenie jeden | Sprawdzenie **bold** dwa |\n| --- | --- |\n| Sprawdzenie trzy | Sprawdzenie cztery |\n\nZwykłe zdanie")]
+    public void ToMarkdown_ReadsFilesSavedByScrivener(string name, string expected)
+    {
+        var directory = Path.Combine(TestProject.FixturesDirectory, "style", "zapis");
+        using var files = new TestProject();
+        var ids = StyleSheet.ParseIds(File.ReadAllBytes(Path.Combine(directory, name + ".styles")));
+
+        var markdown = RtfDocument.Parse(File.ReadAllBytes(Path.Combine(directory, name + ".rtf")), files.Open().Styles.Resolver(ids)).ToMarkdown();
+
+        Assert.Contains(expected, markdown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(StyleRole.Quote, "przed\n\n> a\n>\n> b\n\npo")]
+    [InlineData(StyleRole.Code, "przed\n\n```\na\nb\n```\n\npo")]
+    public void StyleOpenedAtTheEndOfParagraph_BelongsToTheNextOne(StyleRole role, string expected) =>
+        Assert.Equal(expected, RtfDocument.Parse(
+            Encoding.Latin1.GetBytes(Header + @"przed<$Scr_Ps::0>\par a\par b<!$Scr_Ps::0>\par po}"), _ => role).ToMarkdown());
 
     [Fact]
     public void ToMarkdown_KeepsSpacesOutsideEmphasisAndMergesRuns() =>

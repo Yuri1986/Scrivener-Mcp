@@ -105,3 +105,17 @@ Po imporcie z części 2 (krok 1). Przed każdym poleceniem zapisu zamknij Scriv
 5. Zmień coś w artykule, a w nowej rozmowie zapytaj o stan serwera. Oczekiwane: Claude sam mówi, że jest zmiana do pobrania z wiki.
 6. Poproś o nową synopsę powiązanego dokumentu. Oczekiwane: Claude przypomina o wiki i proponuje przeniesienie.
 7. Zrób próbną kompilację manuskryptu. Oczekiwane: nie ma w niej dokumentów z folderu „Wiki”.
+
+## Etap 7, część 4: wygląd artykułów
+
+Na kopii projektu testowego i kopii wiki `wikilinks`, z zamkniętym Scrivenerem przy każdym zapisie.
+
+1. „Zaimportuj artykuły o Borysie i Grodzie Żmijowym”. Oczekiwane: Claude mówi, że „Alę” można odświeżyć.
+2. „Odśwież dokumenty z wiki”. Otwórz „Alę”. Oczekiwane: klikalne „Borys”, „grodu” i „Gród Żmijowy”, a `[[Nieistniejący]]` jako tekst;
+   „Callout” pogrubiony w cytacie; blok kodu czcionką Consolas, bez ogrodzenia.
+3. Kliknij link „grodu”. Oczekiwane: Scrivener otwiera „Gród Żmijowy”.
+4. Zmień jedno słowo w akapicie z linkami i jedno w bloku kodu, zamknij projekt i poproś o podgląd zmian dla wiki.
+   Oczekiwane: tylko te dwa słowa; w podglądzie linki mają składnię `[[…]]`, a kod język `dataview`.
+5. Dopisz w wiki do dowolnego powiązanego artykułu tabelę i pobierz zmianę:
+   `| Kto | Gdzie |`, `| --- | --- |`, `| [[Borys]] | [[Gród Żmijowy\|gród]] |`. Oczekiwane: tabela z klikalnymi linkami w komórkach.
+6. Zmień w Scrivenerze jedno słowo w innym akapicie tych dokumentów i zamknij projekt. Oczekiwane: podgląd push pokazuje tylko to słowo.

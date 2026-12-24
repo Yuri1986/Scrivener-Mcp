@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using Scrivener.Core;
 
 namespace Scrivener.Wiki;
@@ -15,6 +17,15 @@ public interface IWikiDialect
     /// <summary>Linki do artykułów w kolejności wystąpienia; bez osadzeń, adresów internetowych i kodu.</summary>
     IReadOnlyList<WikiLink> FindLinks(string body);
 
+    /// <summary>Zastępuje te same linki, które znajduje <see cref="FindLinks"/>. <paramref name="replace"/> dostaje link i jego zapis; <c>null</c> = bez zmian.</summary>
+    string ReplaceLinks(string body, Func<WikiLink, string, string?> replace);
+
+    /// <summary>Ten sam link z innym tekstem.</summary>
+    string WithText(string source, string text);
+
+    /// <summary>Zapis nowego linku do artykułu <paramref name="target"/>.</summary>
+    string Write(string target, string text, string fromPath, IReadOnlyList<string> articles);
+
     /// <summary>Tagi wpisane w treści, bez znaku <c>#</c>. Tagi z front-matter są wspólne dla wszystkich dialektów.</summary>
     IReadOnlyList<string> FindTags(string body);
 
@@ -25,6 +36,23 @@ public interface IWikiDialect
 public static class WikiDialects
 {
     private static readonly IWikiDialect[] All = [new MarkdownDialect(), new WikilinksDialect()];
+
+    internal static string Replace(string body, IEnumerable<(Match Match, WikiLink Link)> links, Func<WikiLink, string, string?> replace)
+    {
+        var result = new StringBuilder();
+        var position = 0;
+        foreach (var (match, link) in links.OrderBy(l => l.Match.Index))
+        {
+            var source = body.Substring(match.Index, match.Length);
+            if (match.Index >= position && replace(link, source) is { } text)
+            {
+                result.Append(body, position, match.Index - position).Append(text);
+                position = match.Index + match.Length;
+            }
+        }
+
+        return result.Append(body, position, body.Length - position).ToString();
+    }
 
     public static IWikiDialect Get(string name) =>
         All.FirstOrDefault(d => string.Equals(d.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
