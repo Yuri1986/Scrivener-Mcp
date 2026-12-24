@@ -23,7 +23,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         "undo_last_change", "unlink", "update_page",
     ];
 
-    private static readonly string[] NewKeywords = ["świeży trop"];
+    private static readonly string[] NewKeywords = ["fresh trope ż"];
 
     private static readonly string[] AdditiveTools = ["add_keywords", "append_note", "create_page", "export_to_wiki", "import_from_wiki"];
 
@@ -58,7 +58,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
                 ["SCRIVENERMCP_CheckForUpdates"] = checkForUpdates ? "true" : "false",
                 // Invalid update settings must not stop the server or its tools. The server will not check such a channel over the network.
                 ["SCRIVENERMCP_UpdateChannel"] = "unknown",
-                ["SCRIVENERMCP_GitHubToken"] = "secret żeton",
+                ["SCRIVENERMCP_GitHubToken"] = "secret token ż",
             },
         }),
         cancellationToken: TestContext.Current.CancellationToken);
@@ -152,22 +152,22 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [Fact]
     public async Task WritingTools_ChangeProjectAndUndo()
     {
-        var (text, isError) = await Call("set_synopsis", new() { ["document"] = TestProject.Scene2, ["text"] = "Nowa źrenica" });
+        var (text, isError) = await Call("set_synopsis", new() { ["document"] = TestProject.Scene2, ["text"] = "New źrenica" });
         Assert.False(isError, text);
         (text, isError) = await Call("add_keywords", new() { ["document"] = TestProject.Scene2, ["keywords"] = NewKeywords });
         Assert.False(isError, text);
-        Assert.Contains("\"createdKeywords\":[\"świeży trop\"]", text, StringComparison.Ordinal);
+        Assert.Contains("\"createdKeywords\":[\"fresh trope ż\"]", text, StringComparison.Ordinal);
 
         (text, _) = await Call("get_metadata", new() { ["document"] = TestProject.Scene2 });
-        Assert.Contains("Nowa źrenica", text, StringComparison.Ordinal);
-        Assert.Contains("świeży trop", text, StringComparison.Ordinal);
+        Assert.Contains("New źrenica", text, StringComparison.Ordinal);
+        Assert.Contains("fresh trope ż", text, StringComparison.Ordinal);
         (text, _) = await Call("server_status");
         Assert.Contains("add_keywords", text, StringComparison.Ordinal);
 
         (text, isError) = await Call("undo_last_change");
         Assert.False(isError, text);
         (text, _) = await Call("get_metadata", new() { ["document"] = TestProject.Scene2 });
-        Assert.DoesNotContain("świeży trop", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("fresh trope ż", text, StringComparison.Ordinal);
     }
 
     [Fact]

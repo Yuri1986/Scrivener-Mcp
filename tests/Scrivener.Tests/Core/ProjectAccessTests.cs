@@ -23,7 +23,7 @@ public sealed class ProjectAccessTests : IDisposable
 
         Assert.Equal(files.DirectoryPath, access.Authorize(files.DirectoryPath));
         Assert.Throws<ScrivenerException>(() => access.Authorize(Path.Combine(files.Root, "..", "other.scriv")));
-        Assert.Throws<ScrivenerException>(() => access.Authorize(files.Root + "-sąsiad"));
+        Assert.Throws<ScrivenerException>(() => access.Authorize(files.Root + "-neighbor ą"));
         Assert.Throws<ScrivenerException>(() => new ProjectAccess(new ServerOptions(), new FakeProcessDetector(false)).Authorize(files.DirectoryPath));
     }
 

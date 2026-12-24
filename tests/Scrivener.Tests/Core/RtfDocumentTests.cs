@@ -71,11 +71,11 @@ public class RtfDocumentTests
 
     /// <summary>Files saved by Scrivener: a style opened at the end of the previous paragraph, a table, an image and both code styles.</summary>
     [Theory]
-    [InlineData("artykul", "# Nagłówek\n\n> [!note] Callout\n>\n> Treść calloutu ^blok-1\n\n%% komentarz")]
-    [InlineData("elementy", " – `tym` – w swoim środku.\n\n```\nPierwsze zdanie Code Block.\n\nDrugie zdanie Code Block.\n```\n\n| Sprawdzenie jeden | Sprawdzenie **bold** dwa |\n| --- | --- |\n| Sprawdzenie trzy | Sprawdzenie cztery |\n\n![image]\n\nZwykłe zdanie")]
+    [InlineData("article", "# Nagłówek\n\n> [!note] Callout\n>\n> Treść calloutu ^blok-1\n\n%% komentarz")]
+    [InlineData("elements", " – `tym` – w swoim środku.\n\n```\nPierwsze zdanie Code Block.\n\nDrugie zdanie Code Block.\n```\n\n| Sprawdzenie jeden | Sprawdzenie **bold** dwa |\n| --- | --- |\n| Sprawdzenie trzy | Sprawdzenie cztery |\n\n![image]\n\nZwykłe zdanie")]
     public void ToMarkdown_ReadsFilesSavedByScrivener(string name, string expected)
     {
-        var directory = Path.Combine(TestProject.FixturesDirectory, "style", "zapis");
+        var directory = Path.Combine(TestProject.FixturesDirectory, "style", "saved");
         using var files = new TestProject();
         var ids = StyleSheet.ParseIds(File.ReadAllBytes(Path.Combine(directory, name + ".styles")));
 
@@ -106,7 +106,7 @@ public class RtfDocumentTests
 
     [Theory]
     [InlineData("plain text")]
-    [InlineData(@"{\rtf1 ucięty")]
+    [InlineData(@"{\rtf1 truncated ż")]
     public void Parse_BrokenFile_Throws(string content) =>
         Assert.Throws<InvalidDataException>(() => RtfDocument.Parse(Encoding.UTF8.GetBytes(content)));
 }

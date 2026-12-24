@@ -13,7 +13,7 @@ public sealed class TestProject : IDisposable
 
     public TestProject()
     {
-        Root = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Źródła żółte " + Guid.NewGuid().ToString("N"));
+        Root = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Sources Źż " + Guid.NewGuid().ToString("N"));
         DirectoryPath = Path.Combine(Root, "Przykład Testowy.scriv");
         var source = Path.Combine(FixturesDirectory, "Przykład Testowy.scriv");
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))

@@ -86,7 +86,7 @@ public sealed class IntegrityCheckTests : IDisposable
 
     [Theory]
     [InlineData("content.rtf", "")]
-    [InlineData("notes.rtf", "{\\rtf1 ucięty")]
+    [InlineData("notes.rtf", "{\\rtf1 truncated ż")]
     [InlineData("content.comments", "<Comments><Comment>")]
     [InlineData("synopsis.txt", null)]
     public void UnreadableFile(string name, string? content)

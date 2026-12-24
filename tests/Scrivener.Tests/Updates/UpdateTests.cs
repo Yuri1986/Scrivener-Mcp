@@ -246,7 +246,7 @@ public sealed class UpdateTests : IDisposable
             Assert.DoesNotContain(secret, error.ToString(), StringComparison.Ordinal);
         }
 
-        var invalid = await Assert.ThrowsAsync<ScrivenerException>(() => CreateUpdater(token: "secret\nżółte").FindLatestAsync(ReleaseKind.Stable, Token));
+        var invalid = await Assert.ThrowsAsync<ScrivenerException>(() => CreateUpdater(token: "secret\nż").FindLatestAsync(ReleaseKind.Stable, Token));
         Assert.DoesNotContain("secret", invalid.ToString(), StringComparison.Ordinal);
 
         gitHub.Status = HttpStatusCode.NotFound;

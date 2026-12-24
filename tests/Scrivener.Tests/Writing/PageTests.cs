@@ -82,15 +82,15 @@ public sealed class PageTests : IDisposable
     [Fact]
     public void Update_ReplacesContentAndStyles()
     {
-        var id = editor.CreatePage(project, "a", "# Tytuł", null).Id;
-        Assert.Null(editor.UpdatePage(project, id, "# Tytuł\n", overwrite: false).Entry);
+        var id = editor.CreatePage(project, "a", "# Title ł", null).Id;
+        Assert.Null(editor.UpdatePage(project, id, "# Title ł\n", overwrite: false).Entry);
 
-        Assert.NotNull(editor.UpdatePage(project, id, "bez stylów", overwrite: false).Entry);
-        Assert.Equal("bez stylów", Read(id));
+        Assert.NotNull(editor.UpdatePage(project, id, "no styles ó", overwrite: false).Entry);
+        Assert.Equal("no styles ó", Read(id));
         Assert.False(File.Exists(files.DataFile(id, "content.styles")));
 
         writer.UndoLast(project);
-        Assert.Equal("# Tytuł", Read(id));
+        Assert.Equal("# Title ł", Read(id));
         // An undone version must not pass for the server's last write.
         Assert.NotNull(editor.UpdatePage(project, id, "third", overwrite: false).Entry);
     }

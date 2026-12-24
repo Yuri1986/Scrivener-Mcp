@@ -8,7 +8,7 @@ namespace Scrivener.Tests.Core;
 public sealed class MarkdownMergeTests : IDisposable
 {
     private const string Source =
-        "\n# Tytuł #\nFirst paragraph.\nSecond line _in italics_.\n\n\n* star\n* second\n  continuation\n  * głęboko\n\n> quote\n>\n> second\n\n```\ncode\n\n  code 2\n```\n1) one\n1) two\n\nThe end.";
+        "\n# Title ł #\nFirst paragraph.\nSecond line _in italics_.\n\n\n* star\n* second\n  continuation\n  * deep ę\n\n> quote\n>\n> second\n\n```\ncode\n\n  code 2\n```\n1) one\n1) two\n\nThe end.";
 
     private readonly TestProject files = new();
     private readonly StyleSheet styles;
@@ -35,7 +35,7 @@ public sealed class MarkdownMergeTests : IDisposable
     {
         string[] lines =
         [
-            "", "", "paragraph", "paragraph", "# Nagłówek", "### Third", "* item", "- item", "    - głębiej", "  1. number", "3) number", "> quote", ">",
+            "", "", "paragraph", "paragraph", "# Heading ł", "### Third", "* item", "- item", "    - deeper ę", "  1. number", "3) number", "> quote", ">",
             "```", "~~~", "---", "| a | b |", "|---|:-:|", "| `x` |", "`code` in text", "<div>", "  indented", "**bold** and _italics_", "star \\* and * loose", "[[Ala|link]] ![[embed]]", "- ", "\ttab",
         ];
         var random = new Random(11);
@@ -54,7 +54,7 @@ public sealed class MarkdownMergeTests : IDisposable
     [Theory]
     [InlineData("First paragraph.", "First changed paragraph.")]
     [InlineData("* second\n  continuation", "* another")]
-    [InlineData("  * głęboko", "  * głębiej")]
+    [InlineData("  * deep ę", "  * deeper ę")]
     [InlineData("The end.", "The end **bold**.")]
     [InlineData("> second", "> third")]
     public void ChangedParagraph_LeavesTheRestUntouched(string old, string changed)
@@ -78,7 +78,7 @@ public sealed class MarkdownMergeTests : IDisposable
     [Fact]
     public void Result_AlwaysRendersAsTheDocument()
     {
-        string[] lines = ["paragraph", "second *in italics*", "# Nagłówek", "* item", "    * głębiej", "1. number", "> quote", "[[Ala]]", ""];
+        string[] lines = ["paragraph", "second *in italics*", "# Heading ł", "* item", "    * deeper ę", "1. number", "> quote", "[[Ala]]", ""];
         var random = new Random(5);
         for (var round = 0; round < 1500; round++)
         {

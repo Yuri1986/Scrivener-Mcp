@@ -22,12 +22,12 @@ public sealed class MarkdownTests : IDisposable
 
     [Theory]
     [InlineData("Zażółć **gęślą** *jaźń* and ***oba***. 🙂")]
-    [InlineData("# Tytuł\n\nParagraph\n\n## Subtitle with *italics*")]
+    [InlineData("# Title ł\n\nParagraph\n\n## Subtitle with *italics*")]
     [InlineData("> quote **strong**\n>\n> second\n\nafter the quote")]
     [InlineData("- a\n- b\n    - c\n    - d\n- e")]
-    [InlineData("3. three\n4. four\n    1. one\n    2. two\n5. pięć")]
+    [InlineData("3. three\n4. four\n    1. one\n    2. two\n5. five ęć")]
     [InlineData("[page ż](https://example.com/ąę_(x)) and [scene](scrivlnk://021E7A6D-B6AC-4B12-926C-90E27256A828)")]
-    [InlineData("[artykuł](characters/ala.md), [[Ala|alias]], ![[map.png]], ![picture](https://example.com/a.png)")]
+    [InlineData("[article ł](characters/ala.md), [[Ala|alias]], ![[map.png]], ![picture](https://example.com/a.png)")]
     [InlineData("### No style in the project")]
     [InlineData("| a | b |\n| --- | --- |\n| 1 *x* | `k` \\| ż |")]
     [InlineData("before\n\n| a |\n| --- |\n\n| b |\n| --- |\n|  |\n\n- after")]
@@ -55,7 +55,7 @@ public sealed class MarkdownTests : IDisposable
     public void Markdown_IsNormalized(string markdown, string expected) => Assert.Equal(expected, RoundTrip(markdown));
 
     [Fact]
-    public void MissingStyles_KeepHeadingAndQuoteAsText() => Assert.Equal("# Tytuł\n\n> quote", RoundTrip("# Tytuł\n> quote", StyleSheet.Empty));
+    public void MissingStyles_KeepHeadingAndQuoteAsText() => Assert.Equal("# Title ł\n\n> quote", RoundTrip("# Title ł\n> quote", StyleSheet.Empty));
 
     [Fact]
     public void MissingCodeStyle_KeepsFence() => Assert.Equal("```sql\ncode *x*\n\n  more\n```\n\nb", RoundTrip("```sql\ncode *x*\n\n  more\n```\nb", StyleSheet.Empty));
@@ -69,7 +69,7 @@ public sealed class MarkdownTests : IDisposable
         var scrivener = Encoding.Latin1.GetString(original);
 
         // The template already has its own lists, which must not be duplicated.
-        var (bytes, used) = RtfWriter.FromMarkdown("# Świt\n- a\n- b\n\nx\n1. c\n2. d\n\n> quote", original, styles);
+        var (bytes, used) = RtfWriter.FromMarkdown("# Dawn Ś\n- a\n- b\n\nx\n1. c\n2. d\n\n> quote", original, styles);
         var rtf = Encoding.Latin1.GetString(bytes);
 
         Assert.Equal(File.ReadAllText(Path.Combine(directory, "content.styles")), Encoding.ASCII.GetString(used!));
