@@ -41,7 +41,8 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
             o.WikiDialect,
             wiki.Warnings(),
             session.Current is { } opened ? [.. writer.History(opened).TakeLast(5).Select(ChangeSummary.From)] : [],
-            services.GetService<UpdateMonitor>()?.Notice);
+            services.GetService<UpdateMonitor>()?.Notice,
+            services.GetService<UpdateMonitor>()?.Failure);
     });
 
     [McpServerTool(Name = "project_overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -146,4 +147,5 @@ public sealed record ServerStatus(
     string WikiDialect,
     IReadOnlyList<string> WikiWarnings,
     IReadOnlyList<ChangeSummary> RecentChanges,
-    string? Update);
+    string? Update,
+    string? UpdateCheckError);

@@ -277,6 +277,24 @@ public sealed class UpdateTests : IDisposable
         Assert.Null(monitor.Notice);
     }
 
+    [Fact]
+    public async Task Monitor_KeepsReasonOfFailedCheckUntilNextSuccess()
+    {
+        gitHub.Add("1.1.0");
+        using var monitor = new UpdateMonitor(CreateUpdater(), Options.Create(new ServerOptions()), NullLogger<UpdateMonitor>.Instance);
+        Assert.Null(monitor.Failure);
+
+        gitHub.Status = HttpStatusCode.NotFound;
+        await Assert.ThrowsAsync<ScrivenerException>(() => monitor.CheckAsync(Token));
+        Assert.Contains("GitHubToken", monitor.Failure, StringComparison.Ordinal);
+        Assert.Null(monitor.Notice);
+
+        gitHub.Status = HttpStatusCode.OK;
+        await monitor.CheckAsync(Token);
+        Assert.Null(monitor.Failure);
+        Assert.NotNull(monitor.Notice);
+    }
+
     [Theory]
     [InlineData("1.2.0-rc.1", "spoza kanału")]
     [InlineData("0.9.0", "nie jest nowsza")]

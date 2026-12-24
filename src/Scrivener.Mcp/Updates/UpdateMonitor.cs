@@ -13,7 +13,11 @@ internal sealed partial class UpdateMonitor(Updater updater, IOptions<ServerOpti
     private const int MaxNotesChars = 1500;
 
     private volatile Release? latest;
+    private volatile string? failure;
     private int announced = 1;
+
+    /// <summary>Why the last check failed; <c>null</c> when it succeeded or has not finished yet.</summary>
+    public string? Failure => failure;
 
     /// <summary>Informacja o nowej wersji; <c>null</c>, gdy nie ma czego proponować.</summary>
     public string? Notice => latest is { } release && updater.ShouldOffer(release) ? Describe(release) : null;
@@ -23,7 +27,17 @@ internal sealed partial class UpdateMonitor(Updater updater, IOptions<ServerOpti
 
     public async Task CheckAsync(CancellationToken cancellationToken)
     {
-        latest = await updater.FindLatestAsync(ReleaseVersion.ParseChannel(options.Value.UpdateChannel), cancellationToken).ConfigureAwait(false);
+        try
+        {
+            latest = await updater.FindLatestAsync(ReleaseVersion.ParseChannel(options.Value.UpdateChannel), cancellationToken).ConfigureAwait(false);
+            failure = null;
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            failure = e.Message;
+            throw;
+        }
+
         Volatile.Write(ref announced, 0);
     }
 
