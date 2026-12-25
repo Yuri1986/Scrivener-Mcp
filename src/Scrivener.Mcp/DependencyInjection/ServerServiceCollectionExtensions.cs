@@ -21,6 +21,7 @@ using Scrivener.Wiki.Dialects.Services;
 using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Storage.Services;
+using Scrivener.Wiki.Synchronization.Abstractions;
 using Scrivener.Wiki.Synchronization.Services;
 
 namespace Scrivener.Mcp.DependencyInjection;
@@ -89,6 +90,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<PageEditor>();
         services.AddSingleton<ArticleEditor>();
         services.AddSingleton<WikiExchange>();
+        services.AddSingleton<IArticleDifferences, ArticleDifferences>();
         services.AddSingleton<WikiSync>();
 
         return services;

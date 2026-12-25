@@ -14,6 +14,11 @@ public enum WriteOperation
     PullFromWiki,
     ExportToWiki,
     PushToWiki,
+
+    /// <summary>Not written any more; the name stays readable in the journals of versions up to 1.0.0-rc.2.</summary>
     SaveWikiConflict,
+
+    /// <summary>Writes one common version to both sides, from the author's choice for each difference.</summary>
+    ResolveDifferences,
     UnlinkFromWiki,
 }

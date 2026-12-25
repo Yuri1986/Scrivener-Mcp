@@ -120,7 +120,14 @@ public sealed class ArticleEditor
     public IEnumerable<WikiState> Exchanges(ScrivenerProject project, BinderItem item) => _history.Exchanges(project, item.Id);
 
     /// <summary>Replaces the content, synopsis and keywords of a document with those of the article. The server does not change the title.</summary>
-    public PageResult PullArticle(ScrivenerProject project, BinderItem item, ArticleContent article)
+    public PageResult PullArticle(ScrivenerProject project, BinderItem item, ArticleContent article) =>
+        WriteArticle(project, item, article, "pull_from_wiki", WriteOperation.PullFromWiki);
+
+    /// <summary>Writes one common version to both sides, after the author has chosen a side for each difference.</summary>
+    public PageResult ResolveArticle(ScrivenerProject project, BinderItem item, ArticleContent article) =>
+        WriteArticle(project, item, article, "resolve_differences", WriteOperation.ResolveDifferences);
+
+    private PageResult WriteArticle(ScrivenerProject project, BinderItem item, ArticleContent article, string tool, WriteOperation operation)
     {
         if (project.ReadComments(item).Count > 0)
         {
@@ -135,7 +142,7 @@ public sealed class ArticleEditor
         List<string> created = [.. state.Keywords.Where(n => !known.Any(k => k.Title == n))];
         created.ForEach(n => _text.VerifyCharacters(n));
         var before = project.ReadContent(item).ToMarkdown();
-        var request = new ChangeRequest("pull_from_wiki", WriteOperation.PullFromWiki, item.Id, item.Path, "wiki article", before, body, state);
+        var request = new ChangeRequest(tool, operation, item.Id, item.Path, "wiki article", before, body, state);
         var entry = _plans.Write(project, request, plan =>
         {
             var scrivx = Path.GetFileName(project.ScrivxPath);
@@ -164,11 +171,6 @@ public sealed class ArticleEditor
         project,
         new ChangeRequest("push_to_wiki", WriteOperation.PushToWiki, item.Id, item.Path, "wiki article", before, after, _states.Current(project, item, wikiPath, after)),
         plan => plan.Write(WikiPaths.Prefix + wikiPath, content));
-
-    /// <summary>Saves the version from Scrivener next to the article. Changes neither side.</summary>
-    public ChangeEntry? SaveConflict(ScrivenerProject project, BinderItem item, string tool, string path, string article) => _plans.Write(
-        project, new ChangeRequest(tool, WriteOperation.SaveWikiConflict, item.Id, item.Path, "conflict copy", "", article),
-        plan => plan.Write(WikiPaths.Prefix + path, Encoding.UTF8.GetBytes(article)));
 
     private ChangeEntry? EditLink(
         ScrivenerProject project, BinderItem item, string tool, WriteOperation operation, string? link, string wikiPath, byte[]? content, WikiState? state)

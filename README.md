@@ -33,6 +33,7 @@ The server uses no API keys and makes no network connections by default. The onl
 | `import_from_wiki`, `export_to_wiki`, `unlink` | a document from an article, a new article from a document outside the manuscript, removing a link |
 | `link_status` | state of the links: in sync, to pull, to push, conflict, broken |
 | `pull_from_wiki`, `push_to_wiki` | updating a linked pair; push shows a preview first, and a conflict overwrites nothing |
+| `resolve_differences` | a numbered list of the differences between a document and its article; writes the version you chose for each one to both sides |
 | `undo_last_change` | undoes the last change written by the server |
 | `install_update` | installs a newer version of the server; exists only with `CheckForUpdates=true` |
 

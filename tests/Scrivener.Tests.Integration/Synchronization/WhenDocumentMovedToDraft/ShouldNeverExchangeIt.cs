@@ -27,7 +27,7 @@ public sealed class ShouldNeverExchangeIt : WikiExchangeTestBase
         await Assert.That(State(id)).IsEqualTo(LinkState.Broken);
         await Refused("in the manuscript", () => Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Discard));
         await Refused("in the manuscript", () => Sync.Pull(Opened, Store, id, OtherSideChanges.Discard));
-        foreach (var operation in new[] { WriteOperation.PushToWiki, WriteOperation.SaveWikiConflict, WriteOperation.PullFromWiki })
+        foreach (var operation in new[] { WriteOperation.PushToWiki, WriteOperation.ResolveDifferences, WriteOperation.PullFromWiki })
         {
             await Refused("outside the manuscript", () => Writer.Apply(
                 Opened, new ChangeRequest("test", operation, id, "", "", null, null), p => p.Write(WikiPaths.Prefix + Ala, [65])));

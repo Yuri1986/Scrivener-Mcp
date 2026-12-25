@@ -55,7 +55,7 @@ public sealed class ChangeStore
 
     /// <summary>Pages are changed only by the one who created them; a pull also changes documents that an article was made from.</summary>
     public bool IsServerPage(WriteOperation operation, string id) => Effective().Any(e => e.DocumentId == id
-        && (operation == WriteOperation.PullFromWiki
+        && (operation is WriteOperation.PullFromWiki or WriteOperation.ResolveDifferences
             ? e.Operation is WriteOperation.ImportFromWiki or WriteOperation.ExportToWiki
             : e.Operation == WriteOperation.CreatePage));
 

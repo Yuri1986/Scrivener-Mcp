@@ -105,7 +105,7 @@ public sealed class WikiExchangeTools
 
     [McpServerTool(Name = "pull_from_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Updates a linked document from its wiki article: content, synopsis and keywords. Give document or all=true. " +
-        "When both sides have changed, it overwrites nothing, only saves the version from Scrivener next to the article and shows the difference." + Requirements)]
+        "When both sides have changed, it overwrites nothing and shows the difference; then use resolve_differences." + Requirements)]
     public string Pull(
         [Description(DocumentDescription)] string? document = null,
         [Description("true = all documents whose article has changed or whose look can be refreshed")] bool all = false,
@@ -154,6 +154,76 @@ public sealed class WikiExchangeTools
             var result = _sync.Push(project, store, document, confirm ? PushStep.Write : PushStep.Preview, force ? OtherSideChanges.Discard : OtherSideChanges.Protect);
             return confirm ? Describe(result) : _pager.Page(Text(result), page, _options.Value.MaxResultChars);
         });
+
+    [McpServerTool(Name = "resolve_differences", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("Settles the differences between a linked document and its wiki article one by one. Call it first with the document alone: it writes nothing and returns " +
+        "a numbered list with both versions of each place, and the version of the list. Show the author the whole list and ask which side to keep for each number. " +
+        "Never choose for them: sometimes the wiki is current, sometimes Scrivener. Then call it again with version and every number in fromWiki or fromScrivener; " +
+        "one common version is written to both sides." + Requirements)]
+    public string Resolve(
+        [Description(DocumentDescription)] string document,
+        [Description("Version of the list that the author has seen; empty = only list the differences")] string? version = null,
+        [Description("Numbers for which the author keeps the version from the wiki")] int[]? fromWiki = null,
+        [Description("Numbers for which the author keeps the version from Scrivener")] int[]? fromScrivener = null,
+        [Description("Page number of the list, from 1")] int page = 1) => Use((project, store) =>
+    {
+        int[] wiki = fromWiki ?? [], scrivener = fromScrivener ?? [];
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return wiki.Length + scrivener.Length > 0
+                ? throw new ScrivenerException("Give the version of the list that the author has seen. Call without numbers to get the list.")
+                : _pager.Page(Text(_sync.Compare(project, store, document)), page, _options.Value.MaxResultChars);
+        }
+
+        if (wiki.Intersect(scrivener).ToList() is { Count: > 0 } both)
+        {
+            throw new ScrivenerException($"Both sides were chosen for: {string.Join(", ", both)}.");
+        }
+
+        var choices = wiki.Distinct().ToDictionary(n => n, _ => ArticleSide.Wiki);
+        foreach (var number in scrivener)
+        {
+            choices[number] = ArticleSide.Scrivener;
+        }
+
+        return Describe(_sync.Resolve(project, store, document, version.Trim(), choices));
+    });
+
+    private static string Text(ArticleComparison comparison)
+    {
+        var status = comparison.Status;
+        var text = new StringBuilder($"{status.Document} ↔ {status.WikiPath}\n");
+        if (status.State == LinkState.Synced)
+        {
+            return text.Append("There are no differences.").ToString();
+        }
+
+        text.Append("Version of the list: ").Append(comparison.Version).Append('\n').Append(comparison.Differences.Count == 0
+            ? "Both sides changed in the same way. Call again with this version and no numbers to record that."
+            : $"Differences: {comparison.Differences.Count}. Nothing was written. Ask the author which side to keep for each.");
+        foreach (var difference in comparison.Differences)
+        {
+            var place = difference.Part switch
+            {
+                ArticlePart.Content => difference.Heading.Length > 0 ? $"content, under “{difference.Heading}”" : "content",
+                ArticlePart.Title => "title",
+                ArticlePart.Synopsis => "synopsis",
+                _ => "keywords",
+            };
+            var changed = difference.ChangedIn switch
+            {
+                ChangedIn.Wiki => "changed in the wiki",
+                ChangedIn.Scrivener => "changed in Scrivener",
+                _ => "changed on both sides",
+            };
+            text.Append("\n\n## ").Append(difference.Number).Append(". ").Append(place).Append(" (").Append(changed).Append(")\n")
+                .Append("Wiki: ").Append(Shown(difference.Wiki)).Append("\nScrivener: ").Append(Shown(difference.Scrivener));
+        }
+
+        return text.ToString();
+
+        static string Shown(string version) => version.Length == 0 ? "(nothing)" : version.Contains('\n', StringComparison.Ordinal) ? "\n" + version : version;
+    }
 
     private string Describe(SyncResult result) => Shortened(Text(result));
 

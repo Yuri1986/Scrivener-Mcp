@@ -26,7 +26,7 @@ public sealed class ForLinkedPair : WikiExchangeTestBase
         await Assert.That(reminder.Pending(Opened)).Contains("to pull from the wiki: 1");
 
         await EditDocument(id, "Drugi wiersz", "Line from Scrivener");
-        await Assert.That(reminder.For(Opened, id)).Contains("different changes");
+        await Assert.That(reminder.For(Opened, id)).Contains("resolve_differences");
 
         Directory.Delete(Root, recursive: true);
         await Assert.That(reminder.For(Opened, id)).Contains("Could not check");

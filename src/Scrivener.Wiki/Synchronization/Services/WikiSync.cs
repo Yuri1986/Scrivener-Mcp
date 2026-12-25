@@ -1,9 +1,9 @@
-using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Text.Abstractions;
@@ -13,6 +13,7 @@ using Scrivener.Core.Writing.Services;
 using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Storage.Models;
+using Scrivener.Wiki.Synchronization.Abstractions;
 using Scrivener.Wiki.Synchronization.Models;
 
 
@@ -31,8 +32,9 @@ public sealed partial class WikiSync
     private readonly IWikiPaths _paths;
     private readonly IPolishMarkers _markers;
     private readonly IArticleStates _states;
+    private readonly IArticleDifferences _differences;
 
-    public WikiSync(ArticleEditor editor, TimeProvider clock, IMarkdownMerge merge, ITextDiff diff, IWikiPaths paths, IPolishMarkers markers, IArticleStates states)
+    public WikiSync(ArticleEditor editor, TimeProvider clock, IMarkdownMerge merge, ITextDiff diff, IWikiPaths paths, IPolishMarkers markers, IArticleStates states, IArticleDifferences differences)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);
@@ -41,6 +43,7 @@ public sealed partial class WikiSync
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(markers);
         ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(differences);
 
         _editor = editor;
         _clock = clock;
@@ -49,6 +52,7 @@ public sealed partial class WikiSync
         _paths = paths;
         _markers = markers;
         _states = states;
+        _differences = differences;
     }
 
     private sealed record Pair(LinkStatus Status, BinderItem Item, WikiArticle Article, WikiState Last, ArticleView View);
@@ -113,7 +117,7 @@ public sealed partial class WikiSync
 
         if (!force && status.State == LinkState.Conflict)
         {
-            return SaveConflict(project, store, item, article, last, view, "pull_from_wiki");
+            return Conflict(project, item, article, last, view);
         }
 
         if (!force && status.State == LinkState.Push)
@@ -122,16 +126,8 @@ public sealed partial class WikiSync
                 $"Only the document “{item.Title}” has changed, and a pull would discard those changes. Use push_to_wiki or, with the author's consent, force=true.");
         }
 
-        // The document shows an image with a missing file literally, so that also takes a place from the article.
-        var content = project.ReadContent(item);
-        if (content.ImageCount > 0 && content.ImageCount + view.CountImages(content.PlainText) > view.CountImages(last.Article))
-        {
-            throw new ScrivenerException($"Document “{item.Title}” has an image inserted in Scrivener, and replacing the content would remove it.");
-        }
-
-        var linked = article.WithLink(project.Identifier, item.Id, _clock.GetUtcNow());
-        _editor.PullArticle(project, item, new ArticleContent(
-            article.Path, article.Body, view.Show(Lines(article.Body)), article.Summary, article.Tags, article.Unlinked, linked.ToBytes(), view.Image));
+        DemandNoOwnImages(project, item, last, view);
+        _editor.PullArticle(project, item, Content(project, item, article, view));
         if (status.State == LinkState.Synced)
         {
             return new SyncResult("refreshed the look of the document; the content did not change", item.Path, article.Path, "");
@@ -164,7 +160,7 @@ public sealed partial class WikiSync
 
         if (!force && confirm && status.State == LinkState.Conflict)
         {
-            return SaveConflict(project, store, item, article, last, view, "push_to_wiki");
+            return Conflict(project, item, article, last, view);
         }
 
         var updated = FromDocument(project, item, article, last, view, force || status.State == LinkState.Conflict);
@@ -182,6 +178,83 @@ public sealed partial class WikiSync
         _editor.PushArticle(project, item, article.Path, article.Unlinked, updated.Unlinked, linked.ToBytes());
         return new SyncResult("written to the wiki", item.Path, article.Path, difference);
     }
+
+    /// <summary>Everything in which the two sides differ, numbered, for the author to choose from. Writes nothing.</summary>
+    public ArticleComparison Compare(ScrivenerProject project, IWikiStore store, string document)
+    {
+        var item = Linked(project, document);
+        var (status, _, article, last, view) = Verified(project, store, item);
+        var mine = FromDocument(project, item, article, last, view, force: false);
+        return new ArticleComparison(status, Version(article, mine), status.State == LinkState.Synced ? [] : _differences.Between(article, mine, last));
+    }
+
+    /// <summary>Writes one common version to both sides. <paramref name="choices"/> says for each difference which side the author keeps.</summary>
+    /// <param name="project">Project.</param>
+    /// <param name="store">Wiki.</param>
+    /// <param name="document">Linked document.</param>
+    /// <param name="version"><see cref="ArticleComparison.Version"/> of the comparison the author has seen.</param>
+    /// <param name="choices">A side for every number of that comparison.</param>
+    public SyncResult Resolve(
+        ScrivenerProject project, IWikiStore store, string document, string version, IReadOnlyDictionary<int, ArticleSide> choices)
+    {
+        var item = Linked(project, document);
+        var (status, _, article, last, view) = Verified(project, store, item);
+        if (status.State == LinkState.Synced)
+        {
+            return new SyncResult("no change: both sides match", item.Path, article.Path, "");
+        }
+
+        var mine = FromDocument(project, item, article, last, view, force: false);
+        if (version != Version(article, mine))
+        {
+            throw new ScrivenerException("The article or the document has changed since that list. Show the author the current differences and ask again.");
+        }
+
+        var numbers = _differences.Between(article, mine, last).Select(d => d.Number).ToList();
+        if (numbers.Except(choices.Keys).ToList() is { Count: > 0 } missing)
+        {
+            throw new ScrivenerException($"No side was chosen for: {string.Join(", ", missing)}. Ask the author about every difference.");
+        }
+
+        if (choices.Keys.Except(numbers).ToList() is { Count: > 0 } unknown)
+        {
+            throw new ScrivenerException($"There is no difference with the number: {string.Join(", ", unknown)}.");
+        }
+
+        var merged = _differences.Merge(article, mine, last, choices);
+        var difference = _diff.Render(article.Unlinked, merged.Unlinked);
+        if (merged.Unlinked == mine.Unlinked)
+        {
+            // The document already has this version, so it does not need to be written.
+            _editor.PushArticle(
+                project, item, article.Path, article.Unlinked, merged.Unlinked, merged.WithLink(project.Identifier, item.Id, _clock.GetUtcNow()).ToBytes());
+        }
+        else
+        {
+            DemandNoOwnImages(project, item, last, view);
+            var shown = new LinkedArticles(project, store, _merge).View(article.Path, merged.Body);
+            _editor.ResolveArticle(project, item, Content(project, item, merged, shown));
+        }
+
+        return new SyncResult("written; both sides now have the same version", item.Path, article.Path, difference);
+    }
+
+    /// <summary>The document shows an image with a missing file literally, so that also takes a place from the article.</summary>
+    private static void DemandNoOwnImages(ScrivenerProject project, BinderItem item, WikiState last, ArticleView view)
+    {
+        var content = project.ReadContent(item);
+        if (content.ImageCount > 0 && content.ImageCount + view.CountImages(content.PlainText) > view.CountImages(last.Article))
+        {
+            throw new ScrivenerException($"Document “{item.Title}” has an image inserted in Scrivener, and replacing the content would remove it.");
+        }
+    }
+
+    private ArticleContent Content(ScrivenerProject project, BinderItem item, WikiArticle article, ArticleView view) => new(
+        article.Path, article.Body, view.Show(Lines(article.Body)), article.Summary, article.Tags, article.Unlinked,
+        article.WithLink(project.Identifier, item.Id, _clock.GetUtcNow()).ToBytes(), view.Image);
+
+    private static string Version(WikiArticle article, WikiArticle mine) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{article.Unlinked}\0{mine.Unlinked}")))[..12];
 
     private static BinderItem Linked(ScrivenerProject project, string document)
     {
@@ -301,22 +374,13 @@ public sealed partial class WikiSync
             SameNames(keywords, article.Tags) ? null : keywords);
     }
 
-    private SyncResult SaveConflict(ScrivenerProject project, IWikiStore store, BinderItem item, WikiArticle article, WikiState last, ArticleView view, string tool)
+    private SyncResult Conflict(ScrivenerProject project, BinderItem item, WikiArticle article, WikiState last, ArticleView view)
     {
-        var mine = FromDocument(project, item, article, last, view, force: true).WithoutLink().Text;
-        var name = article.Path[..^WikiPaths.Extension.Length] + WritePolicy.ConflictMark;
-        var existing = store.List().FirstOrDefault(p => p.StartsWith(name, StringComparison.OrdinalIgnoreCase) && store.Read(p).Text == mine);
-        var path = existing ?? $"{name}{_clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}{WikiPaths.Extension}";
-        if (existing is null)
-        {
-            _editor.SaveConflict(project, item, tool, path, mine);
-        }
-
+        var mine = FromDocument(project, item, article, last, view, force: false);
         return new SyncResult(
-            $"CONFLICT: both sides have changed, so nothing was overwritten. The version from Scrivener is in {path}. " +
-            "Show the author the difference (wiki → Scrivener). Once they decide: pull_from_wiki with force=true keeps the version from the wiki, " +
-            "and push_to_wiki with confirm=true and force=true keeps the version from Scrivener.",
-            item.Path, article.Path, _diff.Render(article.Unlinked, mine.ReplaceLineEndings("\n")));
+            "CONFLICT: both sides have changed, so nothing was overwritten. Neither side is right by default. " +
+            "List the differences with resolve_differences and ask the author which side to keep for each.",
+            item.Path, article.Path, _diff.Render(article.Unlinked, mine.Unlinked));
     }
 
     private static string Lines(string text) => text.ReplaceLineEndings("\n");

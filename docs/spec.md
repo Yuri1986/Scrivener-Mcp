@@ -80,8 +80,10 @@ backup. A write interrupted by the server stopping is rolled back before the nex
 - `link_status` says for each linked pair: in sync, to pull, to push, conflict or broken. Links survive moving the
   project to another folder.
 - `pull_from_wiki` updates the document from the article. `push_to_wiki` shows a diff first and writes only with
-  `confirm=true`. When both sides changed, nothing is overwritten unless forced, and the other side is kept as a
-  conflict copy.
+  `confirm=true`. When both sides changed, nothing is overwritten or written unless forced.
+- `resolve_differences` lists the differences between the two sides with a number, both versions and the side that
+  changed. The author chooses a side for each, and one common version is written to both sides in one transaction. It is
+  refused when a choice is missing or when either side has changed since the list.
 - Paragraphs the author did not change keep their original Markdown on the way back.
 - A document moved into the Draft folder is never exchanged again.
 

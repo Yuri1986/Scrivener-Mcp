@@ -66,6 +66,7 @@ var mcp = builder.Services
     .AddMcpServer(o => o.ServerInstructions =
         "The wiki and the project do not sync by themselves. After every change to a linked document or article, also one made with another tool, " +
         "tell the author that the other side has the old version and suggest transferring the change: pull_from_wiki from the wiki to the project, push_to_wiki the other way. " +
+        "When both sides have changed, neither is right by default: list the differences with resolve_differences and ask the author which side to keep for each one. " +
         "When a tool result has a reminder field, pass it on to the author.")
     .WithStdioServerTransport()
     .WithToolsFromAssembly(serializerOptions: toolJsonOptions);
