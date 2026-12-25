@@ -12,16 +12,6 @@ Every exception to SOLID needs the author's approval before the code is written 
 
 The code below was written before the rules in `CLAUDE.md` were adopted (2026-12-25). It is neither approved nor a model for new code. Each entry stays here until it is either changed to follow the rule or moved to the table above with the author's approval. Don't add entries: new code follows the rules.
 
-### Static classes with behaviour
-
-`CLAUDE.md` allows static classes only for the entry point, constants, syntax-only extension methods, parsing factories on a value object and statics a framework requires. These classes hold logic that callers can't replace in tests.
-
-| Group | Classes | What following the rule would take |
-| --- | --- | --- |
-| File system access | `SharedFile`, `PathGuard`, `WikiPaths`, `AtomicFileWriter.Retry` | An injected file-system abstraction, so that tests need no real files and retries need no real waiting (`Thread.Sleep`). |
-
-`PolishMarkers` and `BinderItemTypes` hold only constants and are allowed.
-
 ### Dependencies created in place
 
 | Class | What it creates | What following the rule would take |

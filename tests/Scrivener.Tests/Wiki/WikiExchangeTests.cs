@@ -582,7 +582,7 @@ public sealed class WikiExchangeTests : IDisposable
     private sealed class FailingWriter : IFileWriter
     {
         private readonly int _failingWrite;
-        private readonly AtomicFileWriter _inner = new();
+        private readonly AtomicFileWriter _inner = new(TestParts.Retry);
         private int _count;
 
         public FailingWriter(int failingWrite)

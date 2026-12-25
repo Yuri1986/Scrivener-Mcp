@@ -1,4 +1,4 @@
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Services;
 
@@ -9,11 +9,13 @@ public sealed class ChangePlan
 {
     private readonly Func<string, string> _locate;
     private readonly IDocsChecksum _checksum;
+    private readonly ISharedFileReader _files;
     private readonly Dictionary<string, byte[]?> _original = [];
     private readonly Dictionary<string, byte[]?> _planned = [];
 
-    internal ChangePlan(Func<string, string> locate, IDocsChecksum checksum)
+    internal ChangePlan(Func<string, string> locate, IDocsChecksum checksum, ISharedFileReader files)
     {
+        _files = files;
         _locate = locate;
         _checksum = checksum;
     }
@@ -28,7 +30,7 @@ public sealed class ChangePlan
         }
 
         var full = _locate(path);
-        content = File.Exists(full) ? SharedFile.ReadAllBytes(full) : null;
+        content = File.Exists(full) ? _files.ReadAllBytes(full) : null;
         _original[path] = content;
         _planned[path] = content;
         return content;

@@ -10,6 +10,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 
 using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.IO.Services;
 using Scrivener.Mcp.DependencyInjection;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Services;
@@ -19,7 +20,7 @@ using Scrivener.Mcp.Updates.Services;
 
 // Updating from a terminal works without MCP and regardless of the settings.
 var preloader = new AssemblyPreloader();
-var updaters = new UpdaterFactory(new UpdateInstallerFactory(new ExeVersionReader(), new ExeRunner()));
+var updaters = new UpdaterFactory(new UpdateInstallerFactory(new ExeVersionReader(new SharedFileReader()), new ExeRunner(), new FileRetry(new ThreadPause())));
 var command = new UpdateCommand(args, new UpdateSettings(), updaters, preloader);
 if (command.IsRequested)
 {

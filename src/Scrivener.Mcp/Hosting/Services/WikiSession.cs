@@ -2,7 +2,7 @@ using Microsoft.Extensions.Options;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Storage.Abstractions;
@@ -17,18 +17,21 @@ public sealed class WikiSession
     private readonly IWikiStoreFactory _stores;
     private readonly IWikiDialects _dialects;
     private readonly IToolGuard _guard;
+    private readonly IPathGuard _paths;
 
-    public WikiSession(IOptions<ServerOptions> options, IWikiStoreFactory stores, IWikiDialects dialects, IToolGuard guard)
+    public WikiSession(IOptions<ServerOptions> options, IWikiStoreFactory stores, IWikiDialects dialects, IToolGuard guard, IPathGuard paths)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(dialects);
         ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(paths);
 
         _options = options;
         _stores = stores;
         _dialects = dialects;
         _guard = guard;
+        _paths = paths;
     }
 
     public T Use<T>(Func<IWikiStore, T> operation) => _guard.Run(() =>
@@ -54,7 +57,7 @@ public sealed class WikiSession
             warnings.Add(e.Message);
         }
 
-        if (PathGuard.IsSynchronized(Path.GetFullPath(root)))
+        if (_paths.IsSynchronized(Path.GetFullPath(root)))
         {
             warnings.Add("The wiki lies in a synced folder (OneDrive or Dropbox). Syncing may create its own conflict copies.");
         }

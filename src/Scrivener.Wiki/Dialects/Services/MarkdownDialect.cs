@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
 
@@ -12,14 +12,17 @@ public sealed partial class MarkdownDialect : IWikiDialect
 {
     private readonly ICodeMask _mask;
     private readonly ILinkReplacer _replacer;
+    private readonly IWikiPaths _paths;
 
-    public MarkdownDialect(ICodeMask mask, ILinkReplacer replacer)
+    public MarkdownDialect(ICodeMask mask, ILinkReplacer replacer, IWikiPaths paths)
     {
         ArgumentNullException.ThrowIfNull(mask);
         ArgumentNullException.ThrowIfNull(replacer);
+        ArgumentNullException.ThrowIfNull(paths);
 
         _mask = mask;
         _replacer = replacer;
+        _paths = paths;
     }
 
     private const string Syntax =
@@ -53,8 +56,8 @@ public sealed partial class MarkdownDialect : IWikiDialect
     internal static IEnumerable<LinkMatch> Matches(string masked) =>
         LinkPattern().Matches(masked).Select(Read).Where(l => l.Link.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && IsLocal(l.Link));
 
-    internal static IEnumerable<LinkMatch> ImageMatches(string masked) =>
-        ImagePattern().Matches(masked).Select(Read).Where(l => WikiPaths.IsImage(l.Link.Target) && IsLocal(l.Link));
+    internal IEnumerable<LinkMatch> ImageMatches(string masked) =>
+        ImagePattern().Matches(masked).Select(Read).Where(l => _paths.IsImage(l.Link.Target) && IsLocal(l.Link));
 
     private static LinkMatch Read(Match match) => new(match, new WikiLink(
         TargetPath(match.Groups["angle"].Success ? match.Groups["angle"].Value : match.Groups["plain"].Value), match.Groups["text"].Value));

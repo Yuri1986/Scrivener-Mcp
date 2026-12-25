@@ -3,7 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -13,12 +13,15 @@ namespace Scrivener.Core.Writing.Services;
 internal sealed class ChangeJournal
 {
     private readonly string _path;
+    private readonly ISharedFileReader _files;
 
-    public ChangeJournal(string path)
+    public ChangeJournal(string path, ISharedFileReader files)
     {
         ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(files);
 
         _path = path;
+        _files = files;
     }
 
     public static readonly JsonSerializerOptions Json = new()
@@ -52,7 +55,7 @@ internal sealed class ChangeJournal
         }
 
         var entries = new List<ChangeEntry>();
-        foreach (var line in Encoding.UTF8.GetString(SharedFile.ReadAllBytes(_path)).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var line in Encoding.UTF8.GetString(_files.ReadAllBytes(_path)).Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             try
             {

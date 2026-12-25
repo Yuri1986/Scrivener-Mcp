@@ -1,14 +1,15 @@
+using Scrivener.Core.IO.Abstractions;
 namespace Scrivener.Core.IO.Services;
 
 /// <summary>
 /// Reads files without locking out other processes (Scrivener, OneDrive, antivirus):
 /// always <see cref="FileShare.ReadWrite"/> | <see cref="FileShare.Delete"/>.
 /// </summary>
-public static class SharedFile
+public sealed class SharedFileReader : ISharedFileReader
 {
     public const FileShare ReadShare = FileShare.ReadWrite | FileShare.Delete;
 
-    public static FileStream OpenRead(string path) =>
+    public FileStream OpenRead(string path) =>
         new(path, new FileStreamOptions
         {
             Mode = FileMode.Open,
@@ -17,7 +18,7 @@ public static class SharedFile
             Options = FileOptions.SequentialScan,
         });
 
-    public static byte[] ReadAllBytes(string path)
+    public byte[] ReadAllBytes(string path)
     {
         using var stream = OpenRead(path);
         using var buffer = new MemoryStream();

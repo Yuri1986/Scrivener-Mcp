@@ -1,5 +1,5 @@
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Models;
+using Scrivener.Core.Text.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
@@ -96,5 +96,5 @@ public sealed class MarkdownMergeTests : IDisposable
     [Fact]
     public void PolishMarkers_AreComparedInEnglish() => Assert.Equal(
         "a ![image] [Annotation: x]\n[^1]: Footnote: y\n[^2]: Comment: z\n![obraz](a.png) Przypis: stays",
-        PolishMarkers.ToEnglish("a ![obraz] [Adnotacja: x]\n[^1]: Przypis: y\n[^2]: Komentarz: z\n![obraz](a.png) Przypis: stays"));
+        new PolishMarkers().ToEnglish("a ![obraz] [Adnotacja: x]\n[^1]: Przypis: y\n[^2]: Komentarz: z\n![obraz](a.png) Przypis: stays"));
 }

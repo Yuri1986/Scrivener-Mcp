@@ -1,12 +1,22 @@
 using System.Text.RegularExpressions;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.IO.Abstractions;
 
 namespace Scrivener.Core.IO.Services;
 
 /// <summary>The only way from a path to a wiki file: <c>.md</c> articles and, read-only, images inside the wiki directory.</summary>
-public static partial class WikiPaths
+public sealed partial class WikiPaths : IWikiPaths
 {
+    private readonly IPathGuard _guard;
+
+    public WikiPaths(IPathGuard guard)
+    {
+        ArgumentNullException.ThrowIfNull(guard);
+
+        _guard = guard;
+    }
+
     public const string Extension = ".md";
 
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg"];
@@ -15,7 +25,7 @@ public static partial class WikiPaths
     public const string Prefix = "wiki:";
 
     /// <summary>Relative path with <c>/</c> separators and the <c>.md</c> extension.</summary>
-    public static string Normalize(string path)
+    public string Normalize(string path)
     {
         var relative = path.Trim().Replace('\\', '/');
         if (!relative.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
@@ -26,7 +36,7 @@ public static partial class WikiPaths
         return Checked(relative, path);
     }
 
-    public static bool IsImage(string path) => ImageExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+    public bool IsImage(string path) => ImageExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
 
     private static string Checked(string relative, string path)
     {
@@ -37,7 +47,7 @@ public static partial class WikiPaths
     }
 
     /// <summary>Checks the names of a new file: they must work on Windows, whatever system the server runs on.</summary>
-    public static string ForNewFile(string path)
+    public string ForNewFile(string path)
     {
         var relative = Normalize(path);
         return relative.Split('/').Any(s => ForbiddenCharacters().IsMatch(s) || s != s.Trim() || s.EndsWith('.') || ReservedName().IsMatch(s))
@@ -46,25 +56,25 @@ public static partial class WikiPaths
     }
 
     /// <summary>File name made from a title; a hyphen replaces forbidden characters.</summary>
-    public static string FileName(string title)
+    public string FileName(string title)
     {
         var name = ForbiddenCharacters().Replace(title, "-").Trim().TrimStart('.').TrimEnd('.', ' ');
         return (name.Length == 0 || ReservedName().IsMatch(name) ? "_" + name : name) + Extension;
     }
 
     /// <summary>Full path of a file. Rejects everything that lies outside <paramref name="root"/> after resolving links.</summary>
-    public static string Locate(string root, string relative) => Resolve(root, Normalize(relative));
+    public string Locate(string root, string relative) => Resolve(root, Normalize(relative));
 
     /// <summary>Full path of an image, with the same restrictions as for an article.</summary>
-    public static string LocateImage(string root, string relative) => IsImage(relative)
+    public string LocateImage(string root, string relative) => IsImage(relative)
         ? Resolve(root, Checked(relative, relative))
         : throw new ScrivenerException($"This is not a PNG or JPEG image: “{relative}”.");
 
-    private static string Resolve(string root, string relative)
+    private string Resolve(string root, string relative)
     {
         var top = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var full = Path.GetFullPath(Path.Combine([top, .. relative.Split('/')]));
-        return PathGuard.IsInside(full, top) && PathGuard.IsReallyInside(full, top)
+        return _guard.IsInside(full, top) && _guard.IsReallyInside(full, top)
             ? full
             : throw new ScrivenerException($"The file lies outside the wiki directory: “{relative}”.");
     }

@@ -22,18 +22,21 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
     private readonly IMarkdownParser _markdown;
     private readonly ITextDiff _diff;
     private readonly IRtfWriter _writer;
+    private readonly IPolishMarkers _markers;
 
-    public MarkdownMerge(IRtfDocumentReader rtf, IMarkdownParser markdown, ITextDiff diff, IRtfWriter writer)
+    public MarkdownMerge(IRtfDocumentReader rtf, IMarkdownParser markdown, ITextDiff diff, IRtfWriter writer, IPolishMarkers markers)
     {
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(markdown);
         ArgumentNullException.ThrowIfNull(diff);
         ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(markers);
 
         _rtf = rtf;
         _markdown = markdown;
         _diff = diff;
         _writer = writer;
+        _markers = markers;
     }
 
     public string Apply(
@@ -44,7 +47,7 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
         var shown = Shown(target, view, styles);
         var source = Paragraphs(markdown, view, styles);
         var newLine = markdown.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var pieces = _diff.Compare([.. source.Select(s => PolishMarkers.ToEnglish(s.Rendered))], [.. shown.Select(PolishMarkers.ToEnglish)]);
+        var pieces = _diff.Compare([.. source.Select(s => _markers.ToEnglish(s.Rendered))], [.. shown.Select(_markers.ToEnglish)]);
 
         var output = new StringBuilder(source.Count > 0 ? markdown[..source[0].Start] : "");
         MarkdownLine? previous = null;

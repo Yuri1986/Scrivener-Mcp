@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
@@ -23,18 +24,21 @@ public sealed partial class WritePolicy
     private readonly ProjectAccess _access;
     private readonly IRtfDocumentReader _rtf;
     private readonly IFrontMatter _frontMatter;
+    private readonly IWikiPaths _wikiPaths;
 
-    public WritePolicy(ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter)
+    public WritePolicy(ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(frontMatter);
+        ArgumentNullException.ThrowIfNull(wikiPaths);
 
         _options = options;
         _access = access;
         _rtf = rtf;
         _frontMatter = frontMatter;
+        _wikiPaths = wikiPaths;
     }
 
     /// <summary>Part of a file name that identifies a conflict copy.</summary>
@@ -99,7 +103,7 @@ public sealed partial class WritePolicy
             throw Denied("WikiRoot is not configured");
         }
 
-        WikiPaths.Locate(_options.WikiRoot, change.Path[WikiPaths.Prefix.Length..]);
+        _wikiPaths.Locate(_options.WikiRoot, change.Path[WikiPaths.Prefix.Length..]);
         if (change.After is null)
         {
             throw Denied("the server does not delete wiki articles");

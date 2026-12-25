@@ -1,6 +1,7 @@
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
@@ -12,14 +13,17 @@ public sealed class ProjectAccess
 {
     private readonly ServerOptions _options;
     private readonly IScrivenerProcessDetector _processes;
+    private readonly IPathGuard _paths;
 
-    public ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes)
+    public ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes, IPathGuard paths)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(processes);
+        ArgumentNullException.ThrowIfNull(paths);
 
         _options = options;
         _processes = processes;
+        _paths = paths;
     }
 
     /// <summary>Returns the full path if, after resolving links, it lies in one of the <c>ProjectRoots</c>.</summary>
@@ -31,7 +35,7 @@ public sealed class ProjectAccess
         }
 
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        return !_options.ProjectRoots.Any(root => PathGuard.IsReallyInside(full, root))
+        return !_options.ProjectRoots.Any(root => _paths.IsReallyInside(full, root))
             ? throw new ScrivenerException($"The path lies outside ProjectRoots: {full}")
             : full;
     }
@@ -71,10 +75,10 @@ public sealed class ProjectAccess
         };
 
     /// <summary>Warnings about the project's surroundings; none of them blocks reading.</summary>
-    public static IReadOnlyList<string> GetWarnings(string projectDirectory)
+    public IReadOnlyList<string> GetWarnings(string projectDirectory)
     {
         var warnings = new List<string>();
-        if (PathGuard.IsSynchronized(projectDirectory))
+        if (_paths.IsSynchronized(projectDirectory))
         {
             warnings.Add("The project lies in a synced folder (OneDrive or Dropbox). Syncing may create conflict copies.");
         }

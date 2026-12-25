@@ -6,7 +6,6 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.IO.Services;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Updates.Models;
 using Scrivener.Mcp.Updates.Services;
@@ -257,7 +256,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         }
         finally
         {
-            AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
+            TestParts.Retry.Run(() => Directory.Delete(directory, recursive: true));
         }
     }
 
@@ -273,14 +272,14 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 
             // The same exe with another version of the same length in its resource. It only has to be read, not started.
             var content = await File.ReadAllBytesAsync(exe, TestContext.Current.CancellationToken);
-            var current = new ExeVersionReader().Read(exe)!;
+            var current = new ExeVersionReader(TestParts.Files).Read(exe)!;
             var key = Encoding.Unicode.GetBytes("ProductVersion\0");
             var changed = content.AsSpan().IndexOf([.. key, .. Encoding.Unicode.GetBytes("\0" + current)]);
             changed = changed >= 0 ? changed + key.Length + 2 : content.AsSpan().IndexOf([.. key, .. Encoding.Unicode.GetBytes(current)]) + key.Length;
             Encoding.Unicode.GetBytes("7.0.1+".PadRight(current.Length, '0')).CopyTo(content, changed);
             var next = Path.Combine(directory, "ScrivenerMcp.previous.exe");
             await File.WriteAllBytesAsync(next, content, TestContext.Current.CancellationToken);
-            Assert.StartsWith("7.0.1+", new ExeVersionReader().Read(next), StringComparison.Ordinal);
+            Assert.StartsWith("7.0.1+", new ExeVersionReader(TestParts.Files).Read(next), StringComparison.Ordinal);
 
             await using var running = await Connect(checkForUpdates: true, exe);
             Assert.DoesNotContain("already installed", await Status(), StringComparison.Ordinal);
@@ -297,7 +296,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         }
         finally
         {
-            AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
+            TestParts.Retry.Run(() => Directory.Delete(directory, recursive: true));
         }
     }
 
@@ -317,7 +316,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
             }
 
             var version = ReleaseVersion.Parse((await RunCommand(PublishedExe, "--version")).Output);
-            var installer = new UpdateInstallerFactory(new ExeVersionReader(), new ExeRunner()).ForPublishedExe(exe);
+            var installer = new UpdateInstallerFactory(new ExeVersionReader(TestParts.Files), new ExeRunner(), TestParts.Retry).ForPublishedExe(exe);
             await Assert.ThrowsAsync<ScrivenerException>(() =>
                 installer.InstallAsync(version with { Major = 99 }, package.ToArray(), TestContext.Current.CancellationToken));
             Assert.Equal("old version", await File.ReadAllTextAsync(exe, TestContext.Current.CancellationToken));
@@ -328,7 +327,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         }
         finally
         {
-            AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
+            TestParts.Retry.Run(() => Directory.Delete(directory, recursive: true));
         }
     }
 

@@ -1,7 +1,7 @@
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Abstractions;
@@ -19,16 +19,19 @@ public sealed class IntegrityCheck : IIntegrityCheck
     private readonly IRtfDocumentReader _rtf;
     private readonly ITextStatistics _statistics;
     private readonly IDocsChecksum _checksum;
+    private readonly ISharedFileReader _files;
 
-    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum)
+    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum, ISharedFileReader files)
     {
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(statistics);
         ArgumentNullException.ThrowIfNull(checksum);
+        ArgumentNullException.ThrowIfNull(files);
 
         _rtf = rtf;
         _statistics = statistics;
         _checksum = checksum;
+        _files = files;
     }
 
     public IReadOnlyList<IntegrityProblem> Run(ScrivenerProject project)
@@ -75,7 +78,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
         }
     }
 
-    private static void CheckDocument(ScrivenerProject project, BinderItem item, string data, List<IntegrityProblem> problems)
+    private void CheckDocument(ScrivenerProject project, BinderItem item, string data, List<IntegrityProblem> problems)
     {
         var directory = Path.Combine(data, item.Id);
         if (!Directory.Exists(directory))
@@ -97,7 +100,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
         {
             try
             {
-                StrictUtf8.GetString(SharedFile.ReadAllBytes(synopsis));
+                StrictUtf8.GetString(_files.ReadAllBytes(synopsis));
             }
             catch (Exception e) when (e is DecoderFallbackException or IOException or UnauthorizedAccessException)
             {
@@ -133,7 +136,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
                 {
                     Error(problems, $"{Name(item)}: the file {parts[1]} is missing, although Scrivener saved it.");
                 }
-                else if (!string.Equals(_checksum.Sha1(SharedFile.ReadAllBytes(path)), expected, StringComparison.OrdinalIgnoreCase))
+                else if (!string.Equals(_checksum.Sha1(_files.ReadAllBytes(path)), expected, StringComparison.OrdinalIgnoreCase))
                 {
                     Warning(problems, $"{Name(item)}: the checksum of {parts[1]} differs from the one in docs.checksum. Another program or a sync changed it.");
                 }
@@ -150,7 +153,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
         var path = Path.Combine(data, "docs.checksum");
         try
         {
-            if (File.Exists(path) && _checksum.Parse(SharedFile.ReadAllBytes(path)) is { } entries)
+            if (File.Exists(path) && _checksum.Parse(_files.ReadAllBytes(path)) is { } entries)
             {
                 return entries;
             }
@@ -192,7 +195,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
     {
         try
         {
-            if (File.Exists(path) && _rtf.Read(SharedFile.ReadAllBytes(path)).PlainText is { Length: > 0 } text)
+            if (File.Exists(path) && _rtf.Read(_files.ReadAllBytes(path)).PlainText is { Length: > 0 } text)
             {
                 var start = _statistics.Sentences(text).First();
                 return $" The content ({_statistics.CountWords(text)} words) begins with: “{(start.Length > 120 ? start[..120] + "…" : start)}”";

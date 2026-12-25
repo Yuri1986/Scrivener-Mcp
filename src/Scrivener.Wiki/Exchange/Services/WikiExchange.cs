@@ -1,7 +1,7 @@
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Text.Abstractions;
@@ -21,20 +21,23 @@ public sealed partial class WikiExchange
     private readonly IMarkdownMerge _merge;
     private readonly IYamlText _yaml;
     private readonly IWikiArticleReader _articles;
+    private readonly IWikiPaths _paths;
 
-    public WikiExchange(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge, IYamlText yaml, IWikiArticleReader articles)
+    public WikiExchange(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge, IYamlText yaml, IWikiArticleReader articles, IWikiPaths paths)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(merge);
         ArgumentNullException.ThrowIfNull(yaml);
         ArgumentNullException.ThrowIfNull(articles);
+        ArgumentNullException.ThrowIfNull(paths);
 
         _editor = editor;
         _clock = clock;
         _merge = merge;
         _yaml = yaml;
         _articles = articles;
+        _paths = paths;
     }
 
     /// <summary>Creates a document from an article and links the two.</summary>
@@ -78,7 +81,7 @@ public sealed partial class WikiExchange
             throw new ScrivenerException($"“{item.Title}” is already linked to the article {current}.");
         }
 
-        var target = WikiPaths.ForNewFile(string.IsNullOrWhiteSpace(path) ? WikiPaths.FileName(item.Title) : path);
+        var target = _paths.ForNewFile(string.IsNullOrWhiteSpace(path) ? _paths.FileName(item.Title) : path);
         if (store.Exists(target))
         {
             throw new ScrivenerException($"The article {target} already exists. Give another path or import it with import_from_wiki.");

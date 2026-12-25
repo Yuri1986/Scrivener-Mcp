@@ -33,8 +33,11 @@ public sealed class ProjectWriter
     private readonly IRtfDocumentReader _rtf;
     private readonly IScrivxParser _scrivx;
     private readonly IDocsChecksum _checksum;
+    private readonly ISharedFileReader _shared;
+    private readonly IPathGuard _guard;
+    private readonly IWikiPaths _wikiPaths;
 
-    public ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files, TimeProvider clock, ISearchIndex searchIndex, IRtfDocumentReader rtf, IScrivxParser scrivx, IDocsChecksum checksum)
+    public ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files, TimeProvider clock, ISearchIndex searchIndex, IRtfDocumentReader rtf, IScrivxParser scrivx, IDocsChecksum checksum, ISharedFileReader shared, IPathGuard guard, IWikiPaths wikiPaths)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(policy);
@@ -44,6 +47,9 @@ public sealed class ProjectWriter
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(scrivx);
         ArgumentNullException.ThrowIfNull(checksum);
+        ArgumentNullException.ThrowIfNull(shared);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(wikiPaths);
 
         _options = options;
         _policy = policy;
@@ -53,6 +59,9 @@ public sealed class ProjectWriter
         _rtf = rtf;
         _scrivx = scrivx;
         _checksum = checksum;
+        _shared = shared;
+        _guard = guard;
+        _wikiPaths = wikiPaths;
     }
 
     public static string DefaultBackupDirectory => Path.Combine(
@@ -66,7 +75,7 @@ public sealed class ProjectWriter
         using var exclusive = store.Lock();
         RecoverInterrupted(project, store);
 
-        var changePlan = new ChangePlan(path => FullPath(project, path), _checksum);
+        var changePlan = new ChangePlan(path => FullPath(project, path), _checksum, _shared);
         plan(changePlan);
         var changes = changePlan.GetChanges();
         if (changes.Count == 0)
@@ -126,7 +135,7 @@ public sealed class ProjectWriter
 
         // An undo is the same change read backwards, so the same policy applies to it.
         var scrivxName = Path.GetFileName(project.ScrivxPath);
-        var now = SharedFile.ReadAllBytes(project.ScrivxPath);
+        var now = _shared.ReadAllBytes(project.ScrivxPath);
         var then = changes.Find(c => c.Path == scrivxName)?.After ?? now;
         var (restored, written) = (_scrivx.Parse(then), _scrivx.Parse(now));
         _policy.Demand(
@@ -185,7 +194,7 @@ public sealed class ProjectWriter
     private ChangeEntry Commit(ScrivenerProject project, ChangeStore store, IReadOnlyList<FileChange> changes, ChangeEntry entry)
     {
         var missingBefore = MissingDirectories(project);
-        store.SaveBackup(entry, changes, Path.GetFileName(project.ScrivxPath), SharedFile.ReadAllBytes(project.ScrivxPath));
+        store.SaveBackup(entry, changes, Path.GetFileName(project.ScrivxPath), _shared.ReadAllBytes(project.ScrivxPath));
         try
         {
             // Final check right before writing: the plan was made a moment earlier.
@@ -305,7 +314,7 @@ public sealed class ProjectWriter
             }
         }
 
-        var written = _scrivx.Parse(SharedFile.ReadAllBytes(project.ScrivxPath));
+        var written = _scrivx.Parse(_shared.ReadAllBytes(project.ScrivxPath));
         if (written.Items.GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
         {
             throw new ScrivenerException("After the write, the binder has duplicate UUIDs.");
@@ -319,7 +328,7 @@ public sealed class ProjectWriter
 
     /// <summary>Items without a data directory. Main folders never have one and a git clone loses empty ones, so only the increase counts.</summary>
     private HashSet<string> MissingDirectories(ScrivenerProject project) =>
-        [.. _scrivx.Parse(SharedFile.ReadAllBytes(project.ScrivxPath)).Items.Select(i => i.Id)
+        [.. _scrivx.Parse(_shared.ReadAllBytes(project.ScrivxPath)).Items.Select(i => i.Id)
             .Where(id => !Directory.Exists(FullPath(project, $"Files/Data/{id}")))];
 
     private void Set(string path, byte[]? content)
@@ -362,10 +371,10 @@ public sealed class ProjectWriter
     {
         var root = Path.GetFullPath(string.IsNullOrWhiteSpace(_options.BackupDirectory) ? DefaultBackupDirectory : _options.BackupDirectory);
         // In the wiki, backups of articles would show up as articles.
-        return PathGuard.IsInside(root, project.DirectoryPath)
-            || (!string.IsNullOrWhiteSpace(_options.WikiRoot) && PathGuard.IsInside(root, Path.GetFullPath(_options.WikiRoot)))
+        return _guard.IsInside(root, project.DirectoryPath)
+            || (!string.IsNullOrWhiteSpace(_options.WikiRoot) && _guard.IsInside(root, Path.GetFullPath(_options.WikiRoot)))
             ? throw new ScrivenerException("BackupDirectory lies inside the project or the wiki. Set a directory outside them.")
-            : new ChangeStore(root, project.Name, project.Identifier);
+            : new ChangeStore(root, project.Name, project.Identifier, _shared);
     }
 
     private string FullPath(ScrivenerProject project, string relative)
@@ -374,10 +383,10 @@ public sealed class ProjectWriter
             ? Path.Combine([project.DirectoryPath, .. relative.Split('/')])
             : string.IsNullOrWhiteSpace(_options.WikiRoot)
             ? throw new ScrivenerException("This change concerns the wiki, but WikiRoot is not set.")
-            : WikiPaths.Locate(_options.WikiRoot, relative[WikiPaths.Prefix.Length..]);
+            : _wikiPaths.Locate(_options.WikiRoot, relative[WikiPaths.Prefix.Length..]);
     }
 
-    private static byte[]? ReadOrNull(string path) => File.Exists(path) ? SharedFile.ReadAllBytes(path) : null;
+    private byte[]? ReadOrNull(string path) => File.Exists(path) ? _shared.ReadAllBytes(path) : null;
 
     private static string? Hash(byte[]? content) => content is null ? null : Convert.ToHexStringLower(SHA256.HashData(content));
 
@@ -385,9 +394,11 @@ public sealed class ProjectWriter
     private sealed class ChangeStore
     {
         private readonly string _directory;
+        private readonly ISharedFileReader _files;
 
-        public ChangeStore(string root, string projectName, string identifier)
+        public ChangeStore(string root, string projectName, string identifier, ISharedFileReader files)
         {
+            _files = files;
             // The identifier comes from a file, so before it becomes part of a path it must prove to be a GUID.
             var key = Guid.TryParseExact(identifier, "D", out var guid)
                 ? guid.ToString("D")[..8]
@@ -395,7 +406,7 @@ public sealed class ProjectWriter
             // Renaming a project must not cut it off from its history.
             _directory = (Directory.Exists(root) ? Directory.EnumerateDirectories(root, $"*-{key}").Order(StringComparer.Ordinal).FirstOrDefault() : null)
                 ?? Path.Combine(root, $"{projectName}-{key}");
-            Journal = new ChangeJournal(Path.Combine(_directory, "changelog.jsonl"));
+            Journal = new ChangeJournal(Path.Combine(_directory, "changelog.jsonl"), files);
         }
 
         public ChangeJournal Journal { get; }
@@ -447,7 +458,8 @@ public sealed class ProjectWriter
                 return null;
             }
 
-            var content = ReadOrNull(InBackup(BackupPath(entry.Backup), file.Path));
+            var path = InBackup(BackupPath(entry.Backup), file.Path);
+            var content = File.Exists(path) ? _files.ReadAllBytes(path) : null;
             return Hash(content) == file.Before
                 ? content
                 : throw new ScrivenerException($"The backup of {file.Path} in {BackupPath(entry.Backup)} is damaged or missing.");

@@ -2,11 +2,11 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Text.Abstractions;
-using Scrivener.Core.Text.Models;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Wiki.Exchange.Models;
@@ -28,18 +28,24 @@ public sealed partial class WikiSync
     private readonly TimeProvider _clock;
     private readonly IMarkdownMerge _merge;
     private readonly ITextDiff _diff;
+    private readonly IWikiPaths _paths;
+    private readonly IPolishMarkers _markers;
 
-    public WikiSync(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge, ITextDiff diff)
+    public WikiSync(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge, ITextDiff diff, IWikiPaths paths, IPolishMarkers markers)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(merge);
         ArgumentNullException.ThrowIfNull(diff);
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(markers);
 
         _editor = editor;
         _clock = clock;
         _merge = merge;
         _diff = diff;
+        _paths = paths;
+        _markers = markers;
     }
 
     private sealed record Pair(LinkStatus Status, BinderItem Item, WikiArticle Article, WikiState Last, ArticleView View);
@@ -79,7 +85,7 @@ public sealed partial class WikiSync
             return result;
         }
 
-        var wanted = WikiPaths.Normalize(wikiPath);
+        var wanted = _paths.Normalize(wikiPath);
         var matching = result.FindAll(s => Same(s.WikiPath, wanted));
         return matching.Count > 0 ? matching : throw new ScrivenerException($"The article {wanted} is not linked to this project.");
     }
@@ -257,7 +263,7 @@ public sealed partial class WikiSync
         return (status, new Pair(status, item, article, last, view));
 
         // The same link may be literal in one state and internal in the other.
-        string Comparable(string text) => BlankLines().Replace(_merge.Render(view.Show(PolishMarkers.ToEnglish(text)), project.Styles).ToMarkdown(), "\n");
+        string Comparable(string text) => BlankLines().Replace(_merge.Render(view.Show(_markers.ToEnglish(text)), project.Styles).ToMarkdown(), "\n");
 
         (LinkStatus, Pair?) Broken(string detail) => (new LinkStatus(LinkState.Broken, item.Id, item.Path, path, detail), null);
 
