@@ -47,7 +47,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 │  │  ├─ Project/                   the project and its binder, opening and reading it, access rules, integrity check
 │  │  ├─ Rtf/                       RTF reader and writer, styles
 │  │  ├─ Text/                      Markdown, diff, front matter, text helpers
-│  │  └─ Writing/                   WritePolicy, ProjectWriter, ProjectEditor, change journal, search index
+│  │  └─ Writing/                   WritePolicy, ProjectWriter and the parts of a write, the editors, change journal, search index
 │  ├─ Scrivener.Wiki/               the wiki as Markdown files
 │  │  ├─ Dialects/                  IWikiDialect and the link syntaxes
 │  │  ├─ Storage/                   IWikiStore, the file store, articles
@@ -66,7 +66,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 │  ├─ WIKI-FORMAT.md                the wiki's format and dialects
 │  ├─ MANUAL-TEST.md                the author's manual test, by stage
 │  ├─ RELEASING.md                  versions, releases and workflows
-│  └─ solid-exceptions.md           approved SOLID exceptions and known deviations
+│  └─ solid-exceptions.md           approved SOLID exceptions, and what the review left alone on purpose
 ├─ scripts/                         cloud-setup.sh, cleanup.ps1/.sh, ci/ (release helpers), tests/ (their tests)
 ├─ .github/workflows/               ci.yml (PR, push to main), nightly.yml, health.yml, release.yml; reusable: package.yml
 ├─ CLAUDE.md                        this file
@@ -243,7 +243,7 @@ scripts/cleanup.sh              # dotnet format on the whole solution, then the 
 - [ ] `dotnet format --verify-no-changes --severity info` passes, and a cleanup run produces no diff.
 - [ ] New code has tests; the tests pass in the container and in CI on Windows.
 - [ ] None of the inviolable rules is weakened, and every write still goes through `WritePolicy`.
-- [ ] No unapproved SOLID exception, and no new entry among the known deviations.
+- [ ] No unapproved SOLID exception.
 - [ ] One type per file, no primary constructors, `ConfigureAwait(false)` on every `await` under `src`.
 - [ ] `README.md` and the docs are updated if behaviour changed.
 - [ ] What needs the author's local check is said plainly.

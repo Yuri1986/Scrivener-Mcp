@@ -25,7 +25,6 @@ public sealed class ProjectTools
 {
     private readonly ProjectSession _session;
     private readonly ProjectAccess _access;
-    private readonly ProjectWriter _writer;
     private readonly WikiSession _wiki;
     private readonly WikiReminder _reminder;
     private readonly IOptions<ServerOptions> _options;
@@ -33,12 +32,12 @@ public sealed class ProjectTools
     private readonly IPager _pager;
     private readonly ITextStatistics _statistics;
     private readonly IToolGuard _guard;
+    private readonly ChangeHistory _history;
 
-    public ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager, ITextStatistics statistics, IToolGuard guard)
+    public ProjectTools(ProjectSession session, ProjectAccess access, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager, ITextStatistics statistics, IToolGuard guard, ChangeHistory history)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);
-        ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(wiki);
         ArgumentNullException.ThrowIfNull(reminder);
         ArgumentNullException.ThrowIfNull(options);
@@ -46,10 +45,10 @@ public sealed class ProjectTools
         ArgumentNullException.ThrowIfNull(pager);
         ArgumentNullException.ThrowIfNull(statistics);
         ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(history);
 
         _session = session;
         _access = access;
-        _writer = writer;
         _wiki = wiki;
         _reminder = reminder;
         _options = options;
@@ -57,6 +56,7 @@ public sealed class ProjectTools
         _pager = pager;
         _statistics = statistics;
         _guard = guard;
+        _history = history;
     }
 
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -81,7 +81,7 @@ public sealed class ProjectTools
             o.WikiRoot,
             o.WikiDialect,
             _wiki.Warnings(),
-            _session.Current is { } opened ? [.. _writer.History(opened).TakeLast(5).Select(ChangeSummary.From)] : [],
+            _session.Current is { } opened ? [.. _history.History(opened).TakeLast(5).Select(ChangeSummary.From)] : [],
             _updates.Status,
             _updates.Failure);
     });

@@ -10,17 +10,12 @@ Every exception to SOLID needs the author's approval before the code is written 
 
 ## Known deviations
 
-The code below was written before the rules in `CLAUDE.md` were adopted (2026-12-25). It is neither approved nor a model for new code. Each entry stays here until it is either changed to follow the rule or moved to the table above with the author's approval. Don't add entries: new code follows the rules.
+None. The deviations found in the review of 2026-12-25 (static classes with behaviour, dependencies created in place, flags and tuples in signatures, classes with several responsibilities) have all been changed to follow the rules. Don't add entries here: new code follows the rules, or gets an approved exception in the table above.
 
-### Dependencies created in place
+## What is not a deviation
 
-| Class | What it creates | What following the rule would take |
-| --- | --- | --- |
-| `ProjectWriter` | a `ChangeJournal` per backup directory | An injected journal factory. |
+These were looked at in the same review and left as they are, on purpose.
 
-### Classes with more than one responsibility
-
-| Class | Responsibilities |
-| --- | --- |
-| `ProjectEditor` (about 600 lines) | synopses, notes, metadata, pages and article import |
-| `ProjectWriter` (about 500 lines) | the write transaction, backups, the journal's location, undo and recovery after an interrupted write |
+- **Objects that hold the state of one operation** are created where the operation starts, by the service that runs it or by a factory: `ChangePlan`, `ScrivxEditor`, `LinkedArticles`, `ArticleView`, `RtfReader`, and per project `ScrivenerProject`, `ChangeStore` and `FileWikiStore`. They are not services, so the container doesn't build them; the services they need are passed to them.
+- **`File`, `Directory` and `Path`** are called directly. They are framework statics. Reading goes through `ISharedFileReader` and writing through `IFileWriter`, which is where Scrivener's open files and other programs' locks matter.
+- **Private static helpers** that use no instance data stay static, because the analyzer (CA1822) requires it.

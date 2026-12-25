@@ -45,6 +45,9 @@ public sealed class BinderItem
 
     public string Path => Parent is null ? Title : Parent.Path + "/" + Title;
 
+    /// <summary>Path of one of the document's files, as a change names it: relative to the project directory, with <c>/</c>.</summary>
+    public string DataFile(string name) => $"Files/Data/{Id}/{name}";
+
     public IEnumerable<BinderItem> SelfAndDescendants() =>
         _children.SelectMany(c => c.SelfAndDescendants()).Prepend(this);
 

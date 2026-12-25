@@ -24,18 +24,21 @@ public sealed class WritingTools
     private readonly ProjectWriter _writer;
     private readonly ProjectEditor _editor;
     private readonly WikiReminder _reminder;
+    private readonly PageEditor _pages;
 
-    public WritingTools(ProjectSession session, ProjectWriter writer, ProjectEditor editor, WikiReminder reminder)
+    public WritingTools(ProjectSession session, ProjectWriter writer, ProjectEditor editor, WikiReminder reminder, PageEditor pages)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(reminder);
+        ArgumentNullException.ThrowIfNull(pages);
 
         _session = session;
         _writer = writer;
         _editor = editor;
         _reminder = reminder;
+        _pages = pages;
     }
 
     [McpServerTool(Name = "set_synopsis", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -87,7 +90,7 @@ public sealed class WritingTools
         [Description("Page title")] string title,
         [Description(Markdown)] string content,
         [Description("Subfolder in the server's folder: UUID, title or path. An unknown title creates a subfolder")] string? parent = null) =>
-        _session.Use(project => PageWriteResult.From(_editor.CreatePage(project, title, content, parent)));
+        _session.Use(project => PageWriteResult.From(_pages.CreatePage(project, title, content, parent)));
 
     [McpServerTool(Name = "update_page", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Replaces the whole content of a page created with create_page. Does not change other documents. " +
@@ -96,7 +99,7 @@ public sealed class WritingTools
         [Description(DocumentDescription)] string document,
         [Description("The whole new content. " + Markdown)] string content,
         [Description("true overwrites the author's changes; only with their consent")] bool overwrite = false) =>
-        _session.Use(project => PageWriteResult.From(_editor.UpdatePage(project, document, content, overwrite ? AuthorChanges.Overwrite : AuthorChanges.Protect)));
+        _session.Use(project => PageWriteResult.From(_pages.UpdatePage(project, document, content, overwrite ? AuthorChanges.Overwrite : AuthorChanges.Protect)));
 
     [McpServerTool(Name = "undo_last_change", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Undoes the last change this server wrote to the project. Does not undo the author's changes in Scrivener, and refuses " +

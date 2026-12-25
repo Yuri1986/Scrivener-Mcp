@@ -1,0 +1,33 @@
+using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
+using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Writing.Models;
+
+namespace Scrivener.Core.Writing.Services;
+
+public sealed class ArticleStates : IArticleStates
+{
+    private readonly IPageWriter _pages;
+    private readonly IEditText _text;
+
+    public ArticleStates(IPageWriter pages, IEditText text)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        ArgumentNullException.ThrowIfNull(text);
+
+        _pages = pages;
+        _text = text;
+    }
+
+    public WikiState Current(ScrivenerProject project, BinderItem item, string wikiPath, string article) => new(
+        wikiPath, article, project.ReadContent(item).ToMarkdown(project.ReadComments(item)), project.ReadSynopsis(item),
+        project.Definitions.KeywordsOf(item), item.Title);
+
+    public WikiState From(ScrivenerProject project, string title, ArticleContent article)
+    {
+        var known = project.Definitions.Keywords;
+        return new WikiState(
+            article.WikiPath, article.Base, _pages.Rendered(project, _text.Lines(article.Shown).Trim('\n')), _text.Lines(article.Summary).Trim(),
+            article.Tags.Count == 0 ? [] : [.. _text.Names(article.Tags).Select(n => known.FirstOrDefault(k => _text.Same(k.Title, n))?.Title ?? n)], title);
+    }
+}

@@ -13,7 +13,7 @@ public sealed class PageTests : IDisposable
 {
     private readonly TestProject _files = new();
     private readonly ProjectWriter _writer;
-    private readonly ProjectEditor _editor;
+    private readonly PageEditor _editor;
     private readonly ScrivenerProject _project;
 
     public PageTests()
@@ -21,7 +21,7 @@ public sealed class PageTests : IDisposable
         var options = new ServerOptions { ProjectRoots = [_files.Root], AllowWrites = true, BackupDirectory = Path.Combine(_files.Root, "backups") };
         var services = new TestServices(options);
         _writer = services.Get<ProjectWriter>();
-        _editor = services.Get<ProjectEditor>();
+        _editor = services.Get<PageEditor>();
         _project = _files.Open();
     }
 
