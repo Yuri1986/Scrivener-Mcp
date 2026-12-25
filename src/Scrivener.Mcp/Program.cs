@@ -10,7 +10,6 @@ using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Text.Services;
 using Scrivener.Mcp.DependencyInjection;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Services;
@@ -18,8 +17,6 @@ using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 using Scrivener.Mcp.Updates.Services;
 
-
-EncodingSetup.EnsureRegistered();
 
 // Updating from a terminal works without MCP and regardless of the settings.
 if (UpdateCommand.Recognizes(args))

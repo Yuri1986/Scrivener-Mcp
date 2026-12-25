@@ -4,8 +4,8 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Services;
+using Scrivener.Core.Rtf.Abstractions;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Writing.Services;
 
 
@@ -15,6 +15,18 @@ namespace Scrivener.Core.Project.Services;
 public sealed class IntegrityCheck : IIntegrityCheck
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
+
+    private readonly IRtfDocumentReader _rtf;
+    private readonly ITextStatistics _statistics;
+
+    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics)
+    {
+        ArgumentNullException.ThrowIfNull(rtf);
+        ArgumentNullException.ThrowIfNull(statistics);
+
+        _rtf = rtf;
+        _statistics = statistics;
+    }
 
     public IReadOnlyList<IntegrityProblem> Run(ScrivenerProject project)
     {
@@ -150,7 +162,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
         return [];
     }
 
-    private static void CheckOrphans(string data, HashSet<string> known, List<IntegrityProblem> problems)
+    private void CheckOrphans(string data, HashSet<string> known, List<IntegrityProblem> problems)
     {
         if (!Directory.Exists(data))
         {
@@ -173,14 +185,14 @@ public sealed class IntegrityCheck : IIntegrityCheck
     }
 
     /// <summary>Beginning of an orphaned text, so that the author can tell what it was.</summary>
-    private static string Beginning(string path)
+    private string Beginning(string path)
     {
         try
         {
-            if (File.Exists(path) && RtfDocument.Parse(SharedFile.ReadAllBytes(path)).PlainText is { Length: > 0 } text)
+            if (File.Exists(path) && _rtf.Read(SharedFile.ReadAllBytes(path)).PlainText is { Length: > 0 } text)
             {
-                var start = TextTools.Sentences(text).First();
-                return $" The content ({TextTools.CountWords(text)} words) begins with: “{(start.Length > 120 ? start[..120] + "…" : start)}”";
+                var start = _statistics.Sentences(text).First();
+                return $" The content ({_statistics.CountWords(text)} words) begins with: “{(start.Length > 120 ? start[..120] + "…" : start)}”";
             }
 
             return "";

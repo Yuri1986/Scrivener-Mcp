@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Abstractions;
-using Scrivener.Core.Text.Services;
 using Scrivener.Wiki.Dialects.Models;
 using Scrivener.Wiki.Exchange.Models;
 
@@ -19,16 +18,19 @@ public sealed partial class ArticleView : IMarkdownView
     private readonly LinkedArticles _linked;
     private readonly string _path;
     private readonly string _body;
+    private readonly IMarkdownMerge _merge;
 
-    public ArticleView(LinkedArticles linked, string path, string body)
+    public ArticleView(LinkedArticles linked, string path, string body, IMarkdownMerge merge)
     {
         ArgumentNullException.ThrowIfNull(linked);
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(merge);
 
         _linked = linked;
         _path = path;
         _body = body;
+        _merge = merge;
     }
 
     private sealed record Shown(string Source, string Text, string DocumentId);
@@ -48,9 +50,9 @@ public sealed partial class ArticleView : IMarkdownView
                 lines[i] = original[i];
                 fence = lines[i].Trim() == fence ? null : fence;
             }
-            else if ((fence = MarkdownMerge.FenceOf(lines[i])) is null)
+            else if ((fence = _merge.FenceOf(lines[i])) is null)
             {
-                table = Math.Max(table, i + MarkdownMerge.TableLength(original, i));
+                table = Math.Max(table, i + _merge.TableLength(original, i));
                 // The document shows HTML and malformed tables literally, so an internal link there would only be a long address.
                 lines[i] = i < table ? lines[i] : original[i].TrimStart() is ['|' or '<', ..] ? original[i] : ShowLine(lines[i]);
             }

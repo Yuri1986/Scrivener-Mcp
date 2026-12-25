@@ -1,4 +1,5 @@
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 
 namespace Scrivener.Core.Project.Abstractions;
 

@@ -9,7 +9,7 @@ using ModelContextProtocol.Server;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Text.Services;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
@@ -31,8 +31,9 @@ public sealed class ProjectTools
     private readonly IOptions<ServerOptions> _options;
     private readonly IUpdateStatus _updates;
     private readonly IPager _pager;
+    private readonly ITextStatistics _statistics;
 
-    public ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager)
+    public ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager, ITextStatistics statistics)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);
@@ -42,6 +43,7 @@ public sealed class ProjectTools
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(updates);
         ArgumentNullException.ThrowIfNull(pager);
+        ArgumentNullException.ThrowIfNull(statistics);
 
         _session = session;
         _access = access;
@@ -51,6 +53,7 @@ public sealed class ProjectTools
         _options = options;
         _updates = updates;
         _pager = pager;
+        _statistics = statistics;
     }
 
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -98,7 +101,7 @@ public sealed class ProjectTools
             var content = project.ReadContent(item).PlainText;
             string?[] facts =
             [
-                $"{TextTools.CountWords(content)} words",
+                $"{_statistics.CountWords(content)} words",
                 project.Definitions.Label(item),
                 project.Definitions.Status(item),
                 item.IsInDraft && !item.IncludeInCompile ? "not in compile" : null,
@@ -106,7 +109,7 @@ public sealed class ProjectTools
             text.Append(indent).Append("- **").Append(item.Title).Append("** (")
                 .AppendJoin("; ", facts.Where(f => f is not null)).Append(") `").Append(item.Id).Append("`\n");
             AppendLine("Synopsis: ", project.ReadSynopsis(item).ReplaceLineEndings(" "));
-            AppendLine("Beginning: ", TextTools.Sentences(content).FirstOrDefault() ?? "");
+            AppendLine("Beginning: ", _statistics.Sentences(content).FirstOrDefault() ?? "");
             foreach (var child in item.Children)
             {
                 Append(child, depth + 1);

@@ -2,10 +2,10 @@ using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Tests.Core;
 
-public class EncodingSetupTests
+public class CodePagesTests
 {
     [Fact]
-    public void GetCodePage_1250_DecodesPolishLetters()
+    public void EncodingOf_1250_DecodesPolishLetters()
     {
         // “Zażółć gęślą jaźń” in Windows-1250.
         byte[] bytes =
@@ -15,14 +15,14 @@ public class EncodingSetupTests
             0x6A, 0x61, 0x9F, 0xF1,
         ];
 
-        var text = EncodingSetup.GetCodePage(1250).GetString(bytes);
+        var text = new CodePages().EncodingOf(1250).GetString(bytes);
 
         Assert.Equal("Zażółć gęślą jaźń", text);
     }
 
     [Fact]
-    public void GetCodePage_1252_IsAvailable()
+    public void EncodingOf_1252_IsAvailable()
     {
-        Assert.Equal("é", EncodingSetup.GetCodePage(1252).GetString([0xE9]));
+        Assert.Equal("é", new CodePages().EncodingOf(1252).GetString([0xE9]));
     }
 }

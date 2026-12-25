@@ -1,23 +1,24 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
 namespace Scrivener.Core.Text.Services;
 
-public static partial class TextTools
+public sealed partial class TextStatistics : ITextStatistics
 {
     /// <summary>Counts words like the bar under Scrivener's editor (docs/FORMAT.md, 7).</summary>
-    public static int CountWords(string text) => Words().Count(text);
+    public int CountWords(string text) => Words().Count(text);
 
-    public static IEnumerable<string> Sentences(string text) =>
+    public IEnumerable<string> Sentences(string text) =>
         text.Split('\n').SelectMany(p => SentenceBreaks().Split(p)).Select(s => s.Trim()).Where(s => s.Length > 0);
 
     /// <summary>
     /// Pattern of a mention: the term from the start of a word, with any ending ("Borys" covers "Borysem",
     /// but "łódź" does not cover "łodzi", because the word stem changes), or exactly the whole word.
     /// </summary>
-    public static Regex MentionPattern(string term, MentionOptions options) => new(
+    public Regex MentionPattern(string term, MentionOptions options) => new(
         @"(?<![\p{L}\p{N}])" + Regex.Escape(term.Trim().Normalize(NormalizationForm.FormC)) + (options.HasFlag(MentionOptions.WholeWord) ? @"(?![\p{L}\p{N}])" : ""),
         RegexOptions.CultureInvariant | (options.HasFlag(MentionOptions.CaseSensitive) ? RegexOptions.None : RegexOptions.IgnoreCase));
 

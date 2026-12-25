@@ -1,6 +1,6 @@
 using ModelContextProtocol;
 
-using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 using Scrivener.Wiki.Synchronization.Models;
 using Scrivener.Wiki.Synchronization.Services;
 

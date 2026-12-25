@@ -4,7 +4,7 @@ using System.Xml;
 using System.Xml.Linq;
 
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
@@ -18,6 +18,15 @@ namespace Scrivener.Core.Writing.Services;
 public sealed partial class SearchIndex : ISearchIndex
 {
     public const string Path = "Files/search.indexes";
+
+    private readonly IRtfDocumentReader _rtf;
+
+    public SearchIndex(IRtfDocumentReader rtf)
+    {
+        ArgumentNullException.ThrowIfNull(rtf);
+
+        _rtf = rtf;
+    }
 
     // The same order of elements as in Scrivener.
     private static readonly string[] Fields = ["Title", "Synopsis", "Text", "CustomMetaData", "Notes", "Comments"];
@@ -42,7 +51,7 @@ public sealed partial class SearchIndex : ISearchIndex
         }
     }
 
-    private static void Update(
+    private void Update(
         XElement documents, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after, Func<string, byte[]?> read)
     {
         var old = before.Items.DistinctBy(i => i.Id).ToDictionary(i => i.Id);
@@ -69,7 +78,7 @@ public sealed partial class SearchIndex : ISearchIndex
         }
     }
 
-    private static void Refresh(XElement documents, BinderItem item, HashSet<string> fields, Func<string, byte[]?> read)
+    private void Refresh(XElement documents, BinderItem item, HashSet<string> fields, Func<string, byte[]?> read)
     {
         var document = Find(documents, item.Id);
         if (document is null)
@@ -123,7 +132,7 @@ public sealed partial class SearchIndex : ISearchIndex
             }
         }
 
-        string Rtf(string file) => read($"Files/Data/{item.Id}/{file}") is { } rtf ? RtfDocument.Parse(rtf).PlainText : "";
+        string Rtf(string file) => read($"Files/Data/{item.Id}/{file}") is { } rtf ? _rtf.Read(rtf).PlainText : "";
     }
 
     private static XElement? Find(XElement documents, string id) =>

@@ -6,9 +6,10 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
@@ -29,20 +30,26 @@ public sealed class ProjectWriter
     private readonly IFileWriter _files;
     private readonly TimeProvider _clock;
     private readonly ISearchIndex _searchIndex;
+    private readonly IRtfDocumentReader _rtf;
+    private readonly IScrivxParser _scrivx;
 
-    public ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files, TimeProvider clock, ISearchIndex searchIndex)
+    public ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files, TimeProvider clock, ISearchIndex searchIndex, IRtfDocumentReader rtf, IScrivxParser scrivx)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(searchIndex);
+        ArgumentNullException.ThrowIfNull(rtf);
+        ArgumentNullException.ThrowIfNull(scrivx);
 
         _options = options;
         _policy = policy;
         _files = files;
         _clock = clock;
         _searchIndex = searchIndex;
+        _rtf = rtf;
+        _scrivx = scrivx;
     }
 
     public static string DefaultBackupDirectory => Path.Combine(
@@ -65,8 +72,8 @@ public sealed class ProjectWriter
         }
 
         var scrivxName = Path.GetFileName(project.ScrivxPath);
-        var after = ScrivxParser.Parse(changePlan.Read(scrivxName) ?? throw new ScrivenerException("The .scrivx file must not be deleted."));
-        var before = ScrivxParser.Parse(changePlan.Original(scrivxName)!);
+        var after = _scrivx.Parse(changePlan.Read(scrivxName) ?? throw new ScrivenerException("The .scrivx file must not be deleted."));
+        var before = _scrivx.Parse(changePlan.Original(scrivxName)!);
         _policy.Demand(request.Operation, request.DocumentId, scrivxName, changes, before, after, store.IsServerPage);
 
         // The index is built only from accepted changes. The policy rejects a tool's plan that touches it on its own.
@@ -118,7 +125,7 @@ public sealed class ProjectWriter
         var scrivxName = Path.GetFileName(project.ScrivxPath);
         var now = SharedFile.ReadAllBytes(project.ScrivxPath);
         var then = changes.Find(c => c.Path == scrivxName)?.After ?? now;
-        var (restored, written) = (ScrivxParser.Parse(then), ScrivxParser.Parse(now));
+        var (restored, written) = (_scrivx.Parse(then), _scrivx.Parse(now));
         _policy.Demand(
             last.Operation, last.DocumentId, scrivxName, [.. changes.Select(c => new FileChange(c.Path, c.After, c.Before))], restored, written, store.IsServerPage);
 
@@ -291,11 +298,11 @@ public sealed class ProjectWriter
 
             if (content is not null && change.Path.EndsWith(".rtf", StringComparison.Ordinal))
             {
-                RtfDocument.Parse(content);
+                _rtf.Read(content);
             }
         }
 
-        var written = ScrivxParser.Parse(SharedFile.ReadAllBytes(project.ScrivxPath));
+        var written = _scrivx.Parse(SharedFile.ReadAllBytes(project.ScrivxPath));
         if (written.Items.GroupBy(i => i.Id, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
         {
             throw new ScrivenerException("After the write, the binder has duplicate UUIDs.");
@@ -309,7 +316,7 @@ public sealed class ProjectWriter
 
     /// <summary>Items without a data directory. Main folders never have one and a git clone loses empty ones, so only the increase counts.</summary>
     private HashSet<string> MissingDirectories(ScrivenerProject project) =>
-        [.. ScrivxParser.Parse(SharedFile.ReadAllBytes(project.ScrivxPath)).Items.Select(i => i.Id)
+        [.. _scrivx.Parse(SharedFile.ReadAllBytes(project.ScrivxPath)).Items.Select(i => i.Id)
             .Where(id => !Directory.Exists(FullPath(project, $"Files/Data/{id}")))];
 
     private void Set(string path, byte[]? content)

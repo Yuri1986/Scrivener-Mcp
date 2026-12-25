@@ -1,5 +1,6 @@
-using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
 using Scrivener.Wiki.Exchange.Services;
@@ -15,15 +16,17 @@ public sealed class LinkedArticles
 
     private readonly ScrivenerProject _project;
     private readonly IWikiStore _store;
+    private readonly IMarkdownMerge _merge;
     private readonly Lazy<IReadOnlyList<string>> _articles;
     private readonly Lazy<IReadOnlyList<string>> _images;
     private readonly Dictionary<string, bool> _readable = [];
     private readonly Dictionary<string, string> _documents = new(StringComparer.OrdinalIgnoreCase);
 
-    public LinkedArticles(ScrivenerProject project, IWikiStore store)
+    public LinkedArticles(ScrivenerProject project, IWikiStore store, IMarkdownMerge merge)
     {
-        this._project = project;
-        this._store = store;
+        _project = project;
+        _store = store;
+        _merge = merge;
         _articles = new(store.List);
         _images = new(store.Images);
         foreach (var item in project.Items())
@@ -35,7 +38,7 @@ public sealed class LinkedArticles
         }
     }
 
-    public ArticleView View(string path, string body) => new(this, path, body);
+    public ArticleView View(string path, string body) => new(this, path, body, _merge);
 
     /// <summary>UUID of the document the link leads to; <c>null</c> when the article is not in the project.</summary>
     internal string? Document(WikiLink link, string from) =>

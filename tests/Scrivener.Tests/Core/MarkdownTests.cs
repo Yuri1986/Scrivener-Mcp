@@ -19,7 +19,7 @@ public sealed class MarkdownTests : IDisposable
     {
         var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, sheet ?? _styles);
         var ids = used is null ? [] : StyleSheet.ParseIds(used);
-        return RtfDocument.Parse(rtf, _styles.Resolver(ids)).ToMarkdown();
+        return TestParts.Rtf.Read(rtf, _styles.Resolver(ids)).ToMarkdown();
     }
 
     [Theory]

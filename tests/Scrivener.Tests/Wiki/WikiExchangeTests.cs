@@ -5,7 +5,6 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
@@ -86,7 +85,7 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(Ala, _project.Definitions.WikiPath(item));
         Assert.Contains("[Borysem](Borys.md)", _project.ReadContent(item).PlainText, StringComparison.Ordinal);
         Assert.Contains("Pływa **żółtą łodzią**", _project.ReadContent(item).ToMarkdown(), StringComparison.Ordinal);
-        Assert.Empty(new IntegrityCheck().Run(_project));
+        Assert.Empty(TestParts.Integrity.Run(_project));
 
         var article = _store.Read(Ala);
         Assert.Equal((_project.Identifier, item.Id), (article.Link!.Project, article.Link.DocumentId));
@@ -328,7 +327,7 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal("Przewoźniczka: zna *almost każdy* nurt.", _project.ReadSynopsis(item));
         Assert.Equal(["postać", "new łódź"], _project.Definitions.KeywordsOf(item));
         Assert.Equal(LinkState.Synced, State(id));
-        Assert.Empty(new IntegrityCheck().Run(_project));
+        Assert.Empty(TestParts.Integrity.Run(_project));
 
         _writer.UndoLast(_project);
         Assert.Equal(before, State());
