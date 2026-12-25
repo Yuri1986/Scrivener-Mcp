@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 
-using Scrivener.Core.Configuration;
+using Scrivener.Core.Configuration.Models;
+
 
 namespace Scrivener.Tests.Mcp;
 

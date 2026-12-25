@@ -5,20 +5,19 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 
-using Scrivener.Core.Configuration;
-using Scrivener.Core.IO;
-using Scrivener.Core.Project;
-using Scrivener.Core.Text;
-using Scrivener.Core.Writing;
-using Scrivener.Mcp.Hosting;
-using Scrivener.Mcp.Tools;
-using Scrivener.Mcp.Updates;
-using Scrivener.Wiki;
+using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.Text.Services;
+using Scrivener.Mcp.DependencyInjection;
+using Scrivener.Mcp.Hosting.Services;
+using Scrivener.Mcp.Tools.Services;
+using Scrivener.Mcp.Updates.Abstractions;
+using Scrivener.Mcp.Updates.Models;
+using Scrivener.Mcp.Updates.Services;
+
 
 EncodingSetup.EnsureRegistered();
 
@@ -53,19 +52,7 @@ builder.Logging.SetMinimumLevel(LogLevel.Information);
 builder.Services.AddOptions<ServerOptions>().Bind(builder.Configuration)
     .Validate(o => o.MaxResultChars >= 200, "MaxResultChars must be at least 200.")
     .ValidateOnStart();
-builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<ServerOptions>>().Value);
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetector>();
-builder.Services.AddSingleton<ProjectAccess>();
-builder.Services.AddSingleton<ProjectSession>();
-builder.Services.AddSingleton<WikiSession>();
-builder.Services.AddSingleton<WikiReminder>();
-builder.Services.AddSingleton<IFileWriter, AtomicFileWriter>();
-builder.Services.AddSingleton<WritePolicy>();
-builder.Services.AddSingleton<ProjectWriter>();
-builder.Services.AddSingleton<ProjectEditor>();
-builder.Services.AddSingleton<WikiExchange>();
-builder.Services.AddSingleton<WikiSync>();
+builder.Services.AddScrivenerServices();
 
 // Tool results do not escape Polish characters (\u0105 etc.), so that Claude sees plain text.
 var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)

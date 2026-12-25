@@ -5,10 +5,11 @@ using System.Text;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
-using Scrivener.Core;
-using Scrivener.Core.IO;
-using Scrivener.Mcp.Hosting;
-using Scrivener.Mcp.Updates;
+using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.IO.Services;
+using Scrivener.Mcp.Hosting.Services;
+using Scrivener.Mcp.Updates.Models;
+using Scrivener.Mcp.Updates.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Mcp;

@@ -1,0 +1,27 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Scrivener.Core.Text.Services;
+
+public static partial class TextTools
+{
+    /// <summary>Counts words like the bar under Scrivener's editor (docs/FORMAT.md, 7).</summary>
+    public static int CountWords(string text) => Words().Count(text);
+
+    public static IEnumerable<string> Sentences(string text) =>
+        text.Split('\n').SelectMany(p => SentenceBreaks().Split(p)).Select(s => s.Trim()).Where(s => s.Length > 0);
+
+    /// <summary>
+    /// Pattern of a mention: the term from the start of a word, with any ending ("Borys" covers "Borysem",
+    /// but "łódź" does not cover "łodzi", because the word stem changes), or exactly the whole word.
+    /// </summary>
+    public static Regex MentionPattern(string term, bool wholeWord, bool caseSensitive) => new(
+        @"(?<![\p{L}\p{N}])" + Regex.Escape(term.Trim().Normalize(NormalizationForm.FormC)) + (wholeWord ? @"(?![\p{L}\p{N}])" : ""),
+        RegexOptions.CultureInvariant | (caseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase));
+
+    [GeneratedRegex(@"[\p{L}\p{M}\p{N}]+(?:[.,'’-][\p{L}\p{M}\p{N}]+)*")]
+    private static partial Regex Words();
+
+    [GeneratedRegex(@"(?<=[.!?…][""”’»)]*)\s+(?=[^\p{Ll}\s])")]
+    private static partial Regex SentenceBreaks();
+}

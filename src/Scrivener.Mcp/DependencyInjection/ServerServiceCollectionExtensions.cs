@@ -1,0 +1,37 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.IO.Services;
+using Scrivener.Core.Project.Abstractions;
+using Scrivener.Core.Project.Services;
+using Scrivener.Core.Writing.Services;
+using Scrivener.Mcp.Hosting.Services;
+using Scrivener.Wiki.Exchange.Services;
+using Scrivener.Wiki.Synchronization.Services;
+
+namespace Scrivener.Mcp.DependencyInjection;
+
+/// <summary>Registrations of the services that every start of the server needs. The update services are registered in Program, only with CheckForUpdates=true.</summary>
+internal static class ServerServiceCollectionExtensions
+{
+    public static IServiceCollection AddScrivenerServices(this IServiceCollection services)
+    {
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<ServerOptions>>().Value);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetector>();
+        services.AddSingleton<ProjectAccess>();
+        services.AddSingleton<ProjectSession>();
+        services.AddSingleton<WikiSession>();
+        services.AddSingleton<WikiReminder>();
+        services.AddSingleton<IFileWriter, AtomicFileWriter>();
+        services.AddSingleton<WritePolicy>();
+        services.AddSingleton<ProjectWriter>();
+        services.AddSingleton<ProjectEditor>();
+        services.AddSingleton<WikiExchange>();
+        services.AddSingleton<WikiSync>();
+
+        return services;
+    }
+}

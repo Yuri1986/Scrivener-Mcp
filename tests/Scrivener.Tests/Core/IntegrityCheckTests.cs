@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 
-using Scrivener.Core.Project;
+using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;

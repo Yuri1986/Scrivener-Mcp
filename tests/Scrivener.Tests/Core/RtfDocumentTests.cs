@@ -1,6 +1,6 @@
 using System.Text;
 
-using Scrivener.Core.Rtf;
+using Scrivener.Core.Rtf.Models;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;

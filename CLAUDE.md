@@ -41,15 +41,23 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 /
 ├─ src/
 │  ├─ Scrivener.Core/               model, parser, RTF and Markdown, write policy and writer. No MCP, no wiki.
+│  │  ├─ Common/                    ScrivenerException
 │  │  ├─ Configuration/             ServerOptions
 │  │  ├─ IO/                        shared reads, atomic writes, path checks
-│  │  ├─ Model/                     binder items, project definitions, snapshots
-│  │  ├─ Project/                   opening and reading a project, access rules, integrity check
+│  │  ├─ Project/                   the project and its binder, opening and reading it, access rules, integrity check
 │  │  ├─ Rtf/                       RTF reader and writer, styles
 │  │  ├─ Text/                      Markdown, diff, front matter, text helpers
 │  │  └─ Writing/                   WritePolicy, ProjectWriter, ProjectEditor, change journal, search index
-│  ├─ Scrivener.Wiki/               IWikiStore, IWikiDialect and their implementations, import, export and synchronization
-│  └─ Scrivener.Mcp/                the exe: composition root (Program.cs), Hosting/, Tools/ (MCP tools), Updates/
+│  ├─ Scrivener.Wiki/               the wiki as Markdown files
+│  │  ├─ Dialects/                  IWikiDialect and the link syntaxes
+│  │  ├─ Storage/                   IWikiStore, the file store, articles
+│  │  ├─ Exchange/                  import, export, how an article looks in Scrivener
+│  │  └─ Synchronization/           link status, pull and push
+│  └─ Scrivener.Mcp/                the exe: Program.cs
+│     ├─ DependencyInjection/       service registrations
+│     ├─ Hosting/                   sessions, paging, the file log
+│     ├─ Tools/                     the MCP tools and their result records
+│     └─ Updates/                   update from this repository's Releases
 ├─ tests/
 │  ├─ Scrivener.Tests/              Core/, Wiki/, Writing/, Mcp/ (end to end over stdio), Updates/, Infrastructure/
 │  └─ fixtures/                     the synthetic test project, styles and wikis; binary for git
@@ -73,9 +81,21 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 ```
 
 - **Layers:** `Scrivener.Core` references nothing of MCP or the wiki. `Scrivener.Wiki` references Core. `Scrivener.Mcp` references both and is the only project that knows MCP, hosting and the network.
-- Projects are split by concern (`IO/`, `Rtf/`, `Writing/`, ...). Namespaces always match folders (the default `.editorconfig` rule `dotnet_style_namespace_match_folder`).
-- The root of `Scrivener.Core` and `Scrivener.Mcp` holds only the `.csproj`, settings files, `Program.cs` and `ScrivenerException`. Every other code file belongs in a concern folder. `Scrivener.Wiki` is one concern and keeps its files in the project root.
+- Namespaces always match folders (the default `.editorconfig` rule `dotnet_style_namespace_match_folder`).
 - Test classes sit in the folder of the concern they test. Helpers shared by tests go in `Infrastructure/`.
+
+### Folders inside projects
+
+**`src` projects** are split by concern (`IO/`, `Rtf/`, `Writing/`, ...). Each concern folder holds only the subfolders it needs:
+
+- `Abstractions/`: interfaces.
+- `Models/`: records, enums, options, constants and classes that are data (`BinderItem`, `ScrivenerProject`, `RtfDocument`, `WikiArticle`).
+- `Services/`: service classes (implementations), including the MCP tool classes in `Tools/Services/`.
+- `Exceptions/`: exception types.
+
+A project root holds only the `.csproj`, settings files and, in `Scrivener.Mcp`, `Program.cs`. Every other code file belongs in a folder.
+
+- **DI registrations** (`XxxServiceCollectionExtensions` with the `AddScrivenerXxx()` methods) go in `Scrivener.Mcp/DependencyInjection/`: one folder, not per concern, because one registration often covers several concerns.
 
 ## Scrivener format
 
@@ -124,7 +144,7 @@ All code follows SOLID. Any exception needs the author's approval before the cod
 - **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect`, and a new store by implementing `IWikiStore`, without editing their callers. Windows-only behaviour is added through an interface and its implementation.
 - **L — Liskov substitution:** every implementation honours its interface contract. No `NotSupportedException` in a subtype where callers expect behaviour.
 - **I — interface segregation:** small interfaces (`IFileWriter`, `IScrivenerProcessDetector`, `IUpdateStatus`), not one big platform interface.
-- **D — dependency inversion:** services are composed in one composition root (`Program.cs`, `Microsoft.Extensions.DependencyInjection`). No `new` of services inside other services, no `IServiceProvider` in a constructor, and no static state. Time comes from an injected `TimeProvider`.
+- **D — dependency inversion:** services are composed in one composition root (`Program.cs` and `DependencyInjection/`, `Microsoft.Extensions.DependencyInjection`). No `new` of services inside other services, no `IServiceProvider` in a constructor, and no static state. Time comes from an injected `TimeProvider`.
 
 **Minimize static classes.** Whatever an injected class can do is done by a class registered in the container and injected, so it can be replaced in tests. Static classes and static members are allowed only for:
 

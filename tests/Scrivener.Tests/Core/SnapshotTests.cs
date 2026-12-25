@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 
-using Scrivener.Core;
+using Scrivener.Core.Common.Exceptions;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;

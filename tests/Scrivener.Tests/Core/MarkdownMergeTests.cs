@@ -1,7 +1,8 @@
-using Scrivener.Core.Rtf;
-using Scrivener.Core.Text;
+using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Text.Models;
+using Scrivener.Core.Text.Services;
 using Scrivener.Tests.Infrastructure;
-using Scrivener.Wiki;
+using Scrivener.Wiki.Storage.Services;
 
 namespace Scrivener.Tests.Core;
 

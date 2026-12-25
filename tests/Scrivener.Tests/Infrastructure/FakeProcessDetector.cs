@@ -1,4 +1,5 @@
-using Scrivener.Core.Project;
+
+using Scrivener.Core.Project.Abstractions;
 
 namespace Scrivener.Tests.Infrastructure;
 

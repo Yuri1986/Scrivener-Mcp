@@ -1,6 +1,7 @@
-using Scrivener.Core;
-using Scrivener.Core.Configuration;
-using Scrivener.Core.Project;
+using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;

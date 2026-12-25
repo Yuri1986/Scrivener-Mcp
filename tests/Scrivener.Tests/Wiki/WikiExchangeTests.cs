@@ -1,14 +1,21 @@
 using System.Text;
 using System.Xml.Linq;
 
-using Scrivener.Core;
-using Scrivener.Core.Configuration;
-using Scrivener.Core.IO;
-using Scrivener.Core.Project;
-using Scrivener.Core.Writing;
-using Scrivener.Mcp.Hosting;
+using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.IO.Services;
+using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
+using Scrivener.Core.Writing.Models;
+using Scrivener.Core.Writing.Services;
+using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Tests.Infrastructure;
-using Scrivener.Wiki;
+using Scrivener.Wiki.Exchange.Services;
+using Scrivener.Wiki.Storage.Models;
+using Scrivener.Wiki.Storage.Services;
+using Scrivener.Wiki.Synchronization.Models;
+using Scrivener.Wiki.Synchronization.Services;
 
 namespace Scrivener.Tests.Wiki;
 

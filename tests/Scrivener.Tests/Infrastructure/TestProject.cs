@@ -1,5 +1,6 @@
-using Scrivener.Core.Configuration;
-using Scrivener.Core.Project;
+
+using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.Project.Models;
 
 namespace Scrivener.Tests.Infrastructure;
 

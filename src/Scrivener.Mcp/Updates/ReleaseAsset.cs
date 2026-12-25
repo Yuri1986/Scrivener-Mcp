@@ -1,8 +1,0 @@
-using System.Text.Json.Serialization;
-
-namespace Scrivener.Mcp.Updates;
-
-internal sealed record ReleaseAsset(
-    [property: JsonPropertyName("id")] long Id,
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("size")] long Size);
