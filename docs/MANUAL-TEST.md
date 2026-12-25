@@ -103,7 +103,9 @@ After the import from part 2 (step 1). Close Scrivener before every request that
 3. Change one word in Scrivener and ask to push it to the wiki. Expected: first a preview with that word, and a write after you agree.
    In the article file only that paragraph and the `scrivener:` block have changed.
 4. Change the same paragraph differently on both sides and ask to pull from the wiki. Expected: a conflict, both sides unchanged,
-   a `.conflict-…` file next to the article. Choose one version and check the result.
+   no new files in the wiki. Change a second paragraph in Scrivener only and a third in the wiki only, and ask to settle the differences.
+   Expected: Claude lists three numbered differences with both versions and asks about each one. Choose different sides.
+   Expected: both sides have the same text with your choices, and `undo_last_change` restores both sides.
 5. Change something in the article and, in a new conversation, ask about the server status. Expected: Claude itself says that there is a change to pull from the wiki.
 6. Ask for a new synopsis of the linked document. Expected: Claude reminds you about the wiki and offers to push it.
 7. Do a trial compile of the manuscript. Expected: it contains no documents from the "Wiki" folder.

@@ -41,9 +41,6 @@ public sealed partial class WritePolicy
         _wikiPaths = wikiPaths;
     }
 
-    /// <summary>Part of a file name that identifies a conflict copy.</summary>
-    public const string ConflictMark = ".conflict-";
-
     /// <summary>Preconditions of every write: writes enabled, a known format, a closed project in an allowed directory.</summary>
     public void DemandWritable(string projectDirectory)
     {
@@ -117,8 +114,7 @@ public sealed partial class WritePolicy
         switch (operation)
         {
             case WriteOperation.ExportToWiki when change.Before is null:
-            case WriteOperation.PushToWiki when change.Before is not null:
-            case WriteOperation.SaveWikiConflict when change.Before is null && change.Path.Contains(ConflictMark, StringComparison.Ordinal):
+            case WriteOperation.PushToWiki or WriteOperation.ResolveDifferences when change.Before is not null:
             case WriteOperation.ImportFromWiki or WriteOperation.PullFromWiki or WriteOperation.UnlinkFromWiki
                 when change.Before is not null && WithoutLink(change.Before) == WithoutLink(change.After):
                 return;
@@ -219,7 +215,7 @@ public sealed partial class WritePolicy
                     WriteOperation.SetMetadata => true,
                     WriteOperation.ExportToWiki or WriteOperation.UnlinkFromWiki when o.Id == documentId =>
                         SameMetadata(o, c, after.Definitions.CustomFields.Where(f => f.Title == ProjectDefinitions.WikiPathTitle).Select(f => f.Id)),
-                    WriteOperation.PullFromWiki when o.Id == documentId => SameMetadata(o, c, [], ignoreKeywords: true),
+                    WriteOperation.PullFromWiki or WriteOperation.ResolveDifferences when o.Id == documentId => SameMetadata(o, c, [], ignoreKeywords: true),
                     _ => SameMetadata(o, c, []),
                 };
                 if (!allowed)
@@ -274,12 +270,12 @@ public sealed partial class WritePolicy
         || _rtf.Read(change.After!).PlainText.StartsWith(_rtf.Read(change.Before).PlainText, StringComparison.Ordinal);
 
     private static bool IsUpdatable(WriteOperation operation, string id, Func<WriteOperation, string, bool> isServerPage) =>
-        operation is WriteOperation.UpdatePage or WriteOperation.PullFromWiki && isServerPage(operation, id);
+        operation is WriteOperation.UpdatePage or WriteOperation.PullFromWiki or WriteOperation.ResolveDifferences && isServerPage(operation, id);
 
     private string? TargetFolder(WriteOperation operation) => operation switch
     {
         WriteOperation.CreatePage or WriteOperation.UpdatePage => _options.InboxFolderTitle,
-        WriteOperation.ImportFromWiki or WriteOperation.PullFromWiki => _options.WikiFolderTitle,
+        WriteOperation.ImportFromWiki or WriteOperation.PullFromWiki or WriteOperation.ResolveDifferences => _options.WikiFolderTitle,
         _ => null,
     };
 

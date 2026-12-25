@@ -16,7 +16,7 @@ public abstract class ServerTestBase : IAsyncDisposable
 {
     protected static readonly string[] WritingTools =
     [
-        "add_keywords", "append_note", "create_page", "export_to_wiki", "import_from_wiki", "pull_from_wiki", "push_to_wiki", "remove_keywords", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
+        "add_keywords", "append_note", "create_page", "export_to_wiki", "import_from_wiki", "pull_from_wiki", "push_to_wiki", "remove_keywords", "resolve_differences", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
         "undo_last_change", "unlink", "update_page",
     ];
 

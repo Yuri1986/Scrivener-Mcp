@@ -39,17 +39,11 @@ public sealed class ShouldOverwriteNothingUntilForced : WikiExchangeTestBase
         await Assert.That(result.Outcome).Contains("CONFLICT");
         await Assert.That(result.Difference).Contains("wiki");
         await Assert.That(result.Difference).Contains("Scrivener");
-        var after = State();
-        var copy = after.Keys.Except(before.Keys).Single();
-        await Assert.That(copy).Matches(@"Ala\.conflict-\d{8}-\d{6}\.md$");
-        await Assert.That(File.ReadAllText(copy)).Contains("Line from Scrivener");
-        await Assert.That(File.ReadAllText(copy)).DoesNotContain("scrivener:");
-        after.Remove(copy);
-        await Assert.That(after).IsEquivalentTo(before);
+        await Assert.That(result.Outcome).Contains("resolve_differences");
+        await Assert.That(State()).IsEquivalentTo(before);
 
-        // A second attempt does not multiply the copies.
         Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect);
-        await Assert.That(State().Count).IsEqualTo(before.Count + 1);
+        await Assert.That(State()).IsEquivalentTo(before);
 
         if (keepWiki)
         {

@@ -33,7 +33,7 @@ public sealed class WikiReminder
             {
                 { State: LinkState.Push } => $"The wiki article {path} does not have this version yet. Tell the author and suggest push_to_wiki.",
                 { State: LinkState.Pull } => $"The wiki article {path} is newer than the document. Tell the author and suggest pull_from_wiki.",
-                { State: LinkState.Conflict } => $"The document and the wiki article {path} have different changes. Tell the author and suggest comparing them with push_to_wiki without confirm.",
+                { State: LinkState.Conflict } => $"The document and the wiki article {path} have different changes. Tell the author and list the differences with resolve_differences, so that they choose a side for each.",
                 { State: LinkState.Broken, Detail: var detail } => $"The link to the wiki article {path} is broken: {detail}. Tell the author.",
                 _ => null,
             });

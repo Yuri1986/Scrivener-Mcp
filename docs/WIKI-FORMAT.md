@@ -116,10 +116,16 @@ and on the wiki side the whole article without the `scrivener:` block.
 | nothing | in sync | does nothing | does nothing |
 | the wiki | to pull | updates the document | refuses without `force` |
 | Scrivener | to push deliberately | refuses without `force` | preview, writes with `confirm=true` |
-| both sides | conflict | conflict copy and difference | preview, and with `confirm=true` a conflict copy |
+| both sides | conflict | shows the difference, writes nothing | preview, writes nothing without `force` |
 
-- The conflict copy `<name>.conflict-<time>.md` contains the version from Scrivener. Once the author has decided, `pull_from_wiki` with `force=true`
-  keeps the version from the wiki, and `push_to_wiki` with `confirm=true` and `force=true` keeps the version from Scrivener. The author deletes the copy.
+- `resolve_differences` settles any pair that is not in sync, one difference at a time: a changed paragraph or a block of added or removed lines, the title,
+  the synopsis and the keywords. For each it shows both versions and which side changed since the last exchange; a paragraph written in another notation
+  can be shown as changed on both sides. The choices are bound to the version of the list, so they never apply to newer texts.
+- When every choice is for Scrivener, only the article is written, so a document outside the wiki folder or with comments works too.
+  Choosing the title from the wiki leaves the binder title as it is.
+- To take one whole side, `pull_from_wiki` with `force=true` keeps the version from the wiki, and `push_to_wiki` with `confirm=true` and `force=true`
+  keeps the version from Scrivener.
+- Versions up to 1.0.0-rc.2 saved the version from Scrivener as `<name>.conflict-<time>.md`. Such files can be deleted.
 - Push changes only the paragraphs and fields that changed in Scrivener. The others keep their original notation and spacing.
   A changed paragraph gets the server's notation, e.g. `*italics*` instead of `_italics_`, and continuation lines of a list item are joined into one.
 - Pull changes the content, the synopsis and the keywords. The server does not change binder titles and only reports the difference.
