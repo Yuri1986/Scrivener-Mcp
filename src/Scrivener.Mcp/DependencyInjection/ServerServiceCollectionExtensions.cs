@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -35,6 +37,8 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ICodePages, CodePages>();
         services.AddSingleton<IRtfDocumentReader, RtfDocumentReader>();
         services.AddSingleton<ITextStatistics, TextStatistics>();
+        services.AddSingleton<IFileSystem, FileSystem>();
+        services.AddSingleton<ISystemEnvironment, SystemEnvironment>();
         services.AddSingleton<ISharedFileReader, SharedFileReader>();
         services.AddSingleton<IPathGuard, PathGuard>();
         services.AddSingleton<IWikiPaths, WikiPaths>();

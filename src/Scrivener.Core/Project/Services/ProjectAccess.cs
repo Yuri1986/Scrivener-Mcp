@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
@@ -15,12 +16,16 @@ public sealed class ProjectAccess
     private readonly IScrivenerProcessDetector _processes;
     private readonly IPathGuard _paths;
 
-    public ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes, IPathGuard paths)
+    private readonly IFileSystem _fileSystem;
+
+    public ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes, IPathGuard paths, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(processes);
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _options = options;
         _processes = processes;
         _paths = paths;
@@ -44,7 +49,7 @@ public sealed class ProjectAccess
     {
         var enumeration = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         var result = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        var pending = new Stack<string>(_options.ProjectRoots.Select(Path.GetFullPath).Where(Directory.Exists));
+        var pending = new Stack<string>(_options.ProjectRoots.Select(Path.GetFullPath).Where(_fileSystem.Directory.Exists));
         while (pending.TryPop(out var directory))
         {
             if (IsProject(directory))
@@ -53,7 +58,7 @@ public sealed class ProjectAccess
                 continue;
             }
 
-            foreach (var child in Directory.EnumerateDirectories(directory, "*", enumeration))
+            foreach (var child in _fileSystem.Directory.EnumerateDirectories(directory, "*", enumeration))
             {
                 pending.Push(child);
             }
@@ -61,12 +66,12 @@ public sealed class ProjectAccess
 
         return [.. result];
 
-        static bool IsProject(string path) =>
-            path.EndsWith(".scriv", StringComparison.OrdinalIgnoreCase) && Directory.EnumerateFiles(path, "*.scrivx").Any();
+        bool IsProject(string path) =>
+            path.EndsWith(".scriv", StringComparison.OrdinalIgnoreCase) && _fileSystem.Directory.EnumerateFiles(path, "*.scrivx").Any();
     }
 
     public OpenState GetOpenState(string projectDirectory) =>
-        (File.Exists(Path.Combine(projectDirectory, "Files", "user.lock")), _processes.IsRunning()) switch
+        (_fileSystem.File.Exists(Path.Combine(projectDirectory, "Files", "user.lock")), _processes.IsRunning()) switch
         {
             (true, true) => OpenState.Open,
             (true, false) => OpenState.Locked,
@@ -84,8 +89,8 @@ public sealed class ProjectAccess
         }
 
         const FileAttributes recallOnDataAccess = (FileAttributes)0x400000;
-        if (Directory.EnumerateFiles(projectDirectory, "*", SearchOption.AllDirectories)
-            .Any(f => (File.GetAttributes(f) & (FileAttributes.Offline | recallOnDataAccess)) != 0))
+        if (_fileSystem.Directory.EnumerateFiles(projectDirectory, "*", SearchOption.AllDirectories)
+            .Any(f => (_fileSystem.File.GetAttributes(f) & (FileAttributes.Offline | recallOnDataAccess)) != 0))
         {
             warnings.Add("Some project files exist only in the cloud. Reading may take longer or fail without a network connection.");
         }
@@ -98,10 +103,10 @@ public sealed class ProjectAccess
         return warnings;
     }
 
-    internal static bool HasKnownFormat(string projectDirectory)
+    internal bool HasKnownFormat(string projectDirectory)
     {
         var version = Path.Combine(projectDirectory, "Files", "version.txt");
-        return File.Exists(version) && File.ReadAllText(version).Trim() == "23";
+        return _fileSystem.File.Exists(version) && _fileSystem.File.ReadAllText(version).Trim() == "23";
     }
 
     internal static bool SamePath(string a, string b) => string.Equals(a, b, PathGuard.Comparison);

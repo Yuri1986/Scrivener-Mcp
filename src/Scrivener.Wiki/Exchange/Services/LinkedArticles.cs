@@ -3,10 +3,9 @@ using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Abstractions;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
-using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 
-namespace Scrivener.Wiki.Exchange.Models;
+namespace Scrivener.Wiki.Exchange.Services;
 
 /// <summary>Articles linked to documents of the project: the targets that Scrivener's internal links can lead to.</summary>
 public sealed class LinkedArticles

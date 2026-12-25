@@ -26,7 +26,7 @@ public sealed class ForPublishedExe : ServerTestBase
             }
 
             var version = ReleaseVersion.Parse((await RunCommand(PublishedExe, "--version")).Output);
-            var installer = new UpdateInstallerFactory(new ExeVersionReader(TestParts.Files), new ExeRunner(), TestParts.Retry).ForPublishedExe(exe);
+            var installer = new UpdateInstallerFactory(new ExeVersionReader(TestParts.Files), new ExeRunner(), TestParts.Retry, TestParts.FileSystem).ForPublishedExe(exe);
             await Assert.ThrowsAsync<ScrivenerException>(() =>
                 installer.InstallAsync(version with { Major = 99 }, package.ToArray(), TestContext.Current!.Execution.CancellationToken));
             await Assert.That(await File.ReadAllTextAsync(exe, TestContext.Current!.Execution.CancellationToken)).IsEqualTo("old version");

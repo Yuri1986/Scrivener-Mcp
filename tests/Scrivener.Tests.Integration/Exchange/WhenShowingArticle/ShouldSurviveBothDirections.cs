@@ -1,7 +1,7 @@
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Tests.Common.Composition.Services;
 using Scrivener.Tests.Common.Images.Services;
-using Scrivener.Wiki.Exchange.Models;
+using Scrivener.Wiki.Exchange.Services;
 
 namespace Scrivener.Tests.Integration.Exchange.WhenShowingArticle;
 

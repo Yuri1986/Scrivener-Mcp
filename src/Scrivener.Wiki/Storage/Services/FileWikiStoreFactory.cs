@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Storage.Abstractions;
@@ -10,16 +12,20 @@ public sealed class FileWikiStoreFactory : IWikiStoreFactory
     private readonly ISharedFileReader _files;
     private readonly IWikiPaths _paths;
 
-    public FileWikiStoreFactory(IWikiArticleReader articles, ISharedFileReader files, IWikiPaths paths)
+    private readonly IFileSystem _fileSystem;
+
+    public FileWikiStoreFactory(IWikiArticleReader articles, ISharedFileReader files, IWikiPaths paths, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(articles);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _articles = articles;
         _files = files;
         _paths = paths;
     }
 
-    public IWikiStore Open(string root, IWikiDialect dialect) => new FileWikiStore(root, dialect, _articles, _files, _paths);
+    public IWikiStore Open(string root, IWikiDialect dialect) => new FileWikiStore(root, dialect, _articles, _files, _paths, _fileSystem);
 }

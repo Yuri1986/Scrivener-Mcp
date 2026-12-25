@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Abstractions;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
@@ -23,9 +24,11 @@ public sealed class ChangeCommitter
     private readonly IScrivxParser _scrivx;
     private readonly ISharedFileReader _shared;
 
+    private readonly IFileSystem _fileSystem;
+
     public ChangeCommitter(
         WritePolicy policy, IChangeFiles files, ChangeRecovery recovery, TimeProvider clock, ISearchIndex searchIndex, IRtfDocumentReader rtf,
-        IScrivxParser scrivx, ISharedFileReader shared)
+        IScrivxParser scrivx, ISharedFileReader shared, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(files);
@@ -35,7 +38,9 @@ public sealed class ChangeCommitter
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(scrivx);
         ArgumentNullException.ThrowIfNull(shared);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _policy = policy;
         _files = files;
         _recovery = recovery;
@@ -85,7 +90,7 @@ public sealed class ChangeCommitter
         {
             foreach (var directory in entry.CreatedDirectories)
             {
-                Directory.CreateDirectory(_files.FullPath(project, directory));
+                _fileSystem.Directory.CreateDirectory(_files.FullPath(project, directory));
             }
 
             foreach (var change in changes)
@@ -93,9 +98,9 @@ public sealed class ChangeCommitter
                 _files.Put(_files.FullPath(project, change.Path), change.After);
             }
 
-            foreach (var directory in entry.RemovedDirectories.Select(d => _files.FullPath(project, d)).Where(Directory.Exists))
+            foreach (var directory in entry.RemovedDirectories.Select(d => _files.FullPath(project, d)).Where(_fileSystem.Directory.Exists))
             {
-                Directory.Delete(directory);
+                _fileSystem.Directory.Delete(directory);
             }
 
             Validate(project, changes, missingBefore);
@@ -164,5 +169,5 @@ public sealed class ChangeCommitter
     /// <summary>Items without a data directory. Main folders never have one and a git clone loses empty ones, so only the increase counts.</summary>
     private HashSet<string> MissingDirectories(ScrivenerProject project) =>
         [.. _scrivx.Parse(_shared.ReadAllBytes(project.ScrivxPath)).Items.Select(i => i.Id)
-            .Where(id => !Directory.Exists(_files.FullPath(project, $"Files/Data/{id}")))];
+            .Where(id => !_fileSystem.Directory.Exists(_files.FullPath(project, $"Files/Data/{id}")))];
 }

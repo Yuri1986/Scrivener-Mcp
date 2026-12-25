@@ -4,6 +4,10 @@
     <RootNamespace>Scrivener.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="TestableIO.System.IO.Abstractions" />
+    <PackageReference Include="TestableIO.System.IO.Abstractions.Wrappers" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Scrivener.Tests.Common" />
     <InternalsVisibleTo Include="Scrivener.Tests.Unit" />
     <InternalsVisibleTo Include="Scrivener.Tests.Integration" />

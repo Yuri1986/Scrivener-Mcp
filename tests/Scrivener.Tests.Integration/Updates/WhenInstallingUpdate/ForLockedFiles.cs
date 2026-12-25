@@ -51,7 +51,7 @@ public sealed class ForLockedFiles : UpdateTestBase
             foreach (var version in new[] { "1.1.0", "1.2.0" })
             {
                 running.Add(Process.Start(new ProcessStartInfo(Exe, "-n 60 127.0.0.1") { CreateNoWindow = true })!);
-                await new UpdateInstaller(Exe, _ => null, (_, _) => Task.FromResult(version), TestParts.Retry)
+                await new UpdateInstaller(Exe, _ => null, (_, _) => Task.FromResult(version), TestParts.Retry, TestParts.FileSystem)
                     .InstallAsync(Version(version), FakeGitHub.Zip(version), Token);
                 await Assert.That(File.ReadAllText(Exe)).IsEqualTo(version);
                 foreach (var p in running)

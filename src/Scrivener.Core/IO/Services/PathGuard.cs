@@ -1,4 +1,7 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.IO.Abstractions;
+
 namespace Scrivener.Core.IO.Services;
 
 /// <summary>Compares paths and makes sure they do not leave the allowed directory.</summary>
@@ -8,6 +11,18 @@ public sealed class PathGuard : IPathGuard
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private static readonly string[] OneDriveVariables = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
+
+    private readonly IFileSystem _fileSystem;
+    private readonly ISystemEnvironment _environment;
+
+    public PathGuard(IFileSystem fileSystem, ISystemEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        _fileSystem = fileSystem;
+        _environment = environment;
+    }
 
     /// <summary>Whether the path, after resolving links, lies in the directory <paramref name="root"/> or is that directory.</summary>
     public bool IsReallyInside(string path, string root) =>
@@ -25,17 +40,17 @@ public sealed class PathGuard : IPathGuard
         path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             .Any(s => s.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase) || s.StartsWith("Dropbox", StringComparison.OrdinalIgnoreCase))
         || OneDriveVariables
-            .Select(Environment.GetEnvironmentVariable)
+            .Select(_environment.Variable)
             .Any(root => !string.IsNullOrEmpty(root) && IsInside(path, Path.GetFullPath(root)));
 
-    private static string ResolveLinks(string path)
+    private string ResolveLinks(string path)
     {
         var root = Path.GetPathRoot(path) ?? "";
         var resolved = root;
         foreach (var segment in path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
             resolved = Path.Combine(resolved, segment);
-            FileSystemInfo entry = Directory.Exists(resolved) ? new DirectoryInfo(resolved) : new FileInfo(resolved);
+            IFileSystemInfo entry = _fileSystem.Directory.Exists(resolved) ? _fileSystem.DirectoryInfo.New(resolved) : _fileSystem.FileInfo.New(resolved);
             if (entry is { LinkTarget: not null } link)
             {
                 resolved = link.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? resolved;

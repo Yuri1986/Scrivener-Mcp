@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.Text.Json;
 
 using Scrivener.Core.Common.Exceptions;
@@ -18,17 +19,20 @@ public sealed class ChangeStore
     private readonly string _directory;
     private readonly IChangeFiles _files;
 
-    internal ChangeStore(string root, string projectName, string identifier, IChangeFiles files, ISharedFileReader shared)
+    private readonly IFileSystem _fileSystem;
+
+    internal ChangeStore(string root, string projectName, string identifier, IChangeFiles files, ISharedFileReader shared, IFileSystem fileSystem)
     {
+        _fileSystem = fileSystem;
         _files = files;
         // The identifier comes from a file, so before it becomes part of a path it must prove to be a GUID.
         var key = Guid.TryParseExact(identifier, "D", out var guid)
             ? guid.ToString("D")[..8]
             : throw new ScrivenerException("The project has no valid identifier, so writing is on hold.");
         // Renaming a project must not cut it off from its history.
-        _directory = (Directory.Exists(root) ? Directory.EnumerateDirectories(root, $"*-{key}").Order(StringComparer.Ordinal).FirstOrDefault() : null)
+        _directory = (_fileSystem.Directory.Exists(root) ? _fileSystem.Directory.EnumerateDirectories(root, $"*-{key}").Order(StringComparer.Ordinal).FirstOrDefault() : null)
             ?? Path.Combine(root, $"{projectName}-{key}");
-        Journal = new ChangeJournal(Path.Combine(_directory, "changelog.jsonl"), shared);
+        Journal = new ChangeJournal(Path.Combine(_directory, "changelog.jsonl"), shared, fileSystem);
     }
 
     internal ChangeJournal Journal { get; }
@@ -38,7 +42,7 @@ public sealed class ChangeStore
     /// <summary>Claude Desktop may start several server processes; only one writes at a time.</summary>
     public FileStream Lock()
     {
-        Directory.CreateDirectory(_directory);
+        _fileSystem.Directory.CreateDirectory(_directory);
         try
         {
             return new FileStream(Path.Combine(_directory, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
@@ -58,14 +62,14 @@ public sealed class ChangeStore
     public void SaveBackup(ChangeEntry entry, IReadOnlyList<FileChange> changes, string scrivxName, byte[] scrivx)
     {
         var target = BackupPath(entry.Backup);
-        Directory.CreateDirectory(target);
+        _fileSystem.Directory.CreateDirectory(target);
         // .scrivx always goes to the backup, even when the change does not touch it.
         foreach (var (path, content) in changes.Where(c => c.Path != scrivxName).Select(c => (c.Path, c.Before)).Prepend((scrivxName, scrivx)))
         {
             if (content is not null)
             {
                 var file = InBackup(target, path);
-                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                _fileSystem.Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 WriteDurable(file, content);
             }
         }
@@ -86,15 +90,15 @@ public sealed class ChangeStore
             : throw new ScrivenerException($"The backup of {file.Path} in {BackupPath(entry.Backup)} is damaged or missing.");
     }
 
-    public IReadOnlyList<ChangeEntry> Pending() => [.. Directory.EnumerateDirectories(_directory)
-        .Select(d => Path.Combine(d, PendingFile)).Where(File.Exists).Order(StringComparer.Ordinal)
-        .Select(f => JsonSerializer.Deserialize<ChangeEntry>(File.ReadAllBytes(f), ChangeJournal.Json)).OfType<ChangeEntry>()];
+    public IReadOnlyList<ChangeEntry> Pending() => [.. _fileSystem.Directory.EnumerateDirectories(_directory)
+        .Select(d => Path.Combine(d, PendingFile)).Where(_fileSystem.File.Exists).Order(StringComparer.Ordinal)
+        .Select(f => JsonSerializer.Deserialize<ChangeEntry>(_fileSystem.File.ReadAllBytes(f), ChangeJournal.Json)).OfType<ChangeEntry>()];
 
-    public void Complete(ChangeEntry entry) => File.Move(
+    public void Complete(ChangeEntry entry) => _fileSystem.File.Move(
         Path.Combine(BackupPath(entry.Backup), PendingFile), Path.Combine(BackupPath(entry.Backup), CompletedFile), overwrite: true);
 
     /// <summary>Deletes the backup of a change that is not in the project. The project is then byte for byte the same as in the backup.</summary>
-    public void Discard(ChangeEntry entry) => Directory.Delete(BackupPath(entry.Backup), recursive: true);
+    public void Discard(ChangeEntry entry) => _fileSystem.Directory.Delete(BackupPath(entry.Backup), recursive: true);
 
     /// <summary>Wiki files are backed up in the <c>wiki</c> subdirectory, because a colon cannot be part of a name.</summary>
     private static string InBackup(string backup, string path) => Path.Combine(

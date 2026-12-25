@@ -33,7 +33,7 @@ public abstract class UpdateTestBase : IDisposable
     private protected static ReleaseVersion Version(string text) => ReleaseVersion.Parse(text);
 
     private protected UpdateInstaller Installer(Func<string, string>? run = null, string? path = null) => new(
-        path ?? Exe, file => ReleaseVersion.TryParse(File.ReadAllText(file)), (file, _) => Task.FromResult((run ?? File.ReadAllText)(file)), TestParts.Retry);
+        path ?? Exe, file => ReleaseVersion.TryParse(File.ReadAllText(file)), (file, _) => Task.FromResult((run ?? File.ReadAllText)(file)), TestParts.Retry, TestParts.FileSystem);
 
     private protected Updater CreateUpdater(string running = "1.0.0", string? token = null) =>
         new(new GitHubReleases(token, new HttpClient(GitHub, disposeHandler: false)), () => Installer(), Version(running));

@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Abstractions;
@@ -10,10 +12,14 @@ public sealed class ChangeRecovery
 {
     private readonly IChangeFiles _files;
 
-    public ChangeRecovery(IChangeFiles files)
+    private readonly IFileSystem _fileSystem;
+
+    public ChangeRecovery(IChangeFiles files, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _files = files;
     }
 
@@ -24,7 +30,7 @@ public sealed class ChangeRecovery
         {
             foreach (var directory in entry.RemovedDirectories)
             {
-                Directory.CreateDirectory(_files.FullPath(project, directory));
+                _fileSystem.Directory.CreateDirectory(_files.FullPath(project, directory));
             }
 
             foreach (var file in entry.Files.Reverse())
@@ -32,9 +38,9 @@ public sealed class ChangeRecovery
                 _files.Put(_files.FullPath(project, file.Path), store.ReadBackup(entry, file));
             }
 
-            foreach (var directory in entry.CreatedDirectories.Select(d => _files.FullPath(project, d)).Where(Directory.Exists))
+            foreach (var directory in entry.CreatedDirectories.Select(d => _files.FullPath(project, d)).Where(_fileSystem.Directory.Exists))
             {
-                Directory.Delete(directory);
+                _fileSystem.Directory.Delete(directory);
             }
 
             store.Discard(entry);

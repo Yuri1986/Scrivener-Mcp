@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Abstractions;
@@ -13,13 +15,17 @@ public sealed class ChangeStoreFactory : IChangeStoreFactory
     private readonly IChangeFiles _files;
     private readonly ISharedFileReader _shared;
 
-    public ChangeStoreFactory(ServerOptions options, IPathGuard guard, IChangeFiles files, ISharedFileReader shared)
+    private readonly IFileSystem _fileSystem;
+
+    public ChangeStoreFactory(ServerOptions options, IPathGuard guard, IChangeFiles files, ISharedFileReader shared, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(shared);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _options = options;
         _guard = guard;
         _files = files;
@@ -36,6 +42,6 @@ public sealed class ChangeStoreFactory : IChangeStoreFactory
         return _guard.IsInside(root, project.DirectoryPath)
             || (!string.IsNullOrWhiteSpace(_options.WikiRoot) && _guard.IsInside(root, Path.GetFullPath(_options.WikiRoot)))
             ? throw new ScrivenerException("BackupDirectory lies inside the project or the wiki. Set a directory outside them.")
-            : new ChangeStore(root, project.Name, project.Identifier, _files, _shared);
+            : new ChangeStore(root, project.Name, project.Identifier, _files, _shared, _fileSystem);
     }
 }

@@ -17,5 +17,6 @@ None. The deviations found in the review of 2026-12-25 (static classes with beha
 These were looked at in the same review and left as they are, on purpose.
 
 - **Objects that hold the state of one operation** are created where the operation starts, by the service that runs it or by a factory: `ChangePlan`, `ScrivxEditor`, `LinkedArticles`, `ArticleView`, `RtfReader`, and per project `ScrivenerProject`, `ChangeStore` and `FileWikiStore`. They are not services, so the container doesn't build them; the services they need are passed to them.
-- **`File`, `Directory` and `Path`** are called directly. They are framework statics. Reading goes through `ISharedFileReader` and writing through `IFileWriter`, which is where Scrivener's open files and other programs' locks matter.
+- **`Path`** is called directly: it works on text and touches no file. The file system itself is reached through the injected `IFileSystem`, and `File`, `Directory`, `FileInfo` and `DirectoryInfo` are banned in `src` (ADR 0014). Reading content still goes through `ISharedFileReader` and writing through `IFileWriter`, which is where Scrivener's open files and other programs' locks matter.
+- **`FileStream`** is created directly where a handle is the point: the shared read, the atomic write, the lock file of the change store.
 - **Private static helpers** that use no instance data stay static, because the analyzer (CA1822) requires it.

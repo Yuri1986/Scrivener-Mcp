@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Abstractions;
 
 using Microsoft.Extensions.Logging;
 
@@ -11,11 +12,15 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private readonly TimeProvider _clock;
     private readonly Lock _gate = new();
 
-    public FileLoggerProvider(string directory, TimeProvider clock)
+    private readonly IFileSystem _fileSystem;
+
+    public FileLoggerProvider(string directory, TimeProvider clock, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _directory = directory;
         _clock = clock;
     }
@@ -33,9 +38,9 @@ public sealed class FileLoggerProvider : ILoggerProvider
         {
             try
             {
-                Directory.CreateDirectory(_directory);
+                _fileSystem.Directory.CreateDirectory(_directory);
                 var name = $"scrivener-mcp-{_clock.GetLocalNow().ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.log";
-                File.AppendAllText(Path.Combine(_directory, name), line + Environment.NewLine);
+                _fileSystem.File.AppendAllText(Path.Combine(_directory, name), line + Environment.NewLine);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

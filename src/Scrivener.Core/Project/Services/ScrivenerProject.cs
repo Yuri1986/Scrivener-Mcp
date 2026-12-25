@@ -118,8 +118,8 @@ public sealed class ScrivenerProject
     public IReadOnlyList<string> SnapshotDocumentIds()
     {
         var directory = Path.Combine(DirectoryPath, "Snapshots");
-        return Directory.Exists(directory)
-            ? [.. Directory.EnumerateDirectories(directory, "*" + SnapshotsSuffix)
+        return _parsers.FileSystem.Directory.Exists(directory)
+            ? [.. _parsers.FileSystem.Directory.EnumerateDirectories(directory, "*" + SnapshotsSuffix)
                 .Select(d => Path.GetFileName(d)[..^SnapshotsSuffix.Length]).Where(IsUuid).Order(StringComparer.OrdinalIgnoreCase)]
             : [];
     }
@@ -127,12 +127,12 @@ public sealed class ScrivenerProject
     /// <summary>Snapshots of a document from the oldest: index entries and files without an entry.</summary>
     public IReadOnlyList<DocumentSnapshot> Snapshots(string documentId)
     {
-        if (!IsUuid(documentId) || !Directory.Exists(SnapshotsDirectory(documentId)))
+        if (!IsUuid(documentId) || !_parsers.FileSystem.Directory.Exists(SnapshotsDirectory(documentId)))
         {
             return [];
         }
 
-        var stamps = Directory.EnumerateFiles(SnapshotsDirectory(documentId), "*.rtf")
+        var stamps = _parsers.FileSystem.Directory.EnumerateFiles(SnapshotsDirectory(documentId), "*.rtf")
             .Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var entries = SnapshotEntries(documentId);
         return [.. entries.Select(e => new DocumentSnapshot(documentId, e.Stamp, e.Title, stamps.Contains(e.Stamp)))
@@ -209,9 +209,9 @@ public sealed class ScrivenerProject
         }
     }
 
-    private static FileStamp? Stamp(string path)
+    private FileStamp? Stamp(string path)
     {
-        var info = new FileInfo(path);
+        var info = _parsers.FileSystem.FileInfo.New(path);
         return info.Exists ? new FileStamp(info.LastWriteTimeUtc, info.Length) : null;
     }
 

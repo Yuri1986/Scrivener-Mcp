@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.IO.Abstractions;
 
 namespace Scrivener.Core.IO.Services;
@@ -10,10 +12,14 @@ public sealed class AtomicFileWriter : IFileWriter
 {
     private readonly IFileRetry _retry;
 
-    public AtomicFileWriter(IFileRetry retry)
+    private readonly IFileSystem _fileSystem;
+
+    public AtomicFileWriter(IFileRetry retry, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(retry);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _retry = retry;
     }
 
@@ -30,22 +36,22 @@ public sealed class AtomicFileWriter : IFileWriter
 
             _retry.Run(() =>
             {
-                if (File.Exists(path))
+                if (_fileSystem.File.Exists(path))
                 {
                     // Replace keeps the permissions and attributes of the replaced file.
-                    File.Replace(temporary, path, destinationBackupFileName: null);
+                    _fileSystem.File.Replace(temporary, path, destinationBackupFileName: null);
                 }
                 else
                 {
-                    File.Move(temporary, path);
+                    _fileSystem.File.Move(temporary, path);
                 }
             });
         }
         finally
         {
-            File.Delete(temporary);
+            _fileSystem.File.Delete(temporary);
         }
     }
 
-    public void Delete(string path) => _retry.Run(() => File.Delete(path));
+    public void Delete(string path) => _retry.Run(() => _fileSystem.File.Delete(path));
 }

@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Abstractions;
@@ -18,9 +20,12 @@ namespace Scrivener.Tests.Common.Composition.Services;
 /// <summary>The stateless reading services, built the way the server's container builds them, for tests that need one of them directly.</summary>
 public static class TestParts
 {
+    /// <summary>The real file system: the tests work on copies in temp folders.</summary>
+    public static IFileSystem FileSystem { get; } = new FileSystem();
+
     public static ISharedFileReader Files { get; } = new SharedFileReader();
 
-    public static IPathGuard Guard { get; } = new PathGuard();
+    public static IPathGuard Guard { get; } = new PathGuard(FileSystem, new SystemEnvironment());
 
     public static IWikiPaths WikiPaths { get; } = new WikiPaths(Guard);
 
@@ -42,7 +47,7 @@ public static class TestParts
 
     public static IMarkdownMerge Merge { get; } = new MarkdownMerge(Rtf, Markdown, Diff, Writer, new PolishMarkers());
 
-    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum, Files);
+    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum, Files, FileSystem);
 
     public static IProjectLoader Loader { get; } = CreateLoader();
 
@@ -51,7 +56,7 @@ public static class TestParts
     public static IWikiDialects Dialects { get; } = CreateDialects();
 
     /// <summary>The wiki kept in a directory, read in the given dialect.</summary>
-    public static IWikiStore Wiki(string root, string dialect = "markdown") => new FileWikiStoreFactory(Articles, Files, WikiPaths).Open(root, Dialects.Named(dialect));
+    public static IWikiStore Wiki(string root, string dialect = "markdown") => new FileWikiStoreFactory(Articles, Files, WikiPaths, FileSystem).Open(root, Dialects.Named(dialect));
 
     private static WikiDialects CreateDialects()
     {
@@ -65,6 +70,6 @@ public static class TestParts
     {
         var xml = new XmlLoader();
         var comments = new CommentsParser(Rtf);
-        return new ProjectLoader(new ScrivxParser(), new SnapshotIndexParser(xml, comments), Rtf, comments, xml, Statistics, Files, new ThreadPause());
+        return new ProjectLoader(new ScrivxParser(), new SnapshotIndexParser(xml, comments), Rtf, comments, xml, Statistics, Files, new ThreadPause(), FileSystem);
     }
 }
