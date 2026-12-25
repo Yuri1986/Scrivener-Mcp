@@ -87,6 +87,7 @@ backup. A write interrupted by the server stopping is rolled back before the nex
 ## Updates
 
 - `ScrivenerMcp.exe update` (with `--check`, `--channel`, or a version) and `rollback` always work in a terminal.
+  With an invalid `appsettings.json`, `update` skips the file and names the line near the error, without quoting its content.
 - With `CheckForUpdates=true` the server checks at startup and every 12 hours, mentions a newer version in tool
   results and `server_status`, and offers `install_update`. Being offline affects nothing else.
 - A download is checked against `SHA256SUMS.txt` and run as a trial before the exe is replaced. The previous exe stays

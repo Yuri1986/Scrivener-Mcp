@@ -151,6 +151,8 @@ The new version runs after you quit Claude Desktop completely (from the system t
 `ScrivenerMcp.exe` changes, and the previous one stays next to it as `ScrivenerMcp.previous.exe`. If the new one does not start at all, use
 `.\ScrivenerMcp.previous.exe rollback`.
 
+`update --check` is also a quick test of an edited `appsettings.json`: when the JSON is invalid, it names the line near the error. The server does not start with such a file.
+
 ### Through Claude (opt-in)
 
 With `"CheckForUpdates": true` the server checks GitHub at startup and every 12 hours. Claude mentions a new version in the result of the next tool
