@@ -1,4 +1,5 @@
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Abstractions;
@@ -11,7 +12,8 @@ public sealed class ProjectLoader : IProjectLoader
     private readonly ProjectParsers _parsers;
 
     public ProjectLoader(
-        IScrivxParser scrivx, ISnapshotIndexParser snapshots, IRtfDocumentReader rtf, ICommentsParser comments, IXmlLoader xml, ITextStatistics statistics)
+        IScrivxParser scrivx, ISnapshotIndexParser snapshots, IRtfDocumentReader rtf, ICommentsParser comments, IXmlLoader xml, ITextStatistics statistics,
+        ISharedFileReader files, IPause pause)
     {
         ArgumentNullException.ThrowIfNull(scrivx);
         ArgumentNullException.ThrowIfNull(snapshots);
@@ -19,8 +21,10 @@ public sealed class ProjectLoader : IProjectLoader
         ArgumentNullException.ThrowIfNull(comments);
         ArgumentNullException.ThrowIfNull(xml);
         ArgumentNullException.ThrowIfNull(statistics);
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(pause);
 
-        _parsers = new ProjectParsers(scrivx, snapshots, rtf, comments, xml, statistics);
+        _parsers = new ProjectParsers(scrivx, snapshots, rtf, comments, xml, statistics, files, pause);
     }
 
     public ScrivenerProject Open(string directory)

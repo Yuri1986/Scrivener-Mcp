@@ -149,12 +149,12 @@ All code follows SOLID. Any exception needs the author's approval before the cod
 **Minimize static classes.** Whatever an injected class can do is done by a class registered in the container and injected, so it can be replaced in tests. Static classes and static members are allowed only for:
 
 - the entry point (`Program`) and the composition root, which create the container;
-- constants and `static readonly` values with no behaviour (for example `PolishMarkers`);
+- constants and `static readonly` values with no behaviour (for example `BinderItemTypes`);
 - extension methods that only adapt syntax and hold no logic worth replacing;
 - parsing factories on a value object (`ReleaseVersion.TryParse`), like the framework's own `int.TryParse`;
 - statics a framework requires.
 
-Where code runs before the container exists (the `update` command), use an instance of the implementation directly rather than a static helper. Any other static class is a SOLID exception and needs the author's approval. The static classes that existed before this rule are listed in `docs/solid-exceptions.md` as known deviations; don't add to that list.
+Where code runs before the container exists (the `update` command), use an instance of the implementation directly rather than a static helper. Any other static class is a SOLID exception and needs the author's approval. No static class with behaviour is left in the code, so a new one is always a new exception.
 
 **Service lifetimes.** The server is one process that serves one client, so services are singletons, and they keep no state of one request. The state that outlives a request has one home each (`ProjectSession` for the open project, `UpdateMonitor` for the last update check). The MCP SDK creates the tool classes itself. Objects created outside the container are registered as instances. Scoped isn't used.
 
@@ -204,7 +204,7 @@ The MCP tools are the server's public interface.
 
 ## Files and encodings
 
-- Read files through `SharedFile` (`FileShare.ReadWrite | FileShare.Delete`), because Scrivener may have them open.
+- Read files through `ISharedFileReader` (`FileShare.ReadWrite | FileShare.Delete`), because Scrivener may have them open.
 - Save `.ps1` files as UTF-8 with BOM (Windows PowerShell 5.1).
 - Material in `tests/fixtures/` is binary for git (`.gitattributes`): no line-ending conversion, no formatter.
 

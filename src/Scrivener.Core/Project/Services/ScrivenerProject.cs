@@ -3,7 +3,6 @@ using System.Text;
 using System.Xml;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Models;
 
@@ -217,13 +216,13 @@ public sealed class ScrivenerProject
     }
 
     /// <summary>Scrivener saves every few seconds; a read during a save may hit an incomplete file.</summary>
-    private static T ReadWithRetry<T>(string path, Func<byte[], T> parse, string description)
+    private T ReadWithRetry<T>(string path, Func<byte[], T> parse, string description)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return parse(SharedFile.ReadAllBytes(path));
+                return parse(_parsers.Files.ReadAllBytes(path));
             }
             catch (Exception e) when (e is IOException or XmlException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -232,7 +231,7 @@ public sealed class ScrivenerProject
                     throw new ScrivenerException($"Could not read: {description}. {e.Message}", e);
                 }
 
-                Thread.Sleep(50 * attempt);
+                _parsers.Pause.Wait(TimeSpan.FromMilliseconds(50 * attempt));
             }
         }
     }

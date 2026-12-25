@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.IO.Compression;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
 
@@ -21,12 +21,16 @@ internal sealed class UpdateInstaller
     private readonly string _target;
     private readonly Func<string, ReleaseVersion?> _readVersion;
     private readonly Func<string, CancellationToken, Task<string>> _run;
+    private readonly IFileRetry _retry;
 
     /// <param name="exePath">The running exe; it may also be the kept previous version.</param>
     /// <param name="readVersion">Version stored in an exe file.</param>
     /// <param name="run">Runs an exe with <c>--version</c> and returns what it printed.</param>
-    internal UpdateInstaller(string exePath, Func<string, ReleaseVersion?> readVersion, Func<string, CancellationToken, Task<string>> run)
+    /// <param name="retry">Waits out short locks on the files it moves.</param>
+    internal UpdateInstaller(
+        string exePath, Func<string, ReleaseVersion?> readVersion, Func<string, CancellationToken, Task<string>> run, IFileRetry retry)
     {
+        _retry = retry;
         var name = Path.GetFileNameWithoutExtension(exePath);
         name = name.EndsWith(PreviousSuffix, StringComparison.OrdinalIgnoreCase) ? name[..^PreviousSuffix.Length] : name;
         _target = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exePath))!, name + Path.GetExtension(exePath));
@@ -96,7 +100,7 @@ internal sealed class UpdateInstaller
         }
 
         var restored = Sibling(".new");
-        AtomicFileWriter.Retry(() => File.Move(PreviousPath, restored, overwrite: true));
+        _retry.Run(() => File.Move(PreviousPath, restored, overwrite: true));
         try
         {
             Swap(restored);
@@ -142,7 +146,7 @@ internal sealed class UpdateInstaller
         {
             // It may still be running if there was no restart since the last update, and then it cannot be deleted.
             retired = DisposableName();
-            AtomicFileWriter.Retry(() => File.Move(PreviousPath, retired));
+            _retry.Run(() => File.Move(PreviousPath, retired));
         }
 
         var moved = false;
@@ -150,22 +154,22 @@ internal sealed class UpdateInstaller
         {
             if (File.Exists(_target))
             {
-                AtomicFileWriter.Retry(() => File.Move(_target, PreviousPath));
+                _retry.Run(() => File.Move(_target, PreviousPath));
                 moved = true;
             }
 
-            AtomicFileWriter.Retry(() => File.Move(candidate, _target));
+            _retry.Run(() => File.Move(candidate, _target));
         }
         catch
         {
             if (moved)
             {
-                AtomicFileWriter.Retry(() => File.Move(PreviousPath, _target));
+                _retry.Run(() => File.Move(PreviousPath, _target));
             }
 
             if (retired is not null)
             {
-                AtomicFileWriter.Retry(() => File.Move(retired, PreviousPath));
+                _retry.Run(() => File.Move(retired, PreviousPath));
             }
 
             throw;
@@ -205,13 +209,13 @@ internal sealed class UpdateInstaller
         }
     }
 
-    private static void TryDelete(string path, bool wait = false)
+    private void TryDelete(string path, bool wait = false)
     {
         try
         {
             if (wait)
             {
-                AtomicFileWriter.Retry(() => File.Delete(path));
+                _retry.Run(() => File.Delete(path));
             }
             else
             {

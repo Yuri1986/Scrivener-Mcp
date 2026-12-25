@@ -339,7 +339,7 @@ public sealed class ProjectWriterTests : IDisposable
         var path = Path.Combine(_files.Root, "locked.txt");
         await File.WriteAllTextAsync(path, "old", TestContext.Current.CancellationToken);
         var blocker = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var write = Task.Run(() => new AtomicFileWriter().Write(path, Rtf), TestContext.Current.CancellationToken);
+        var write = Task.Run(() => new AtomicFileWriter(TestParts.Retry).Write(path, Rtf), TestContext.Current.CancellationToken);
         await Task.Delay(300, TestContext.Current.CancellationToken);
         Assert.False(write.IsCompleted);
         await blocker.DisposeAsync();
@@ -355,7 +355,7 @@ public sealed class ProjectWriterTests : IDisposable
         private readonly int _failingWrite;
         private readonly bool _corrupt;
         private readonly bool _permanent;
-        private readonly AtomicFileWriter _inner = new();
+        private readonly AtomicFileWriter _inner = new(TestParts.Retry);
         private int _count;
 
         public FaultyWriter(int failingWrite, bool corrupt, bool permanent = false)

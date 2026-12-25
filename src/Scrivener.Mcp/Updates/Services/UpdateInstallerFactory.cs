@@ -1,4 +1,5 @@
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
@@ -8,14 +9,17 @@ internal sealed class UpdateInstallerFactory : IUpdateInstallerFactory
 {
     private readonly IExeVersionReader _versions;
     private readonly IExeRunner _runner;
+    private readonly IFileRetry _retry;
 
-    public UpdateInstallerFactory(IExeVersionReader versions, IExeRunner runner)
+    public UpdateInstallerFactory(IExeVersionReader versions, IExeRunner runner, IFileRetry retry)
     {
         ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(retry);
 
         _versions = versions;
         _runner = runner;
+        _retry = retry;
     }
 
     public UpdateInstaller ForCurrentProcess()
@@ -27,5 +31,5 @@ internal sealed class UpdateInstallerFactory : IUpdateInstallerFactory
     }
 
     public UpdateInstaller ForPublishedExe(string path) =>
-        new(path, file => ReleaseVersion.TryParse(_versions.Read(file)), _runner.RunVersionAsync);
+        new(path, file => ReleaseVersion.TryParse(_versions.Read(file)), _runner.RunVersionAsync, _retry);
 }

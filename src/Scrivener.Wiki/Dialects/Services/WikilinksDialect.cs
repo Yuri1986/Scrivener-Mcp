@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
 
@@ -13,16 +13,19 @@ public sealed partial class WikilinksDialect : IWikiDialect
     private readonly MarkdownDialect _markdown;
     private readonly ICodeMask _mask;
     private readonly ILinkReplacer _replacer;
+    private readonly IWikiPaths _paths;
 
-    public WikilinksDialect(MarkdownDialect markdown, ICodeMask mask, ILinkReplacer replacer)
+    public WikilinksDialect(MarkdownDialect markdown, ICodeMask mask, ILinkReplacer replacer, IWikiPaths paths)
     {
         ArgumentNullException.ThrowIfNull(markdown);
         ArgumentNullException.ThrowIfNull(mask);
         ArgumentNullException.ThrowIfNull(replacer);
+        ArgumentNullException.ThrowIfNull(paths);
 
         _markdown = markdown;
         _mask = mask;
         _replacer = replacer;
+        _paths = paths;
     }
 
     public string Name => "wikilinks";
@@ -39,7 +42,7 @@ public sealed partial class WikilinksDialect : IWikiDialect
     {
         var masked = _mask.Mask(body);
         return _replacer.Replace(
-            body, Matches(masked, ImagePattern()).Where(m => WikiPaths.IsImage(m.Link.Target)).Concat(MarkdownDialect.ImageMatches(masked)), replace);
+            body, Matches(masked, ImagePattern()).Where(m => _paths.IsImage(m.Link.Target)).Concat(_markdown.ImageMatches(masked)), replace);
     }
 
     public string? ResolveImage(WikiLink image, string fromPath, IReadOnlyList<string> images) =>

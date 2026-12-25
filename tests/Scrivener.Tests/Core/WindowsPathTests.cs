@@ -1,4 +1,3 @@
-using Scrivener.Core.IO.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
@@ -23,7 +22,7 @@ public sealed class WindowsPathTests
 
             File.WriteAllText(path, "content ść");
 
-            Assert.Equal("content ść"u8.ToArray(), SharedFile.ReadAllBytes(path));
+            Assert.Equal("content ść"u8.ToArray(), TestParts.Files.ReadAllBytes(path));
         }
         finally
         {

@@ -9,7 +9,6 @@ using ModelContextProtocol;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.IO.Services;
 using Scrivener.Mcp.Tools.Services;
 using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
@@ -39,13 +38,13 @@ public sealed class UpdateTests : IDisposable
     {
         _gitHub.Dispose();
         // Windows holds the exe file for a moment after the process ends.
-        AtomicFileWriter.Retry(() => Directory.Delete(_directory, recursive: true));
+        TestParts.Retry.Run(() => Directory.Delete(_directory, recursive: true));
     }
 
     private static ReleaseVersion Version(string text) => ReleaseVersion.Parse(text);
 
     private UpdateInstaller Installer(Func<string, string>? run = null, string? path = null) => new(
-        path ?? Exe, file => ReleaseVersion.TryParse(File.ReadAllText(file)), (file, _) => Task.FromResult((run ?? File.ReadAllText)(file)));
+        path ?? Exe, file => ReleaseVersion.TryParse(File.ReadAllText(file)), (file, _) => Task.FromResult((run ?? File.ReadAllText)(file)), TestParts.Retry);
 
     private Updater CreateUpdater(string running = "1.0.0", string? token = null) =>
         new(new GitHubReleases(token, new HttpClient(_gitHub, disposeHandler: false)), () => Installer(), Version(running));
@@ -216,7 +215,7 @@ public sealed class UpdateTests : IDisposable
             foreach (var version in new[] { "1.1.0", "1.2.0" })
             {
                 running.Add(Process.Start(new ProcessStartInfo(Exe, "-n 60 127.0.0.1") { CreateNoWindow = true })!);
-                await new UpdateInstaller(Exe, _ => null, (_, _) => Task.FromResult(version))
+                await new UpdateInstaller(Exe, _ => null, (_, _) => Task.FromResult(version), TestParts.Retry)
                     .InstallAsync(Version(version), FakeGitHub.Zip(version), Token);
                 Assert.Equal(version, File.ReadAllText(Exe));
                 Assert.All(running, p => Assert.False(p.HasExited));

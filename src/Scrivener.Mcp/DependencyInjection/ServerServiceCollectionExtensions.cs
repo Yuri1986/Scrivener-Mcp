@@ -35,6 +35,11 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ICodePages, CodePages>();
         services.AddSingleton<IRtfDocumentReader, RtfDocumentReader>();
         services.AddSingleton<ITextStatistics, TextStatistics>();
+        services.AddSingleton<ISharedFileReader, SharedFileReader>();
+        services.AddSingleton<IPathGuard, PathGuard>();
+        services.AddSingleton<IWikiPaths, WikiPaths>();
+        services.AddSingleton<IPause, ThreadPause>();
+        services.AddSingleton<IFileRetry, FileRetry>();
         services.AddSingleton<IToolGuard, ToolGuard>();
         services.AddSingleton<IFrontMatter, FrontMatter>();
         services.AddSingleton<IYamlText, YamlText>();
@@ -46,6 +51,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<IWikiDialect>(provider => provider.GetRequiredService<MarkdownDialect>());
         services.AddSingleton<IWikiDialect, WikilinksDialect>();
         services.AddSingleton<IWikiDialects, WikiDialects>();
+        services.AddSingleton<IPolishMarkers, PolishMarkers>();
         services.AddSingleton<IMarkdownParser, MarkdownParser>();
         services.AddSingleton<ITextDiff, TextDiff>();
         services.AddSingleton<IRtfWriter, RtfWriter>();

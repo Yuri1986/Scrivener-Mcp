@@ -1,4 +1,4 @@
-using Scrivener.Core.IO.Services;
+using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
 
@@ -19,7 +19,7 @@ public sealed class SharedFileTests : IDisposable
         // Simulates Scrivener holding the file open for writing.
         using var writer = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
 
-        var bytes = SharedFile.ReadAllBytes(path);
+        var bytes = TestParts.Files.ReadAllBytes(path);
 
         Assert.Equal("{\\rtf1 test}"u8.ToArray(), bytes);
     }

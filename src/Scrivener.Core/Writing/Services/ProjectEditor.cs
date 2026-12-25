@@ -10,7 +10,6 @@ using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Abstractions;
-using Scrivener.Core.Text.Models;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
@@ -31,8 +30,9 @@ public sealed class ProjectEditor
     private readonly IMarkdownMerge _merge;
     private readonly IRtfWriter _rtfWriter;
     private readonly IScrivenerXml _xml;
+    private readonly IPolishMarkers _markers;
 
-    public ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock, IMarkdownMerge merge, IRtfWriter rtfWriter, IScrivenerXml xml)
+    public ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock, IMarkdownMerge merge, IRtfWriter rtfWriter, IScrivenerXml xml, IPolishMarkers markers)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(options);
@@ -40,6 +40,7 @@ public sealed class ProjectEditor
         ArgumentNullException.ThrowIfNull(merge);
         ArgumentNullException.ThrowIfNull(rtfWriter);
         ArgumentNullException.ThrowIfNull(xml);
+        ArgumentNullException.ThrowIfNull(markers);
 
         _writer = writer;
         _options = options;
@@ -47,6 +48,7 @@ public sealed class ProjectEditor
         _merge = merge;
         _rtfWriter = rtfWriter;
         _xml = xml;
+        _markers = markers;
     }
 
     public EditResult SetSynopsis(ScrivenerProject project, string document, string text)
@@ -254,7 +256,7 @@ public sealed class ProjectEditor
             // Fewer images mean that their files are gone from the wiki, and a refresh would remove them from the document too.
             && better.ImageCount >= now.ImageCount && Look(now) != Look(better);
 
-        static (string, int) Look(RtfDocument document) => (PolishMarkers.ToEnglish(document.ToMarkdown()), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code))));
+        (string, int) Look(RtfDocument document) => (_markers.ToEnglish(document.ToMarkdown()), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code))));
     }
 
     public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => _writer.LastExchange(project, item.Id);

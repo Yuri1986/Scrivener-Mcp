@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Reflection.PortableExecutable;
 using System.Text;
 
-using Scrivener.Core.IO.Services;
+using Scrivener.Core.IO.Abstractions;
 using Scrivener.Mcp.Updates.Abstractions;
 
 
@@ -14,11 +14,20 @@ namespace Scrivener.Mcp.Updates.Services;
 /// </summary>
 internal sealed class ExeVersionReader : IExeVersionReader
 {
+    private readonly ISharedFileReader _files;
+
+    public ExeVersionReader(ISharedFileReader files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+
+        _files = files;
+    }
+
     public string? Read(string path)
     {
         try
         {
-            using var stream = SharedFile.OpenRead(path);
+            using var stream = _files.OpenRead(path);
             using var exe = new PEReader(stream);
             if (exe.PEHeaders.PEHeader is not { ResourceTableDirectory: { Size: > 0 } resources })
             {

@@ -173,6 +173,6 @@ public sealed class ProjectTools
             _ => "closed",
         },
         project.Items().Count(),
-        ProjectAccess.GetWarnings(project.DirectoryPath),
+        _access.GetWarnings(project.DirectoryPath),
         _reminder.Pending(project));
 }
