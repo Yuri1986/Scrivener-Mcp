@@ -9,6 +9,7 @@ using ModelContextProtocol.Server;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Text.Models;
 using Scrivener.Core.Text.Services;
 using Scrivener.Mcp.Hosting.Services;
 
@@ -122,7 +123,9 @@ public sealed class ReadingTools
         [Description("Match case")] bool caseSensitive = false,
         [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
-        var pattern = TextTools.MentionPattern(Required(term, nameof(term)), wholeWord, caseSensitive);
+        var pattern = TextTools.MentionPattern(
+            Required(term, nameof(term)),
+            (wholeWord ? MentionOptions.WholeWord : MentionOptions.None) | (caseSensitive ? MentionOptions.CaseSensitive : MentionOptions.None));
         var text = new StringBuilder();
         var hits = 0;
         foreach (var item in InScope(project, scope))

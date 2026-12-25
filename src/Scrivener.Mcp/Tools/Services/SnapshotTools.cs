@@ -44,7 +44,7 @@ public sealed class SnapshotTools
         [Description("UUID, title or path of a document; empty = the whole project")] string? document = null,
         [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
-        var items = project.Items(includeTrash: true).ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
+        var items = project.ItemsWithTrash().ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
         var text = new StringBuilder();
         var count = 0;
         foreach (var id in string.IsNullOrWhiteSpace(document) ? project.SnapshotDocumentIds() : [project.Find(document).Id])
@@ -90,7 +90,7 @@ public sealed class SnapshotTools
         [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var snapshot = project.FindSnapshot(snapshotId);
-        var item = project.Items(includeTrash: true).FirstOrDefault(i => string.Equals(i.Id, snapshot.DocumentId, StringComparison.OrdinalIgnoreCase))
+        var item = project.ItemsWithTrash().FirstOrDefault(i => string.Equals(i.Id, snapshot.DocumentId, StringComparison.OrdinalIgnoreCase))
             ?? throw new ScrivenerException("The document of this snapshot is no longer in the binder, so there is nothing to compare with. Use read_snapshot to see the content.");
         var before = project.ReadSnapshot(snapshot);
         var after = project.ReadContent(item);
@@ -115,7 +115,7 @@ public sealed class SnapshotTools
         }
 
         text.Append(CultureInfo.InvariantCulture,
-            $"Items checked: {project.Items(includeTrash: true).Count()}. Errors: {Of(ProblemSeverity.Error).Count()}, warnings: {Of(ProblemSeverity.Warning).Count()}.\n");
+            $"Items checked: {project.ItemsWithTrash().Count()}. Errors: {Of(ProblemSeverity.Error).Count()}, warnings: {Of(ProblemSeverity.Warning).Count()}.\n");
         Append("Errors", ProblemSeverity.Error);
         Append("Warnings", ProblemSeverity.Warning);
         return Page(text, page);

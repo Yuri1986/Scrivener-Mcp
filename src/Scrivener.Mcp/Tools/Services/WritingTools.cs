@@ -3,6 +3,7 @@ using System.ComponentModel;
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;
@@ -95,7 +96,7 @@ public sealed class WritingTools
         [Description(DocumentDescription)] string document,
         [Description("The whole new content. " + Markdown)] string content,
         [Description("true overwrites the author's changes; only with their consent")] bool overwrite = false) =>
-        _session.Use(project => PageWriteResult.From(_editor.UpdatePage(project, document, content, overwrite)));
+        _session.Use(project => PageWriteResult.From(_editor.UpdatePage(project, document, content, overwrite ? AuthorChanges.Overwrite : AuthorChanges.Protect)));
 
     [McpServerTool(Name = "undo_last_change", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Undoes the last change this server wrote to the project. Does not undo the author's changes in Scrivener, and refuses " +

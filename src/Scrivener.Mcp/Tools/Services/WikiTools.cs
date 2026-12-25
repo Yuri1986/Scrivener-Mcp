@@ -165,7 +165,7 @@ public sealed class WikiTools
             ? $"linked to document {link.DocumentId}"
             : !string.Equals(project.Identifier, link.Project, StringComparison.OrdinalIgnoreCase)
             ? "linked to another project"
-            : project.Items(includeTrash: true).FirstOrDefault(i => string.Equals(i.Id, link.DocumentId, StringComparison.OrdinalIgnoreCase)) is { } item
+            : project.ItemsWithTrash().FirstOrDefault(i => string.Equals(i.Id, link.DocumentId, StringComparison.OrdinalIgnoreCase)) is { } item
             ? $"linked to “{item.Path}”"
             : $"linked to document {link.DocumentId}, which is not in the project";
     }

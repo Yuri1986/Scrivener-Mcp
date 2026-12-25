@@ -43,7 +43,7 @@ public sealed class WikiExchangeTests : IDisposable
 
         // Git does not store the empty directories of documents, and the integrity check reports them.
         _project = _files.Open();
-        foreach (var item in _project.Items(includeTrash: true).Where(i => i.Parent is not null))
+        foreach (var item in _project.ItemsWithTrash().Where(i => i.Parent is not null))
         {
             Directory.CreateDirectory(_files.DataFile(item.Id, ""));
         }
@@ -320,7 +320,7 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(LinkState.Pull, State(id));
         var before = State();
 
-        var result = Sync.Pull(_project, _store, id, force: false);
+        var result = Sync.Pull(_project, _store, id, OtherSideChanges.Protect);
 
         var item = _project.Find(id);
         Assert.Contains("+ Changed in the wiki: źdźbło.", result.Difference, StringComparison.Ordinal);
@@ -344,12 +344,12 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(LinkState.Push, State(id));
         var before = State();
 
-        var preview = Sync.Push(_project, _store, id, confirm: false, force: false);
+        var preview = Sync.Push(_project, _store, id, PushStep.Preview, OtherSideChanges.Protect);
         Assert.Contains("nothing was written", preview.Outcome, StringComparison.Ordinal);
         Assert.Contains("[-Drugi wiersz-]{+Corrected line+}", preview.Difference, StringComparison.Ordinal);
         Assert.Equal(before, State());
 
-        var saved = Sync.Push(_project, _store, id, confirm: true, force: false);
+        var saved = Sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Protect);
         Assert.Equal(preview.Difference, saved.Difference);
         // The rest of the file, with its hard line break and asterisks, stays character for character; the corrected paragraph loses its trailing spaces.
         Assert.Equal(original.Replace("Drugi wiersz tego samego akapitu.  ", "Corrected line tego samego akapitu.", StringComparison.Ordinal), _store.Read(Ala).Unlinked);
@@ -368,7 +368,7 @@ public sealed class WikiExchangeTests : IDisposable
         editor.SetSynopsis(_project, id, "New: synopsis");
         editor.RemoveKeywords(_project, id, ["postać"]);
 
-        Sync.Push(_project, _store, id, confirm: true, force: false);
+        Sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Protect);
 
         var article = _store.Read(Ala);
         Assert.Equal(("New: synopsis", "Ala z Przystani"), (article.Summary, article.Title));
@@ -383,13 +383,13 @@ public sealed class WikiExchangeTests : IDisposable
     {
         var id = Imported();
         EditDocument(id, "Drugi wiersz", "Another line");
-        Refused("push_to_wiki", () => Sync.Pull(_project, _store, id, force: false));
-        Sync.Pull(_project, _store, id, force: true);
+        Refused("push_to_wiki", () => Sync.Pull(_project, _store, id, OtherSideChanges.Protect));
+        Sync.Pull(_project, _store, id, OtherSideChanges.Discard);
         Assert.Contains("Drugi wiersz", _project.ReadContent(_project.Find(id)).PlainText, StringComparison.Ordinal);
 
         EditArticle("Drugi wiersz", "Line from the wiki");
-        Refused("pull_from_wiki", () => Sync.Push(_project, _store, id, confirm: true, force: false));
-        Sync.Push(_project, _store, id, confirm: true, force: true);
+        Refused("pull_from_wiki", () => Sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Protect));
+        Sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Discard);
         Assert.Contains("Drugi wiersz", _store.Read(Ala).Body, StringComparison.Ordinal);
         Assert.Equal(LinkState.Synced, State(id));
     }
@@ -405,10 +405,10 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(LinkState.Conflict, State(id));
         var before = State();
 
-        Sync.Push(_project, _store, id, confirm: false, force: false);
+        Sync.Push(_project, _store, id, PushStep.Preview, OtherSideChanges.Protect);
         Assert.Equal(before, State());
 
-        var result = Sync.Pull(_project, _store, id, force: false);
+        var result = Sync.Pull(_project, _store, id, OtherSideChanges.Protect);
         Assert.Contains("CONFLICT", result.Outcome, StringComparison.Ordinal);
         Assert.Contains("wiki", result.Difference, StringComparison.Ordinal);
         Assert.Contains("Scrivener", result.Difference, StringComparison.Ordinal);
@@ -421,16 +421,16 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(before, after);
 
         // A second attempt does not multiply the copies.
-        Sync.Push(_project, _store, id, confirm: true, force: false);
+        Sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Protect);
         Assert.Equal(before.Count + 1, State().Count);
 
         if (keepWiki)
         {
-            Sync.Pull(_project, _store, id, force: true);
+            Sync.Pull(_project, _store, id, OtherSideChanges.Discard);
         }
         else
         {
-            Sync.Push(_project, _store, id, confirm: true, force: true);
+            Sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Discard);
         }
 
         var expected = keepWiki ? "Line from the wiki" : "Line from Scrivener";
@@ -475,9 +475,9 @@ public sealed class WikiExchangeTests : IDisposable
 
         Assert.All(statuses, s => Assert.Equal(LinkState.Broken, s.State));
         Assert.Equal([Ala, "Postacie/Alice.md"], statuses.Select(s => s.WikiPath));
-        Refused("Broken link", () => Sync.Pull(_project, _store, id, force: true));
+        Refused("Broken link", () => Sync.Pull(_project, _store, id, OtherSideChanges.Discard));
         Refused("is not linked", () => Sync.Status(_project, _store, null, "Empty"));
-        Refused("is not linked", () => Sync.Pull(_project, _store, TestProject.Scene1, force: true));
+        Refused("is not linked", () => Sync.Pull(_project, _store, TestProject.Scene1, OtherSideChanges.Discard));
     }
 
     /// <summary>A document moved to the manuscript becomes prose: the exchange stops in both directions.</summary>
@@ -494,8 +494,8 @@ public sealed class WikiExchangeTests : IDisposable
         var before = State();
 
         Assert.Equal(LinkState.Broken, State(id));
-        Refused("in the manuscript", () => Sync.Push(_project, _store, id, confirm: true, force: true));
-        Refused("in the manuscript", () => Sync.Pull(_project, _store, id, force: true));
+        Refused("in the manuscript", () => Sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Discard));
+        Refused("in the manuscript", () => Sync.Pull(_project, _store, id, OtherSideChanges.Discard));
         foreach (var operation in new[] { WriteOperation.PushToWiki, WriteOperation.SaveWikiConflict, WriteOperation.PullFromWiki })
         {
             Refused("outside the manuscript", () => _writer.Apply(
@@ -519,7 +519,7 @@ public sealed class WikiExchangeTests : IDisposable
         var before = State();
 
         Assert.Equal(LinkState.Pull, State(id));
-        Refused("is not among the pages", () => Sync.Pull(_project, _store, id, force: false));
+        Refused("is not among the pages", () => Sync.Pull(_project, _store, id, OtherSideChanges.Protect));
         Assert.Equal(before, State());
     }
 
@@ -569,7 +569,7 @@ public sealed class WikiExchangeTests : IDisposable
         var before = _store.Read(path).Unlinked;
         EditDocument(id, word, "changed");
         Assert.Equal(LinkState.Push, State(id));
-        Sync.Push(_project, _store, id, confirm: true, force: false);
+        Sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Protect);
 
         // Paragraphs that the author has not changed keep the old marker.
         var after = _store.Read(path).Unlinked;

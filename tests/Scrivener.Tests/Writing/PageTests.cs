@@ -5,6 +5,7 @@ using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
+using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Infrastructure;
 
@@ -85,16 +86,16 @@ public sealed class PageTests : IDisposable
     public void Update_ReplacesContentAndStyles()
     {
         var id = _editor.CreatePage(_project, "a", "# Title ł", null).Id;
-        Assert.Null(_editor.UpdatePage(_project, id, "# Title ł\n", overwrite: false).Entry);
+        Assert.Null(_editor.UpdatePage(_project, id, "# Title ł\n", AuthorChanges.Protect).Entry);
 
-        Assert.NotNull(_editor.UpdatePage(_project, id, "no styles ó", overwrite: false).Entry);
+        Assert.NotNull(_editor.UpdatePage(_project, id, "no styles ó", AuthorChanges.Protect).Entry);
         Assert.Equal("no styles ó", Read(id));
         Assert.False(File.Exists(_files.DataFile(id, "content.styles")));
 
         _writer.UndoLast(_project);
         Assert.Equal("# Title ł", Read(id));
         // An undone version must not pass for the server's last write.
-        Assert.NotNull(_editor.UpdatePage(_project, id, "third", overwrite: false).Entry);
+        Assert.NotNull(_editor.UpdatePage(_project, id, "third", AuthorChanges.Protect).Entry);
     }
 
     [Fact]
@@ -104,14 +105,14 @@ public sealed class PageTests : IDisposable
         var path = _files.DataFile(id, "content.rtf");
         File.WriteAllText(path, File.ReadAllText(path).Replace("server version", "author version, different", StringComparison.Ordinal));
 
-        Assert.Contains("overwrite", Assert.Throws<ScrivenerException>(() => _editor.UpdatePage(_project, id, "new", overwrite: false)).Message, StringComparison.Ordinal);
+        Assert.Contains("overwrite", Assert.Throws<ScrivenerException>(() => _editor.UpdatePage(_project, id, "new", AuthorChanges.Protect)).Message, StringComparison.Ordinal);
         Assert.Equal("author version, different", Read(id));
 
-        Assert.NotNull(_editor.UpdatePage(_project, id, "new", overwrite: true).Entry);
+        Assert.NotNull(_editor.UpdatePage(_project, id, "new", AuthorChanges.Overwrite).Entry);
         Assert.Equal("new", Read(id));
 
         File.WriteAllText(_files.DataFile(id, "content.comments"), "<Comments><Comment ID=\"x\"><![CDATA[{\\rtf1 a}]]></Comment></Comments>", new UTF8Encoding(false));
-        Assert.Contains("comments", Assert.Throws<ScrivenerException>(() => _editor.UpdatePage(_project, id, "z", overwrite: true)).Message, StringComparison.Ordinal);
+        Assert.Contains("comments", Assert.Throws<ScrivenerException>(() => _editor.UpdatePage(_project, id, "z", AuthorChanges.Overwrite)).Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -121,7 +122,7 @@ public sealed class PageTests : IDisposable
     public void Update_RefusesDocumentsNotCreatedByServer(string document, string reason)
     {
         var before = State();
-        var message = Assert.Throws<ScrivenerException>(() => _editor.UpdatePage(_project, document, "x", overwrite: true)).Message;
+        var message = Assert.Throws<ScrivenerException>(() => _editor.UpdatePage(_project, document, "x", AuthorChanges.Overwrite)).Message;
 
         Assert.Contains(reason, message, StringComparison.Ordinal);
         Assert.Equal(before, State());
@@ -139,6 +140,6 @@ public sealed class PageTests : IDisposable
         xml.Save(_files.ScrivxPath);
 
         Assert.Contains("in the manuscript", Assert.Throws<ScrivenerException>(
-            () => _editor.UpdatePage(_project, id, "y", overwrite: true)).Message, StringComparison.Ordinal);
+            () => _editor.UpdatePage(_project, id, "y", AuthorChanges.Overwrite)).Message, StringComparison.Ordinal);
     }
 }

@@ -330,7 +330,7 @@ public sealed class ProjectEditor
     }
 
     /// <summary>Replaces the content of a page created by the server. Overwrites the author's changes only on explicit request.</summary>
-    public PageResult UpdatePage(ScrivenerProject project, string document, string content, bool overwrite)
+    public PageResult UpdatePage(ScrivenerProject project, string document, string content, AuthorChanges changes)
     {
         var item = Item(project, document);
         var body = Content(content);
@@ -349,7 +349,7 @@ public sealed class ProjectEditor
                 throw new ScrivenerException($"The page “{item.Title}” has images, and replacing the content would remove them. Create a new page.");
             }
 
-            if (!overwrite && Rendered(project, last) != before)
+            if (changes == AuthorChanges.Protect && Rendered(project, last) != before)
             {
                 throw new ScrivenerException(
                     $"The page “{item.Title}” has changed since the server last wrote it, probably because the author edited it. " +
