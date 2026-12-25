@@ -2,7 +2,7 @@ using System.ComponentModel;
 
 using ModelContextProtocol.Server;
 
-using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Mcp.Hosting.Services;

@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Models;
@@ -25,14 +27,17 @@ public sealed partial class WikiSync
 {
     private readonly ProjectEditor _editor;
     private readonly TimeProvider _clock;
+    private readonly IMarkdownMerge _merge;
 
-    public WikiSync(ProjectEditor editor, TimeProvider clock)
+    public WikiSync(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(merge);
 
         _editor = editor;
         _clock = clock;
+        _merge = merge;
     }
 
     private sealed record Pair(LinkStatus Status, BinderItem Item, WikiArticle Article, WikiState Last, ArticleView View);
@@ -42,7 +47,7 @@ public sealed partial class WikiSync
     {
         if (!string.IsNullOrWhiteSpace(document))
         {
-            return [Check(project, store, new LinkedArticles(project, store), Linked(project, document)).Status];
+            return [Check(project, store, new LinkedArticles(project, store, _merge), Linked(project, document)).Status];
         }
 
         var items = project.ItemsWithTrash().Where(i => project.Definitions.WikiPath(i) is not null).ToList();
@@ -80,7 +85,7 @@ public sealed partial class WikiSync
     /// <summary>State of documents with the <c>WikiPath</c> field, without looking for orphaned articles in the whole wiki.</summary>
     public List<LinkStatus> LinkedDocuments(ScrivenerProject project, IWikiStore store)
     {
-        var linked = new LinkedArticles(project, store);
+        var linked = new LinkedArticles(project, store, _merge);
         return [.. project.ItemsWithTrash().Where(i => project.Definitions.WikiPath(i) is not null).Select(i => Check(project, store, linked, i).Status)];
     }
 
@@ -177,7 +182,7 @@ public sealed partial class WikiSync
 
     private Pair Verified(ScrivenerProject project, IWikiStore store, BinderItem item)
     {
-        var (status, pair) = Check(project, store, new LinkedArticles(project, store), item);
+        var (status, pair) = Check(project, store, new LinkedArticles(project, store, _merge), item);
         return pair ?? throw new ScrivenerException($"Broken link “{item.Path}” ↔ {status.WikiPath}: {status.Detail}.");
     }
 
@@ -225,7 +230,7 @@ public sealed partial class WikiSync
                 return Broken("the journal does not know the last exchange, and the article has changed since then. Remove the link and import the article again");
             }
 
-            last = ProjectEditor.StateFrom(project, article.Title, new ArticleContent(
+            last = _editor.StateFrom(project, article.Title, new ArticleContent(
                 path, article.Body, shown, article.Summary, article.Tags, article.Unlinked, []));
         }
 
@@ -250,7 +255,7 @@ public sealed partial class WikiSync
         return (status, new Pair(status, item, article, last, view));
 
         // The same link may be literal in one state and internal in the other.
-        string Comparable(string text) => BlankLines().Replace(MarkdownMerge.Render(view.Show(PolishMarkers.ToEnglish(text)), project.Styles).ToMarkdown(), "\n");
+        string Comparable(string text) => BlankLines().Replace(_merge.Render(view.Show(PolishMarkers.ToEnglish(text)), project.Styles).ToMarkdown(), "\n");
 
         (LinkStatus, Pair?) Broken(string detail) => (new LinkStatus(LinkState.Broken, item.Id, item.Path, path, detail), null);
 
@@ -264,9 +269,9 @@ public sealed partial class WikiSync
     }
 
     /// <summary>The article with the content and fields of the document. Unchanged paragraphs and fields keep their form from the wiki.</summary>
-    private static WikiArticle FromDocument(ScrivenerProject project, BinderItem item, WikiArticle article, WikiState last, ArticleView view, bool force)
+    private WikiArticle FromDocument(ScrivenerProject project, BinderItem item, WikiArticle article, WikiState last, ArticleView view, bool force)
     {
-        var body = MarkdownMerge.Apply(article.Body, project.ReadContent(item), project.ReadComments(item), project.Styles, view);
+        var body = _merge.Apply(article.Body, project.ReadContent(item), project.ReadComments(item), project.Styles, view);
         body = view.RestoreMovedImages(body);
         // The title could differ already after a pull, because the server does not change titles in the binder. That is not the author's change.
         var renamed = item.Title != article.Title && (force || (last.Title is not null && last.Title != item.Title));

@@ -6,7 +6,7 @@ using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Models;
 
@@ -21,14 +21,17 @@ public sealed partial class WritePolicy
 {
     private readonly ServerOptions _options;
     private readonly ProjectAccess _access;
+    private readonly IRtfDocumentReader _rtf;
 
-    public WritePolicy(ServerOptions options, ProjectAccess access)
+    public WritePolicy(ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(rtf);
 
         _options = options;
         _access = access;
+        _rtf = rtf;
     }
 
     /// <summary>Part of a file name that identifies a conflict copy.</summary>
@@ -259,9 +262,9 @@ public sealed partial class WritePolicy
         && a.CustomMetadata.Keys.Union(b.CustomMetadata.Keys).Except(ignoredFields)
             .All(id => a.CustomMetadata.GetValueOrDefault(id) == b.CustomMetadata.GetValueOrDefault(id));
 
-    private static bool KeepsNotes(FileChange change) =>
+    private bool KeepsNotes(FileChange change) =>
         change.Before is null
-        || RtfDocument.Parse(change.After!).PlainText.StartsWith(RtfDocument.Parse(change.Before).PlainText, StringComparison.Ordinal);
+        || _rtf.Read(change.After!).PlainText.StartsWith(_rtf.Read(change.Before).PlainText, StringComparison.Ordinal);
 
     private static bool IsUpdatable(WriteOperation operation, string id, Func<WriteOperation, string, bool> isServerPage) =>
         operation is WriteOperation.UpdatePage or WriteOperation.PullFromWiki && isServerPage(operation, id);

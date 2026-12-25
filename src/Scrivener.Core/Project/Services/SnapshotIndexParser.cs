@@ -1,22 +1,34 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 
 namespace Scrivener.Core.Project.Services;
 
-/// <summary>The <c>index.xml</c> file from a document's snapshot directory.</summary>
-internal static partial class SnapshotIndex
+public sealed partial class SnapshotIndexParser : ISnapshotIndexParser
 {
-    public static SnapshotEntry[] Parse(byte[] xml)
+    private readonly IXmlLoader _xml;
+    private readonly ICommentsParser _comments;
+
+    public SnapshotIndexParser(IXmlLoader xml, ICommentsParser comments)
     {
-        var root = ScrivenerProject.LoadXml(xml).Root;
+        ArgumentNullException.ThrowIfNull(xml);
+        ArgumentNullException.ThrowIfNull(comments);
+
+        _xml = xml;
+        _comments = comments;
+    }
+
+    public SnapshotEntry[] Parse(byte[] xml)
+    {
+        var root = _xml.Load(xml).Root;
         return root?.Name == "Snapshots"
             ? [.. root.Elements("Snapshot").Select(ParseEntry)]
             : throw new InvalidDataException("The Snapshots element is missing.");
     }
 
-    private static SnapshotEntry ParseEntry(XElement entry)
+    private SnapshotEntry ParseEntry(XElement entry)
     {
         var date = (string?)entry.Element("Date") ?? "";
         // The index does not name the RTF file. Its name follows from the date.
@@ -25,7 +37,7 @@ internal static partial class SnapshotIndex
             ? new SnapshotEntry(
                 match.Result("$1-$2-$3-$4$5"),
                 ((string?)entry.Element("Title") ?? "").Trim(),
-                ScrivenerProject.ParseComments(entry.Element("Comments")))
+                _comments.Parse(entry.Element("Comments")))
             : throw new InvalidDataException($"Unknown snapshot date format: “{date}”.");
     }
 

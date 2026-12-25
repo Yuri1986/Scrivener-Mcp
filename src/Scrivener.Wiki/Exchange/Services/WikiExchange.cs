@@ -3,7 +3,8 @@ using System.Text;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Text.Services;
+using Scrivener.Core.Project.Services;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Wiki.Exchange.Models;
@@ -19,14 +20,17 @@ public sealed partial class WikiExchange
 {
     private readonly ProjectEditor _editor;
     private readonly TimeProvider _clock;
+    private readonly IMarkdownMerge _merge;
 
-    public WikiExchange(ProjectEditor editor, TimeProvider clock)
+    public WikiExchange(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(merge);
 
         _editor = editor;
         _clock = clock;
+        _merge = merge;
     }
 
     /// <summary>Creates a document from an article and links the two.</summary>
@@ -46,7 +50,7 @@ public sealed partial class WikiExchange
 
         var id = Guid.NewGuid().ToString("D").ToUpperInvariant();
         var linked = article.WithLink(project.Identifier, id, _clock.GetUtcNow());
-        var view = new LinkedArticles(project, store).View(article.Path, article.Body);
+        var view = new LinkedArticles(project, store, _merge).View(article.Path, article.Body);
         return _editor.ImportArticle(project, new ArticleImport(
             id, article.Path, article.Title, article.Body, view.Show(article.Body.ReplaceLineEndings("\n")), article.Summary, article.Tags, parent, article.Unlinked, linked.ToBytes(), view.Image));
     }
@@ -76,7 +80,7 @@ public sealed partial class WikiExchange
             throw new ScrivenerException($"The article {target} already exists. Give another path or import it with import_from_wiki.");
         }
 
-        var article = WikiArticle.Parse(target, Encoding.UTF8.GetBytes(NewArticle(project, item, new LinkedArticles(project, store).View(target, ""))));
+        var article = WikiArticle.Parse(target, Encoding.UTF8.GetBytes(NewArticle(project, item, new LinkedArticles(project, store, _merge).View(target, ""))));
         var linked = article.WithLink(project.Identifier, item.Id, _clock.GetUtcNow());
         _editor.ExportArticle(project, item, target, linked.ToBytes(), article.Unlinked);
         return new ExportResult(item.Path, target);
@@ -97,7 +101,7 @@ public sealed partial class WikiExchange
     private static BinderItem? Linked(ScrivenerProject project, string path) =>
         project.Items().FirstOrDefault(i => project.Definitions.WikiPath(i) is { } p && string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
 
-    private static string NewArticle(ScrivenerProject project, BinderItem item, ArticleView view)
+    private string NewArticle(ScrivenerProject project, BinderItem item, ArticleView view)
     {
         var text = new StringBuilder("---\n").Append("title: ").Append(YamlText.Scalar(item.Title)).Append('\n');
         if (project.ReadSynopsis(item) is { Length: > 0 } synopsis)
@@ -111,7 +115,7 @@ public sealed partial class WikiExchange
         }
 
         text.Append("---\n");
-        var body = MarkdownMerge.Apply("", project.ReadContent(item), project.ReadComments(item), project.Styles, view);
+        var body = _merge.Apply("", project.ReadContent(item), project.ReadComments(item), project.Styles, view);
         return body.Length > 0 ? text.Append('\n').Append(body).ToString() : text.ToString();
     }
 

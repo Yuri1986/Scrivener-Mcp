@@ -6,10 +6,11 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Rtf.Services;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
-using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Models;
 
 
@@ -26,16 +27,19 @@ public sealed class ProjectEditor
     private readonly ProjectWriter _writer;
     private readonly ServerOptions _options;
     private readonly TimeProvider _clock;
+    private readonly IMarkdownMerge _merge;
 
-    public ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock)
+    public ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock, IMarkdownMerge merge)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(merge);
 
         _writer = writer;
         _options = options;
         _clock = clock;
+        _merge = merge;
     }
 
     public EditResult SetSynopsis(ScrivenerProject project, string document, string text)
@@ -220,7 +224,7 @@ public sealed class ProjectEditor
         project.Definitions.KeywordsOf(item), item.Title);
 
     /// <summary>The state a document has after the article is written to it.</summary>
-    public static WikiState StateFrom(ScrivenerProject project, string title, ArticleContent article)
+    public WikiState StateFrom(ScrivenerProject project, string title, ArticleContent article)
     {
         var known = project.Definitions.Keywords;
         return new WikiState(
@@ -239,7 +243,7 @@ public sealed class ProjectEditor
 
         // There is no point in offering a pull that would be refused anyway.
         return root.Type == BinderItemTypes.Folder && root.Title == _options.WikiFolderTitle && project.ReadComments(item).Count == 0
-            && project.ReadContent(item) is var now && MarkdownMerge.Render(Lines(shown).Trim('\n'), project.Styles) is var better
+            && project.ReadContent(item) is var now && _merge.Render(Lines(shown).Trim('\n'), project.Styles) is var better
             // Fewer images mean that their files are gone from the wiki, and a refresh would remove them from the document too.
             && better.ImageCount >= now.ImageCount && Look(now) != Look(better);
 
@@ -374,7 +378,7 @@ public sealed class ProjectEditor
     }
 
     /// <summary>The Markdown the server will read from a document written from <paramref name="markdown"/>.</summary>
-    private static string Rendered(ScrivenerProject project, string markdown) => MarkdownMerge.Render(markdown, project.Styles).ToMarkdown();
+    private string Rendered(ScrivenerProject project, string markdown) => _merge.Render(markdown, project.Styles).ToMarkdown();
 
     /// <summary>Adds a document and the missing folders above it. Returns the titles of the created folders.</summary>
     private List<string> AddPage(

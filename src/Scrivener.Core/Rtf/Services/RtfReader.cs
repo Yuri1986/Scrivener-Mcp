@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Services;
+using Scrivener.Core.Text.Abstractions;
 
 
 namespace Scrivener.Core.Rtf.Services;
@@ -56,18 +56,19 @@ internal sealed class RtfReader
     private int _toSkip;
     private bool _ignorable;
 
-    private RtfReader() { }
+    private readonly ICodePages _codePages;
 
-    public static IReadOnlyList<RtfParagraph> Read(ReadOnlySpan<byte> rtf)
+    public RtfReader(ICodePages codePages) => _codePages = codePages;
+
+    public IReadOnlyList<RtfParagraph> Read(ReadOnlySpan<byte> rtf)
     {
         if (!rtf.StartsWith("{\\rtf"u8))
         {
             throw new InvalidDataException("The file does not start with an RTF header.");
         }
 
-        var reader = new RtfReader();
-        reader.Run(rtf);
-        return reader._paragraphs;
+        Run(rtf);
+        return _paragraphs;
     }
 
     private void Run(ReadOnlySpan<byte> rtf)
@@ -336,7 +337,7 @@ internal sealed class RtfReader
         }
 
         var codePage = _fontCodePages.GetValueOrDefault(_state.Font, _ansiCodePage);
-        var text = EncodingSetup.GetCodePage(codePage).GetString([.. _pendingBytes]);
+        var text = _codePages.EncodingOf(codePage).GetString([.. _pendingBytes]);
         _pendingBytes.Clear();
         foreach (var c in text)
         {

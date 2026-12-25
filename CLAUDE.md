@@ -89,8 +89,8 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 **`src` projects** are split by concern (`IO/`, `Rtf/`, `Writing/`, ...). Each concern folder holds only the subfolders it needs:
 
 - `Abstractions/`: interfaces.
-- `Models/`: records, enums, options, constants and classes that are data (`BinderItem`, `ScrivenerProject`, `RtfDocument`, `WikiArticle`).
-- `Services/`: service classes (implementations), including the MCP tool classes in `Tools/Services/`.
+- `Models/`: records, enums, options, constants and classes that are data (`BinderItem`, `RtfDocument`, `WikiArticle`).
+- `Services/`: service classes (implementations), including the MCP tool classes in `Tools/Services/`. An object that reads files for one project or one operation is a service too, created by an injected service rather than by itself (`ScrivenerProject` by `IProjectLoader`).
 - `Exceptions/`: exception types.
 
 A project root holds only the `.csproj`, settings files and, in `Scrivener.Mcp`, `Program.cs`. Every other code file belongs in a folder.

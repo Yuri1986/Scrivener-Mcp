@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Text.Abstractions;
@@ -13,12 +14,21 @@ namespace Scrivener.Core.Text.Services;
 /// Transfers document content to existing Markdown. Paragraphs that did not change in the document stay in the file character
 /// for character, with the spacing between them: Scrivener does not store e.g. the kind of bullet or line breaks.
 /// </summary>
-public static partial class MarkdownMerge
+public sealed partial class MarkdownMerge : IMarkdownMerge
 {
     /// <summary>Source paragraph: its form after a pass through Scrivener and its place in the file.</summary>
     private sealed record Source(string Rendered, int Start, int End, MarkdownLineKind Kind);
 
-    public static string Apply(
+    private readonly IRtfDocumentReader _rtf;
+
+    public MarkdownMerge(IRtfDocumentReader rtf)
+    {
+        ArgumentNullException.ThrowIfNull(rtf);
+
+        _rtf = rtf;
+    }
+
+    public string Apply(
         string markdown, RtfDocument document, IReadOnlyDictionary<string, DocumentComment> comments, StyleSheet styles,
         IMarkdownView? view = null)
     {
@@ -123,11 +133,9 @@ public static partial class MarkdownMerge
         }
     }
 
-    /// <summary>Fence of the code block that starts in this line; <c>null</c> when none starts.</summary>
-    public static string? FenceOf(string line) => MarkdownParser.FenceOf(line);
+    public string? FenceOf(string line) => MarkdownParser.FenceOf(line);
 
-    /// <summary>Number of rows of the table that starts in line <paramref name="start"/>; 0 when it is not a table.</summary>
-    public static int TableLength(IReadOnlyList<string> lines, int start) =>
+    public int TableLength(IReadOnlyList<string> lines, int start) =>
         MarkdownParser.TableLength(i => start + i < lines.Count ? lines[start + i] : null);
 
     /// <summary>Code block with the language and fence from the file, unless the new code would close it.</summary>
@@ -141,7 +149,7 @@ public static partial class MarkdownMerge
     }
 
     /// <summary>Form for comparison: a document with the literal form and one with the shown form mean the same.</summary>
-    private static string[] Shown(List<MarkdownLine> lines, IMarkdownView? view, StyleSheet styles)
+    private string[] Shown(List<MarkdownLine> lines, IMarkdownView? view, StyleSheet styles)
     {
         // A comment or code may span several paragraphs, so the view gets the whole text.
         var joined = string.Join('\n', lines.Select(l => l.Text));
@@ -160,7 +168,7 @@ public static partial class MarkdownMerge
     }
 
     /// <summary>The view may have combined bold differently than the server will read it. List indentation only makes sense in the whole document.</summary>
-    private static string Normalized(string text, StyleSheet styles)
+    private string Normalized(string text, StyleSheet styles)
     {
         var marker = ListMarker().Match(text).Value;
         return marker + Render(text[marker.Length..], styles).ToMarkdown();
@@ -172,16 +180,15 @@ public static partial class MarkdownMerge
         return $"```\n{string.Join('\n', lines[1..^1]).Trim('\n')}\n```";
     }
 
-    /// <summary>The content a document will have after <paramref name="markdown"/> is written to it.</summary>
-    public static RtfDocument Render(string markdown, StyleSheet styles)
+    public RtfDocument Render(string markdown, StyleSheet styles)
     {
         var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, styles, _ => RtfImage.Placeholder);
         var ids = used is null ? [] : StyleSheet.ParseIds(used);
-        return RtfDocument.Parse(rtf, styles.Resolver(ids));
+        return _rtf.Read(rtf, styles.Resolver(ids));
     }
 
     /// <summary>Non-empty source paragraphs. What lies between them (empty lines, a lone <c>&gt;</c>) is spacing.</summary>
-    private static List<Source> Paragraphs(string markdown, IMarkdownView? view, StyleSheet styles)
+    private List<Source> Paragraphs(string markdown, IMarkdownView? view, StyleSheet styles)
     {
         var visible = view?.Show(markdown.ReplaceLineEndings("\n")) ?? markdown;
         var blocks = MarkdownParser.Parse(visible, styles);

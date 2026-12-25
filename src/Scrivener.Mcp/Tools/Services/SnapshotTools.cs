@@ -12,6 +12,7 @@ using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
@@ -30,20 +31,23 @@ public sealed class SnapshotTools
     private readonly IOptions<ServerOptions> _options;
     private readonly IPager _pager;
     private readonly IIntegrityCheck _integrity;
+    private readonly ITextStatistics _statistics;
 
-    public SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options, IPager pager, IIntegrityCheck integrity)
+    public SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options, IPager pager, IIntegrityCheck integrity, ITextStatistics statistics)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(pager);
         ArgumentNullException.ThrowIfNull(integrity);
+        ArgumentNullException.ThrowIfNull(statistics);
 
         _session = session;
         _access = access;
         _options = options;
         _pager = pager;
         _integrity = integrity;
+        _statistics = statistics;
     }
 
     [McpServerTool(Name = "list_snapshots", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -65,7 +69,7 @@ public sealed class SnapshotTools
                     count++;
                     text.Append(CultureInfo.InvariantCulture, $"- `{snapshot.Id}` {snapshot.Title ?? "(no entry in the index)"} — ")
                         .Append(snapshot.HasFile
-                            ? $"{TextTools.CountWords(project.ReadSnapshot(snapshot).PlainText)} words\n"
+                            ? $"{_statistics.CountWords(project.ReadSnapshot(snapshot).PlainText)} words\n"
                             : "the content file is missing\n");
                 }
             }
@@ -106,7 +110,7 @@ public sealed class SnapshotTools
             WithComments(before, project.ReadSnapshotComments(snapshot)), WithComments(after, project.ReadComments(item)));
         return Page(new StringBuilder(
             $"# {item.Path}\n\nSnapshot “{snapshot.Title ?? snapshot.Stamp}” → current version. " +
-            $"Words: {TextTools.CountWords(before.PlainText)} → {TextTools.CountWords(after.PlainText)}.\n\n" +
+            $"Words: {_statistics.CountWords(before.PlainText)} → {_statistics.CountWords(after.PlainText)}.\n\n" +
             (difference.Length > 0 ? difference : "The text is identical. Formatting was not compared.")), page);
     });
 

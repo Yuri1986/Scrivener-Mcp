@@ -7,7 +7,7 @@ using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;

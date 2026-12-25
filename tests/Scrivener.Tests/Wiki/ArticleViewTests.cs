@@ -2,11 +2,9 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Rtf.Services;
-using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Infrastructure;
 using Scrivener.Wiki.Dialects.Services;
@@ -131,7 +129,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains(("old Borys", "scrivlnk://" + borys), links);
         Assert.Equal(4, Read(ala).Paragraphs.Count(p => p.IsQuote));
         Assert.Equal((LinkState.Synced, false), (Status(ala).State, Status(ala).IsOutdated));
-        Assert.Empty(new IntegrityCheck().Run(_project));
+        Assert.Empty(TestParts.Integrity.Run(_project));
     }
 
     /// <summary>The file header is enough: the server reads the dimensions and copies the rest without decoding.</summary>
@@ -171,7 +169,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains("![[missing.png]] and ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
         Assert.DoesNotContain("image", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
-        Assert.Empty(new IntegrityCheck().Run(_project));
+        Assert.Empty(TestParts.Integrity.Run(_project));
     }
 
     [Theory]
@@ -390,7 +388,7 @@ public sealed class ArticleViewTests : IDisposable
             "    - [ ] deeper ę", "1. [x] number", "```sql", "```", "~~~", "| [[Borys]] | x |", "|a|[[Borys\\|him]]|", "|:--|--:|", "| --- | --- |", "| --- |", "| too | many | cells ó |", "| 1 |", "with `code` and `` `x` ``", "<b>[[Borys]]</b>", "`[[Borys]]`", "%% [[Borys]] %%", "---", "☐ sign", "  indented ę [[Borys]]",
             "<!--", "-->", "![[map.png]]", "with ![[map.png|20]] and ![m](../map.png)", "**![[map.png]]**", "- ![[map.png]]", "| ![[map.png\\|20]] | [[Borys]] |",
         ];
-        var linked = new LinkedArticles(_project, _store);
+        var linked = new LinkedArticles(_project, _store, TestParts.Merge);
         var comments = new Dictionary<string, DocumentComment>();
         var random = new Random(3);
         for (var round = 0; round < 1500; round++)
@@ -398,16 +396,16 @@ public sealed class ArticleViewTests : IDisposable
             string Any() => string.Join('\n', Enumerable.Range(0, random.Next(1, 12)).Select(_ => lines[random.Next(lines.Length)]));
             var (source, other) = (Any(), Any());
             var view = linked.View(Ala, source);
-            var document = MarkdownMerge.Render(view.Show(source), _project.Styles);
+            var document = TestParts.Merge.Render(view.Show(source), _project.Styles);
             if (document.ToMarkdown().Length > 0)
             {
-                Assert.Equal(source, MarkdownMerge.Apply(source, document, comments, _project.Styles, view));
+                Assert.Equal(source, TestParts.Merge.Apply(source, document, comments, _project.Styles, view));
             }
 
             Assert.Equal(view.Show(source), view.Show(view.Show(source)));
-            var edited = MarkdownMerge.Render(view.Show(other), _project.Styles);
-            var merged = MarkdownMerge.Apply(source, edited, comments, _project.Styles, view);
-            Assert.Equal(Words(edited), Words(MarkdownMerge.Render(view.Show(merged), _project.Styles)));
+            var edited = TestParts.Merge.Render(view.Show(other), _project.Styles);
+            var merged = TestParts.Merge.Apply(source, edited, comments, _project.Styles, view);
+            Assert.Equal(Words(edited), Words(TestParts.Merge.Render(view.Show(merged), _project.Styles)));
         }
 
         // Fences and numbers depend on the neighbors; text and links must not be lost. An image from outside the article comes back as ![image].

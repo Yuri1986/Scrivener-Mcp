@@ -1,6 +1,6 @@
 
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 
 namespace Scrivener.Tests.Infrastructure;
 
@@ -35,7 +35,7 @@ public sealed class TestProject : IDisposable
 
     public ServerOptions Options => new() { ProjectRoots = [Root] };
 
-    public ScrivenerProject Open() => ScrivenerProject.Open(DirectoryPath);
+    public ScrivenerProject Open() => TestParts.Loader.Open(DirectoryPath);
 
     public string DataFile(string id, string name) => Path.Combine(DirectoryPath, "Files", "Data", id, name);
 

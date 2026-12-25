@@ -9,7 +9,7 @@ public class RtfDocumentTests
 {
     private const string Header = @"{\rtf1\ansi\ansicpg1252\uc1\deff0{\fonttbl{\f0\fcharset238 A;}{\f1\fcharset0 B;}}{\colortbl;\red0\green0\blue0;}";
 
-    private static RtfDocument Parse(string body) => RtfDocument.Parse(Encoding.Latin1.GetBytes(Header + body + "}"));
+    private static RtfDocument Parse(string body) => TestParts.Rtf.Read(Encoding.Latin1.GetBytes(Header + body + "}"));
 
     [Theory]
     [InlineData(@"\u347\'9Cwieca", "świeca")]
@@ -30,7 +30,7 @@ public class RtfDocumentTests
     [Fact]
     public void ToMarkdown_ReadsHeadingsAndListsFromScrivener()
     {
-        var document = RtfDocument.Parse(File.ReadAllBytes(Path.Combine(TestProject.FixturesDirectory, "style", "content.rtf")));
+        var document = TestParts.Rtf.Read(File.ReadAllBytes(Path.Combine(TestProject.FixturesDirectory, "style", "content.rtf")));
 
         Assert.Equal(
             """
@@ -63,10 +63,10 @@ public class RtfDocumentTests
         using var files = new TestProject();
         var styles = files.Open().Styles;
 
-        var markdown = RtfDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "content.rtf")), styles.Resolver(ids)).ToMarkdown();
+        var markdown = TestParts.Rtf.Read(File.ReadAllBytes(Path.Combine(directory, "content.rtf")), styles.Resolver(ids)).ToMarkdown();
 
         Assert.Contains("\n\n> Kto płynie nocą, ten słyszy własne myśli.\n\nAla", markdown, StringComparison.Ordinal);
-        Assert.Equal("> a\n>\n> b\n\nc", RtfDocument.Parse(
+        Assert.Equal("> a\n>\n> b\n\nc", TestParts.Rtf.Read(
             Encoding.Latin1.GetBytes(Header + @"<$Scr_Ps::0>a\par b<!$Scr_Ps::0>\par c}"), _ => StyleRole.Quote).ToMarkdown());
     }
 
@@ -80,7 +80,7 @@ public class RtfDocumentTests
         using var files = new TestProject();
         var ids = StyleSheet.ParseIds(File.ReadAllBytes(Path.Combine(directory, name + ".styles")));
 
-        var markdown = RtfDocument.Parse(File.ReadAllBytes(Path.Combine(directory, name + ".rtf")), files.Open().Styles.Resolver(ids)).ToMarkdown();
+        var markdown = TestParts.Rtf.Read(File.ReadAllBytes(Path.Combine(directory, name + ".rtf")), files.Open().Styles.Resolver(ids)).ToMarkdown();
 
         Assert.Contains(expected, markdown, StringComparison.Ordinal);
     }
@@ -89,7 +89,7 @@ public class RtfDocumentTests
     [InlineData(StyleRole.Quote, "before\n\n> a\n>\n> b\n\nafter")]
     [InlineData(StyleRole.Code, "before\n\n```\na\nb\n```\n\nafter")]
     public void StyleOpenedAtTheEndOfParagraph_BelongsToTheNextOne(StyleRole role, string expected) =>
-        Assert.Equal(expected, RtfDocument.Parse(
+        Assert.Equal(expected, TestParts.Rtf.Read(
             Encoding.Latin1.GetBytes(Header + @"before<$Scr_Ps::0>\par a\par b<!$Scr_Ps::0>\par after}"), _ => role).ToMarkdown());
 
     [Fact]
@@ -109,5 +109,5 @@ public class RtfDocumentTests
     [InlineData("plain text")]
     [InlineData(@"{\rtf1 truncated ż")]
     public void Parse_BrokenFile_Throws(string content) =>
-        Assert.Throws<InvalidDataException>(() => RtfDocument.Parse(Encoding.UTF8.GetBytes(content)));
+        Assert.Throws<InvalidDataException>(() => TestParts.Rtf.Read(Encoding.UTF8.GetBytes(content)));
 }

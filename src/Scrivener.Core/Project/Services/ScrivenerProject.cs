@@ -1,16 +1,14 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Xml;
-using System.Xml.Linq;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Project.Services;
+using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Services;
 
 
-namespace Scrivener.Core.Project.Models;
+namespace Scrivener.Core.Project.Services;
 
 /// <summary>
 /// Read-only <c>.scriv</c> project. The binder state and document content refresh themselves
@@ -29,10 +27,14 @@ public sealed class ScrivenerProject
 
     private sealed record Snapshot(ScrivxContent Content, ILookup<string, BinderItem> ById);
 
-    private ScrivenerProject(string directory, string scrivxPath)
+    private readonly ProjectParsers _parsers;
+
+    internal ScrivenerProject(string directory, string scrivxPath, ProjectParsers parsers)
     {
         DirectoryPath = directory;
         ScrivxPath = scrivxPath;
+        _parsers = parsers;
+        Load();
     }
 
     public string DirectoryPath { get; }
@@ -47,35 +49,6 @@ public sealed class ScrivenerProject
     public IReadOnlyList<BinderItem> Roots => Load().Content.Roots;
 
     public ProjectDefinitions Definitions => Load().Content.Definitions;
-
-    public static ScrivenerProject Open(string directory)
-    {
-        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
-        if (!Directory.Exists(full))
-        {
-            throw new ScrivenerException($"No such project: {full}");
-        }
-
-        // The binder of an older project still parses, so without this refusal every document would look empty.
-        var files = Path.Combine(full, "Files");
-        if (Directory.Exists(Path.Combine(files, "Docs")) && !Directory.Exists(Path.Combine(files, "Data")))
-        {
-            throw new ScrivenerException(
-                "The project uses a format older than Scrivener 3 (text in Files/Docs instead of Files/Data), which this server cannot read. " +
-                "Make a copy of the project, open it in Scrivener 3, accept the conversion and close it.");
-        }
-
-        var expected = Path.Combine(full, Path.GetFileNameWithoutExtension(full) + ".scrivx");
-        var candidates = File.Exists(expected) ? [expected] : Directory.GetFiles(full, "*.scrivx");
-        if (candidates.Length != 1)
-        {
-            throw new ScrivenerException($"The folder {full} should contain one .scrivx file, but it has {candidates.Length}.");
-        }
-
-        var project = new ScrivenerProject(full, candidates[0]);
-        project.Load();
-        return project;
-    }
 
     /// <summary>All items in binder order, without the trash.</summary>
     public IEnumerable<BinderItem> Items() => ItemsWithTrash().Where(i => !i.IsInTrash);
@@ -129,18 +102,18 @@ public sealed class ScrivenerProject
     {
         // Style numbers in the content only make sense together with content.styles, which Scrivener saves along with it.
         var ids = Cached(item, "content.styles", StyleSheet.ParseIds) ?? [];
-        return RtfDocument.Parse(b, Styles.Resolver(ids));
+        return _parsers.Rtf.Read(b, Styles.Resolver(ids));
     }) ?? RtfDocument.Empty;
 
-    public RtfDocument ReadNotes(BinderItem item) => Cached(item, "notes.rtf", b => RtfDocument.Parse(b)) ?? RtfDocument.Empty;
+    public RtfDocument ReadNotes(BinderItem item) => Cached(item, "notes.rtf", b => _parsers.Rtf.Read(b)) ?? RtfDocument.Empty;
 
     public string ReadSynopsis(BinderItem item) =>
         (Cached(item, "synopsis.txt", b => Encoding.UTF8.GetString(b).TrimStart('\uFEFF').ReplaceLineEndings("\n")) ?? "").Trim();
 
     public IReadOnlyDictionary<string, DocumentComment> ReadComments(BinderItem item) =>
-        Cached(item, "content.comments", b => ParseComments(LoadXml(b).Root)) ?? [];
+        Cached(item, "content.comments", b => _parsers.Comments.Parse(_parsers.Xml.Load(b).Root)) ?? [];
 
-    public int CountWords(BinderItem item) => TextTools.CountWords(ReadContent(item).PlainText);
+    public int CountWords(BinderItem item) => _parsers.Statistics.CountWords(ReadContent(item).PlainText);
 
     /// <summary>UUIDs of documents that have a snapshot directory, including those removed from the binder.</summary>
     public IReadOnlyList<string> SnapshotDocumentIds()
@@ -178,32 +151,12 @@ public sealed class ScrivenerProject
     }
 
     public RtfDocument ReadSnapshot(DocumentSnapshot snapshot) =>
-        Cached(Path.Combine(SnapshotsDirectory(snapshot.DocumentId), snapshot.Stamp + ".rtf"), b => RtfDocument.Parse(b), $"snapshot {snapshot.Id}")
+        Cached(Path.Combine(SnapshotsDirectory(snapshot.DocumentId), snapshot.Stamp + ".rtf"), b => _parsers.Rtf.Read(b), $"snapshot {snapshot.Id}")
         ?? throw new ScrivenerException($"Snapshot {snapshot.Id} has an entry in the index, but its content file is missing.");
 
     public IReadOnlyDictionary<string, DocumentComment> ReadSnapshotComments(DocumentSnapshot snapshot) =>
         SnapshotEntries(snapshot.DocumentId).FirstOrDefault(e => e.Stamp == snapshot.Stamp)?.Comments
         ?? new Dictionary<string, DocumentComment>();
-
-    internal static XDocument LoadXml(byte[] xml)
-    {
-        using var stream = new MemoryStream(xml);
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-        return XDocument.Load(reader);
-    }
-
-    internal static Dictionary<string, DocumentComment> ParseComments(XElement? container)
-    {
-        var result = new Dictionary<string, DocumentComment>();
-        foreach (var comment in container?.Elements("Comment") ?? [])
-        {
-            var id = (string?)comment.Attribute("ID") ?? "";
-            var text = RtfDocument.Parse(Encoding.Latin1.GetBytes(comment.Value.TrimStart())).PlainText;
-            result[id] = new DocumentComment(id, (string?)comment.Attribute("Footnote") == "Yes", text);
-        }
-
-        return result;
-    }
 
     /// <summary>The UUID comes from a file and becomes a directory name, so it must be a real GUID.</summary>
     internal static bool IsUuid(string value) => Guid.TryParseExact(value, "D", out _);
@@ -211,7 +164,7 @@ public sealed class ScrivenerProject
     private string SnapshotsDirectory(string documentId) => Path.Combine(DirectoryPath, "Snapshots", documentId + SnapshotsSuffix);
 
     private SnapshotEntry[] SnapshotEntries(string documentId) =>
-        Cached(Path.Combine(SnapshotsDirectory(documentId), "index.xml"), SnapshotIndex.Parse, $"snapshot index of document {documentId}") ?? [];
+        Cached(Path.Combine(SnapshotsDirectory(documentId), "index.xml"), _parsers.Snapshots.Parse, $"snapshot index of document {documentId}") ?? [];
 
     private T? Cached<T>(BinderItem item, string fileName, Func<byte[], T> parse)
         where T : class
@@ -249,7 +202,7 @@ public sealed class ScrivenerProject
                 return known.Value;
             }
 
-            var content = ReadWithRetry(ScrivxPath, ScrivxParser.Parse, ".scrivx file");
+            var content = ReadWithRetry(ScrivxPath, _parsers.Scrivx.Parse, ".scrivx file");
             var byId = content.Items.ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
             var snapshot = new Snapshot(content, byId);
             _current = (stamp, snapshot);

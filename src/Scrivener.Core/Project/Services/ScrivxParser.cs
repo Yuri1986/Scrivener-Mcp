@@ -2,15 +2,16 @@ using System.Xml;
 using System.Xml.Linq;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 
 
 namespace Scrivener.Core.Project.Services;
 
 /// <summary>Parser of the <c>.scrivx</c> file (docs/FORMAT.md, 2).</summary>
-internal static class ScrivxParser
+public sealed class ScrivxParser : IScrivxParser
 {
-    public static ScrivxContent Parse(byte[] xml)
+    public ScrivxContent Parse(byte[] xml)
     {
         using var stream = new MemoryStream(xml);
         using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });

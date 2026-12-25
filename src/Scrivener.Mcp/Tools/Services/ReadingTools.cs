@@ -9,8 +9,9 @@ using ModelContextProtocol.Server;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
-using Scrivener.Core.Text.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 
@@ -27,16 +28,19 @@ public sealed class ReadingTools
     private readonly ProjectSession _session;
     private readonly IOptions<ServerOptions> _options;
     private readonly IPager _pager;
+    private readonly ITextStatistics _statistics;
 
-    public ReadingTools(ProjectSession session, IOptions<ServerOptions> options, IPager pager)
+    public ReadingTools(ProjectSession session, IOptions<ServerOptions> options, IPager pager, ITextStatistics statistics)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(pager);
+        ArgumentNullException.ThrowIfNull(statistics);
 
         _session = session;
         _options = options;
         _pager = pager;
+        _statistics = statistics;
     }
 
     [McpServerTool(Name = "read_document", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -127,7 +131,7 @@ public sealed class ReadingTools
         [Description("Match case")] bool caseSensitive = false,
         [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
-        var pattern = TextTools.MentionPattern(
+        var pattern = _statistics.MentionPattern(
             Required(term, nameof(term)),
             (wholeWord ? MentionOptions.WholeWord : MentionOptions.None) | (caseSensitive ? MentionOptions.CaseSensitive : MentionOptions.None));
         var text = new StringBuilder();
@@ -136,7 +140,7 @@ public sealed class ReadingTools
         {
             foreach (var (place, content) in Texts(project, item))
             {
-                var sentences = TextTools.Sentences(content.Normalize(NormalizationForm.FormC)).Where(s => pattern.IsMatch(s)).ToList();
+                var sentences = _statistics.Sentences(content.Normalize(NormalizationForm.FormC)).Where(s => pattern.IsMatch(s)).ToList();
                 if (sentences.Count > 0)
                 {
                     hits += sentences.Count;

@@ -1,7 +1,6 @@
 using System.Xml.Linq;
 
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Project.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
@@ -23,7 +22,7 @@ public sealed class IntegrityCheckTests : IDisposable
 
     public void Dispose() => _files.Dispose();
 
-    private IReadOnlyList<IntegrityProblem> Check() => new IntegrityCheck().Run(_files.Open());
+    private IReadOnlyList<IntegrityProblem> Check() => TestParts.Integrity.Run(_files.Open());
 
     private void AssertProblem(ProblemSeverity severity, params string[] fragments)
     {
