@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Text.Models;
 using Scrivener.Core.Text.Services;
 using Scrivener.Tests.Infrastructure;
 
@@ -173,7 +174,7 @@ public sealed class ScrivenerProjectTests : IDisposable
     {
         var before = Hashes();
         var project = _files.Open();
-        foreach (var item in project.Items(includeTrash: true))
+        foreach (var item in project.ItemsWithTrash())
         {
             _ = project.ReadContent(item).ToMarkdown(project.ReadComments(item)) + project.ReadNotes(item).PlainText + project.ReadSynopsis(item);
         }
@@ -187,9 +188,9 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void Mentions_CoverEndingsButNotWordMiddles()
     {
-        Assert.Matches(TextTools.MentionPattern("borys", false, false), "A talk with Borysem.");
-        Assert.DoesNotMatch(TextTools.MentionPattern("Ala", false, false), "A tall scala.");
-        Assert.DoesNotMatch(TextTools.MentionPattern("Borys", true, false), "Borysem");
+        Assert.Matches(TextTools.MentionPattern("borys", MentionOptions.None), "A talk with Borysem.");
+        Assert.DoesNotMatch(TextTools.MentionPattern("Ala", MentionOptions.None), "A tall scala.");
+        Assert.DoesNotMatch(TextTools.MentionPattern("Borys", MentionOptions.WholeWord), "Borysem");
         Assert.Equal(["One… Two!", "Three? „Four.”", "Pięć"], TextTools.Sentences("One… Two!\nThree? „Four.”\nPięć").Chunk(2)
             .Select(c => string.Join(' ', c)));
     }

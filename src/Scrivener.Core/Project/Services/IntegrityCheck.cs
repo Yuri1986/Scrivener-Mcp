@@ -18,7 +18,7 @@ public static class IntegrityCheck
     public static IReadOnlyList<IntegrityProblem> Run(ScrivenerProject project)
     {
         var problems = new List<IntegrityProblem>();
-        var items = project.Items(includeTrash: true).ToList();
+        var items = project.ItemsWithTrash().ToList();
         var known = items.Select(i => i.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var data = Path.Combine(project.DirectoryPath, "Files", "Data");
         var checksums = ReadChecksums(data, problems);

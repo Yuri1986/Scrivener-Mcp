@@ -114,7 +114,7 @@ public sealed class WikiExchangeTools
 
         if (!all)
         {
-            return Describe(_sync.Pull(project, store, document!, force));
+            return Describe(_sync.Pull(project, store, document!, force ? OtherSideChanges.Discard : OtherSideChanges.Protect));
         }
 
         var text = new StringBuilder();
@@ -123,7 +123,7 @@ public sealed class WikiExchangeTools
             string outcome;
             try
             {
-                outcome = _sync.Pull(project, store, pair.DocumentId!, false).Outcome;
+                outcome = _sync.Pull(project, store, pair.DocumentId!, OtherSideChanges.Protect).Outcome;
             }
             catch (ScrivenerException e)
             {
@@ -147,7 +147,7 @@ public sealed class WikiExchangeTools
         [Description("Page number of the preview, from 1")] int page = 1) =>
         Use((project, store) =>
         {
-            var result = _sync.Push(project, store, document, confirm, force);
+            var result = _sync.Push(project, store, document, confirm ? PushStep.Write : PushStep.Preview, force ? OtherSideChanges.Discard : OtherSideChanges.Protect);
             return confirm ? Describe(result) : Paging.Page(Text(result), page, _options.Value.MaxResultChars);
         });
 

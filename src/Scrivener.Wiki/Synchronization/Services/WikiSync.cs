@@ -45,7 +45,7 @@ public sealed partial class WikiSync
             return [Check(project, store, new LinkedArticles(project, store), Linked(project, document)).Status];
         }
 
-        var items = project.Items(includeTrash: true).Where(i => project.Definitions.WikiPath(i) is not null).ToList();
+        var items = project.ItemsWithTrash().Where(i => project.Definitions.WikiPath(i) is not null).ToList();
         var result = LinkedDocuments(project, store);
         foreach (var path in store.List())
         {
@@ -81,12 +81,13 @@ public sealed partial class WikiSync
     public List<LinkStatus> LinkedDocuments(ScrivenerProject project, IWikiStore store)
     {
         var linked = new LinkedArticles(project, store);
-        return [.. project.Items(includeTrash: true).Where(i => project.Definitions.WikiPath(i) is not null).Select(i => Check(project, store, linked, i).Status)];
+        return [.. project.ItemsWithTrash().Where(i => project.Definitions.WikiPath(i) is not null).Select(i => Check(project, store, linked, i).Status)];
     }
 
-    /// <summary>Updates a document from its article. <paramref name="force"/> discards the changes made in Scrivener.</summary>
-    public SyncResult Pull(ScrivenerProject project, IWikiStore store, string document, bool force)
+    /// <summary>Updates a document from its article. <see cref="OtherSideChanges.Discard"/> discards the changes made in Scrivener.</summary>
+    public SyncResult Pull(ScrivenerProject project, IWikiStore store, string document, OtherSideChanges changes)
     {
+        var force = changes == OtherSideChanges.Discard;
         var item = Linked(project, document);
         var (status, _, article, last, view) = Verified(project, store, item);
         if (status is { State: LinkState.Synced, IsOutdated: false } && !force)
@@ -125,11 +126,13 @@ public sealed partial class WikiSync
     }
 
     /// <summary>
-    /// Transfers changes from a document to its article. Without <paramref name="confirm"/> it only shows what would change.
-    /// <paramref name="force"/> discards the changes made in the wiki.
+    /// Transfers changes from a document to its article. <see cref="PushStep.Preview"/> only shows what would change.
+    /// <see cref="OtherSideChanges.Discard"/> discards the changes made in the wiki.
     /// </summary>
-    public SyncResult Push(ScrivenerProject project, IWikiStore store, string document, bool confirm, bool force)
+    public SyncResult Push(ScrivenerProject project, IWikiStore store, string document, PushStep step, OtherSideChanges changes)
     {
+        var confirm = step == PushStep.Write;
+        var force = changes == OtherSideChanges.Discard;
         var item = Linked(project, document);
         var (status, _, article, last, view) = Verified(project, store, item);
         if (status.State == LinkState.Synced)

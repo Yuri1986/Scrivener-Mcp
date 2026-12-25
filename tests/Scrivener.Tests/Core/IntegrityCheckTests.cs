@@ -15,7 +15,7 @@ public sealed class IntegrityCheckTests : IDisposable
     public IntegrityCheckTests()
     {
         // Git does not store the empty directories that Scrivener creates for empty documents.
-        foreach (var item in _files.Open().Items(includeTrash: true).Where(i => i.Parent is not null))
+        foreach (var item in _files.Open().ItemsWithTrash().Where(i => i.Parent is not null))
         {
             Directory.CreateDirectory(_files.DataFile(item.Id, ""));
         }

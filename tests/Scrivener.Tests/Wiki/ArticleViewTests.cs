@@ -67,7 +67,7 @@ public sealed class ArticleViewTests : IDisposable
         Write("Postacie/Borys.md", "Knows [[Ala]].\n");
         Write("Miejsca/Gród Żmijowy.md", "A city.\n");
         _project = _files.Open();
-        foreach (var item in _project.Items(includeTrash: true).Where(i => i.Parent is not null))
+        foreach (var item in _project.ItemsWithTrash().Where(i => i.Parent is not null))
         {
             Directory.CreateDirectory(_files.DataFile(item.Id, ""));
         }
@@ -112,7 +112,7 @@ public sealed class ArticleViewTests : IDisposable
     private string Pushed(string id)
     {
         Assert.Equal(LinkState.Push, Status(id).State);
-        _sync.Push(_project, _store, id, confirm: true, force: false);
+        _sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Protect);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
         return _store.Read(Ala).Unlinked;
     }
@@ -195,9 +195,9 @@ public sealed class ArticleViewTests : IDisposable
         EditWithImages(id, "Text.", "Text.\n\n![image]");
         var before = Rtf(id);
 
-        Assert.Throws<ScrivenerException>(() => _sync.Pull(_project, _store, id, force: true));
+        Assert.Throws<ScrivenerException>(() => _sync.Pull(_project, _store, id, OtherSideChanges.Discard));
         Assert.Contains("Text.\n\n![image]", Pushed(id), StringComparison.Ordinal);
-        Assert.Throws<ScrivenerException>(() => _sync.Pull(_project, _store, id, force: true));
+        Assert.Throws<ScrivenerException>(() => _sync.Pull(_project, _store, id, OtherSideChanges.Discard));
         Assert.Equal(before, Rtf(id));
     }
 
@@ -208,7 +208,7 @@ public sealed class ArticleViewTests : IDisposable
         WriteImage("missing.png", Png(10, 10));
 
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
-        _sync.Pull(_project, _store, id, force: false);
+        _sync.Pull(_project, _store, id, OtherSideChanges.Protect);
         Assert.Equal(3, Read(id).ImageCount);
 
         File.Delete(Path.Combine(_root, "missing.png"));
@@ -220,9 +220,9 @@ public sealed class ArticleViewTests : IDisposable
     {
         var id = ImportWithImages();
         WriteImage("Pictures/ala.jpg", Jpeg(300, 200));
-        Assert.Contains("no change", _sync.Pull(_project, _store, id, force: false).Outcome, StringComparison.Ordinal);
+        Assert.Contains("no change", _sync.Pull(_project, _store, id, OtherSideChanges.Protect).Outcome, StringComparison.Ordinal);
 
-        _sync.Pull(_project, _store, id, force: true);
+        _sync.Pull(_project, _store, id, OtherSideChanges.Discard);
 
         Assert.Contains("\\picw300\\pich200", Rtf(id), StringComparison.Ordinal);
         Assert.Equal(LinkState.Synced, Status(id).State);
@@ -329,10 +329,10 @@ public sealed class ArticleViewTests : IDisposable
         // Without a refresh, a change of another paragraph does not rewrite the links.
         Edit(id, text => text.Replace("No title ł", "Another", StringComparison.Ordinal));
         Assert.Equal(LinkState.Push, Status(id).State);
-        _sync.Push(_project, _store, id, confirm: true, force: false);
+        _sync.Push(_project, _store, id, PushStep.Write, OtherSideChanges.Protect);
         Assert.Equal(article.Replace("No title ł", "Another", StringComparison.Ordinal), _store.Read(Ala).Unlinked);
 
-        Assert.Contains("refreshed", _sync.Pull(_project, _store, id, force: false).Outcome, StringComparison.Ordinal);
+        Assert.Contains("refreshed", _sync.Pull(_project, _store, id, OtherSideChanges.Protect).Outcome, StringComparison.Ordinal);
         Assert.Contains("with Borys to", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
         _writer.UndoLast(_project);
@@ -350,7 +350,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains("> [!warning]- Beware of [[Borys|old Borys]]", Read(id).PlainText, StringComparison.Ordinal);
 
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
-        _sync.Pull(_project, _store, id, force: false);
+        _sync.Pull(_project, _store, id, OtherSideChanges.Protect);
         Assert.False(Status(id).IsOutdated);
     }
 

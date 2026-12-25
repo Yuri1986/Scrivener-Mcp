@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Text.Models;
 using Scrivener.Wiki.Storage.Services;
 
 using YamlDotNet.Core;
@@ -110,10 +111,10 @@ public sealed class WikiArticle
             throw new ScrivenerException($"The front matter of the article {Path} is unreadable, so the link cannot be written to it. {FrontMatterError}");
         }
 
-        var text = Core.Text.Services.FrontMatter.SetLink(Text, FrontMatter.Length > 0,
+        var text = Core.Text.Services.FrontMatter.SetLink(Text, Presence(FrontMatter.Length > 0),
         [
-            ("project", project), ("uuid", documentId),
-            ("last_sync", $"\"{time.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}\""), ("sync_hash", SyncHash),
+            new YamlField("project", project), new YamlField("uuid", documentId),
+            new YamlField("last_sync", $"\"{time.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)}\""), new YamlField("sync_hash", SyncHash),
         ]);
         var linked = Parse(Path, Bytes(text));
         return linked.Link?.DocumentId == documentId && linked.Unlinked == Unlinked && SameFields(linked, "scrivener")
@@ -141,11 +142,13 @@ public sealed class WikiArticle
         {
             if (value is not null)
             {
-                text = Core.Text.Services.FrontMatter.SetField(text, text.Length > body.Length, name, lines(value));
+                text = Core.Text.Services.FrontMatter.SetField(text, Presence(text.Length > body.Length), name, lines(value));
                 changed.Add(name);
             }
         }
     }
+
+    private static FrontMatterPresence Presence(bool exists) => exists ? FrontMatterPresence.Present : FrontMatterPresence.Absent;
 
     private bool SameFields(WikiArticle other, params string[] except)
     {

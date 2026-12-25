@@ -171,7 +171,7 @@ Where code runs before the container exists (the `update` command), use an insta
 These have no automatic check, so reviews look for them.
 
 - **A store never writes over what it couldn't read.** A read that failed or was cancelled doesn't count as loaded. This covers the change journal, the link state in front matter and the search index.
-- **No flags or text codes in signatures.** No `bool` parameter that switches behaviour, no string that stands for a choice, no tuple across a class boundary. Use an enum or a small record. A result that is "this or that" is a type that says which. The parameters of MCP tools are the exception, because their shape is the tool's public contract. Older signatures that break this rule are listed in `docs/solid-exceptions.md`.
+- **No flags or text codes in signatures.** No `bool` parameter that switches behaviour, no string that stands for a choice, no tuple across a class boundary. Use an enum or a small record. A result that is "this or that" is a type that says which. The parameters of MCP tools are the exception, because their shape is the tool's public contract.
 - **"No change" is explicit.** Return a value that says so (`null`, an enum, a result record). Never infer it from reference identity or by comparing texts.
 - **Cancellation.** Clean-up sits in one `finally` and runs on every exit path. `OperationCanceledException` is never swallowed or turned into another error. An exception that wraps another keeps it as the inner exception.
 - **One home per fact.** A file-name rule, a path grammar, a default name or a comparison rule lives in one place and is asked there.

@@ -35,19 +35,6 @@ The code below was written before the rules in `CLAUDE.md` were adopted (2026-12
 | `ProjectWriter` | a `ChangeJournal` per backup directory | An injected journal factory. |
 | `FileLoggerProvider` | reads the system clock (`DateTime.Now`) | An injected `TimeProvider`. |
 
-### Flags and tuples in signatures
-
-`CLAUDE.md` asks for an enum or a small record instead of a `bool` that switches behaviour or a tuple across a class boundary.
-
-| Member | Flag or tuple |
-| --- | --- |
-| `WikiSync.Pull`, `WikiSync.Push` | `bool force`, `bool confirm` |
-| `ProjectEditor.UpdatePage` | `bool overwrite` |
-| `ScrivenerProject.Items` | `bool includeTrash` |
-| `TextTools.MentionPattern` | `bool wholeWord`, `bool caseSensitive` |
-| `FrontMatter.SetLink`, `FrontMatter.SetField` | `bool exists`, a list of `(Name, Value)` tuples |
-| `FrontMatter.Find` | returns `(int Length, string Yaml)` |
-
 ### Classes with more than one responsibility
 
 | Class | Responsibilities |

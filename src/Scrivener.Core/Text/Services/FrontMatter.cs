@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Text.Models;
+
 namespace Scrivener.Core.Text.Services;
 
 /// <summary>
@@ -7,11 +9,11 @@ namespace Scrivener.Core.Text.Services;
 /// </summary>
 public static partial class FrontMatter
 {
-    /// <summary>Length of the block between the <c>---</c> lines, including them; 0 when the text does not start with one.</summary>
-    public static (int Length, string Yaml) Find(string text)
+    /// <summary>The front matter at the start of the text; its length is 0 when the text does not start with one.</summary>
+    public static FrontMatterBlock Find(string text)
     {
         var match = Pattern().Match(text);
-        return (match.Length, match.Groups["yaml"].Value);
+        return new FrontMatterBlock(match.Length, match.Groups["yaml"].Value);
     }
 
     /// <summary>Removes the <c>scrivener:</c> block, or the whole front matter if there is nothing else in it.</summary>
@@ -29,13 +31,13 @@ public static partial class FrontMatter
 
     /// <summary>Inserts or replaces the <c>scrivener:</c> block.</summary>
     /// <param name="text">The whole article.</param>
-    /// <param name="exists">Whether the article has front matter; its look is not enough, because two horizontal rules look the same.</param>
+    /// <param name="frontMatter">Whether the article has front matter.</param>
     /// <param name="fields">Fields of the block, already written as YAML.</param>
-    public static string SetLink(string text, bool exists, IEnumerable<(string Name, string Value)> fields)
+    public static string SetLink(string text, FrontMatterPresence frontMatter, IEnumerable<YamlField> fields)
     {
         var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var block = $"scrivener:{newLine}{string.Concat(fields.Select(f => $"  {f.Name}: {f.Value}{newLine}"))}";
-        if (!exists)
+        if (frontMatter == FrontMatterPresence.Absent)
         {
             return $"---{newLine}{block}---{newLine}{text}";
         }
@@ -48,14 +50,14 @@ public static partial class FrontMatter
 
     /// <summary>Replaces, adds or (for <c>null</c>) removes a top-level field. All other lines stay unchanged.</summary>
     /// <param name="text">The whole article.</param>
-    /// <param name="exists">Whether the article has front matter.</param>
+    /// <param name="frontMatter">Whether the article has front matter.</param>
     /// <param name="name">Field name.</param>
     /// <param name="lines">YAML lines including the field name.</param>
-    public static string SetField(string text, bool exists, string name, IReadOnlyList<string>? lines)
+    public static string SetField(string text, FrontMatterPresence frontMatter, string name, IReadOnlyList<string>? lines)
     {
         var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var field = string.Concat((lines ?? []).Select(l => l + newLine));
-        if (!exists)
+        if (frontMatter == FrontMatterPresence.Absent)
         {
             return field.Length == 0 ? text : $"---{newLine}{field}---{newLine}{text}";
         }

@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Text.Models;
+
 namespace Scrivener.Core.Text.Services;
 
 public static partial class TextTools
@@ -15,9 +17,9 @@ public static partial class TextTools
     /// Pattern of a mention: the term from the start of a word, with any ending ("Borys" covers "Borysem",
     /// but "łódź" does not cover "łodzi", because the word stem changes), or exactly the whole word.
     /// </summary>
-    public static Regex MentionPattern(string term, bool wholeWord, bool caseSensitive) => new(
-        @"(?<![\p{L}\p{N}])" + Regex.Escape(term.Trim().Normalize(NormalizationForm.FormC)) + (wholeWord ? @"(?![\p{L}\p{N}])" : ""),
-        RegexOptions.CultureInvariant | (caseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase));
+    public static Regex MentionPattern(string term, MentionOptions options) => new(
+        @"(?<![\p{L}\p{N}])" + Regex.Escape(term.Trim().Normalize(NormalizationForm.FormC)) + (options.HasFlag(MentionOptions.WholeWord) ? @"(?![\p{L}\p{N}])" : ""),
+        RegexOptions.CultureInvariant | (options.HasFlag(MentionOptions.CaseSensitive) ? RegexOptions.None : RegexOptions.IgnoreCase));
 
     [GeneratedRegex(@"[\p{L}\p{M}\p{N}]+(?:[.,'’-][\p{L}\p{M}\p{N}]+)*")]
     private static partial Regex Words();

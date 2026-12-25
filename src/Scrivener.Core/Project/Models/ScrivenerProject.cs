@@ -77,9 +77,11 @@ public sealed class ScrivenerProject
         return project;
     }
 
-    /// <summary>All items in binder order; the trash only on request.</summary>
-    public IEnumerable<BinderItem> Items(bool includeTrash = false) =>
-        Roots.SelectMany(r => r.SelfAndDescendants()).Where(i => includeTrash || !i.IsInTrash);
+    /// <summary>All items in binder order, without the trash.</summary>
+    public IEnumerable<BinderItem> Items() => ItemsWithTrash().Where(i => !i.IsInTrash);
+
+    /// <summary>All items in binder order, including the trash.</summary>
+    public IEnumerable<BinderItem> ItemsWithTrash() => Roots.SelectMany(r => r.SelfAndDescendants());
 
     /// <summary>Finds an item by UUID, full binder path or title. An ambiguous reference is an error that lists the candidates.</summary>
     public BinderItem Find(string reference)
