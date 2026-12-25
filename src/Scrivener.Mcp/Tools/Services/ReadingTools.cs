@@ -11,6 +11,7 @@ using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Text.Models;
 using Scrivener.Core.Text.Services;
+using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 
 
@@ -25,14 +26,17 @@ public sealed class ReadingTools
 
     private readonly ProjectSession _session;
     private readonly IOptions<ServerOptions> _options;
+    private readonly IPager _pager;
 
-    public ReadingTools(ProjectSession session, IOptions<ServerOptions> options)
+    public ReadingTools(ProjectSession session, IOptions<ServerOptions> options, IPager pager)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(pager);
 
         _session = session;
         _options = options;
+        _pager = pager;
     }
 
     [McpServerTool(Name = "read_document", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -199,5 +203,5 @@ public sealed class ReadingTools
     private static string Required(string value, string name) =>
         string.IsNullOrWhiteSpace(value) ? throw new ScrivenerException($"The parameter {name} must not be empty.") : value;
 
-    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
+    private string Page(StringBuilder text, int page) => _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
 }

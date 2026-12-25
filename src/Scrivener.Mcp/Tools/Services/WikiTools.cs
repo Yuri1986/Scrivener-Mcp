@@ -8,6 +8,7 @@ using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
+using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Storage.Models;
@@ -24,16 +25,19 @@ public sealed class WikiTools
     private readonly WikiSession _wiki;
     private readonly ProjectSession _session;
     private readonly IOptions<ServerOptions> _options;
+    private readonly IPager _pager;
 
-    public WikiTools(WikiSession wiki, ProjectSession session, IOptions<ServerOptions> options)
+    public WikiTools(WikiSession wiki, ProjectSession session, IOptions<ServerOptions> options, IPager pager)
     {
         ArgumentNullException.ThrowIfNull(wiki);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(pager);
 
         _wiki = wiki;
         _session = session;
         _options = options;
+        _pager = pager;
     }
 
     [McpServerTool(Name = "wiki_list", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -170,5 +174,5 @@ public sealed class WikiTools
             : $"linked to document {link.DocumentId}, which is not in the project";
     }
 
-    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
+    private string Page(StringBuilder text, int page) => _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
 }

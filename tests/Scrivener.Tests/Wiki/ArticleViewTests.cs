@@ -131,7 +131,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains(("old Borys", "scrivlnk://" + borys), links);
         Assert.Equal(4, Read(ala).Paragraphs.Count(p => p.IsQuote));
         Assert.Equal((LinkState.Synced, false), (Status(ala).State, Status(ala).IsOutdated));
-        Assert.Empty(IntegrityCheck.Run(_project));
+        Assert.Empty(new IntegrityCheck().Run(_project));
     }
 
     /// <summary>The file header is enough: the server reads the dimensions and copies the rest without decoding.</summary>
@@ -171,7 +171,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains("![[missing.png]] and ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
         Assert.DoesNotContain("image", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
-        Assert.Empty(IntegrityCheck.Run(_project));
+        Assert.Empty(new IntegrityCheck().Run(_project));
     }
 
     [Theory]

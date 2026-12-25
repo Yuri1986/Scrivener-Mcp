@@ -19,10 +19,10 @@ The code below was written before the rules in `CLAUDE.md` were adopted (2026-12
 | Group | Classes | What following the rule would take |
 | --- | --- | --- |
 | File system access | `SharedFile`, `PathGuard`, `WikiPaths`, `EncodingSetup`, `AtomicFileWriter.Retry` | An injected file-system abstraction, so that tests need no real files and retries need no real waiting (`Thread.Sleep`). |
-| Reading a project | `ScrivxParser`, `SnapshotIndex`, `IntegrityCheck`, `ScrivenerProject.Open` | Injected readers. `ScrivenerProject` creates itself from disk, so it is both a model and a loader. |
-| Writing a project | `RtfWriter`, `ScrivenerXml`, `SearchIndex`, `DocsChecksum` | Injected services used by `ProjectWriter` and `ProjectEditor`. |
+| Reading a project | `ScrivxParser`, `SnapshotIndex`, `ScrivenerProject.Open` | Injected readers. `ScrivenerProject` creates itself from disk, so it is both a model and a loader. |
+| Writing a project | `RtfWriter`, `ScrivenerXml`, `DocsChecksum` | Injected services used by `ProjectWriter` and `ProjectEditor`. |
 | Text algorithms | `MarkdownParser`, `MarkdownMerge`, `TextDiff`, `FrontMatter`, `TextTools`, `YamlText`, `MarkdownCode` | Injected services. They are pure functions of their arguments, so the gain is small. |
-| Server | `Paging`, `ExeVersion`, `UpdateCommand`, `WikiDialects`, `ProjectSession.Guard` | `UpdateCommand` runs before the container exists and should use instances. `WikiDialects` is a fixed list: a new dialect means editing it (open/closed). |
+| Server | `ExeVersion`, `UpdateCommand`, `WikiDialects`, `ProjectSession.Guard` | `UpdateCommand` runs before the container exists and should use instances. `WikiDialects` is a fixed list: a new dialect means editing it (open/closed). |
 
 `PolishMarkers` and `BinderItemTypes` hold only constants and are allowed.
 

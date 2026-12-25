@@ -8,6 +8,7 @@ using ModelContextProtocol.Server;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
+using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;
 using Scrivener.Wiki.Exchange.Models;
@@ -32,8 +33,9 @@ public sealed class WikiExchangeTools
     private readonly WikiSync _sync;
     private readonly WikiReminder _reminder;
     private readonly IOptions<ServerOptions> _options;
+    private readonly IPager _pager;
 
-    public WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiReminder reminder, IOptions<ServerOptions> options)
+    public WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiReminder reminder, IOptions<ServerOptions> options, IPager pager)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(wiki);
@@ -41,6 +43,7 @@ public sealed class WikiExchangeTools
         ArgumentNullException.ThrowIfNull(sync);
         ArgumentNullException.ThrowIfNull(reminder);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(pager);
 
         _session = session;
         _wiki = wiki;
@@ -48,6 +51,7 @@ public sealed class WikiExchangeTools
         _sync = sync;
         _reminder = reminder;
         _options = options;
+        _pager = pager;
     }
 
     [McpServerTool(Name = "import_from_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
@@ -96,7 +100,7 @@ public sealed class WikiExchangeTools
             }).Append('\n').AppendJoin("", group.Select(p => $"- {p.Document} ↔ {p.WikiPath}{(p.Detail.Length > 0 ? $" — {p.Detail}" : "")}\n"));
         }
 
-        return Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
+        return _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
     });
 
     [McpServerTool(Name = "pull_from_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -148,7 +152,7 @@ public sealed class WikiExchangeTools
         Use((project, store) =>
         {
             var result = _sync.Push(project, store, document, confirm ? PushStep.Write : PushStep.Preview, force ? OtherSideChanges.Discard : OtherSideChanges.Protect);
-            return confirm ? Describe(result) : Paging.Page(Text(result), page, _options.Value.MaxResultChars);
+            return confirm ? Describe(result) : _pager.Page(Text(result), page, _options.Value.MaxResultChars);
         });
 
     private string Describe(SyncResult result) => Shortened(Text(result));

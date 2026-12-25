@@ -86,7 +86,7 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(Ala, _project.Definitions.WikiPath(item));
         Assert.Contains("[Borysem](Borys.md)", _project.ReadContent(item).PlainText, StringComparison.Ordinal);
         Assert.Contains("Pływa **żółtą łodzią**", _project.ReadContent(item).ToMarkdown(), StringComparison.Ordinal);
-        Assert.Empty(IntegrityCheck.Run(_project));
+        Assert.Empty(new IntegrityCheck().Run(_project));
 
         var article = _store.Read(Ala);
         Assert.Equal((_project.Identifier, item.Id), (article.Link!.Project, article.Link.DocumentId));
@@ -328,7 +328,7 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal("Przewoźniczka: zna *almost każdy* nurt.", _project.ReadSynopsis(item));
         Assert.Equal(["postać", "new łódź"], _project.Definitions.KeywordsOf(item));
         Assert.Equal(LinkState.Synced, State(id));
-        Assert.Empty(IntegrityCheck.Run(_project));
+        Assert.Empty(new IntegrityCheck().Run(_project));
 
         _writer.UndoLast(_project);
         Assert.Equal(before, State());

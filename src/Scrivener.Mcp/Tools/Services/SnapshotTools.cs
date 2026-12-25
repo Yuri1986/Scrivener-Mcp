@@ -8,10 +8,12 @@ using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Services;
+using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 
 
@@ -26,16 +28,22 @@ public sealed class SnapshotTools
     private readonly ProjectSession _session;
     private readonly ProjectAccess _access;
     private readonly IOptions<ServerOptions> _options;
+    private readonly IPager _pager;
+    private readonly IIntegrityCheck _integrity;
 
-    public SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options)
+    public SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options, IPager pager, IIntegrityCheck integrity)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(pager);
+        ArgumentNullException.ThrowIfNull(integrity);
 
         _session = session;
         _access = access;
         _options = options;
+        _pager = pager;
+        _integrity = integrity;
     }
 
     [McpServerTool(Name = "list_snapshots", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -107,7 +115,7 @@ public sealed class SnapshotTools
         "Repairs nothing.")]
     public string VerifyIntegrity([Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
-        var problems = IntegrityCheck.Run(project);
+        var problems = _integrity.Run(project);
         var text = new StringBuilder();
         if (_access.GetOpenState(project.DirectoryPath) is OpenState.Open or OpenState.Locked)
         {
@@ -134,5 +142,5 @@ public sealed class SnapshotTools
     private static string WithComments(RtfDocument content, IReadOnlyDictionary<string, DocumentComment> comments) => string.Join(
         '\n', comments.Values.Select(c => $"[{(c.IsFootnote ? "footnote" : "comment")}] {c.Text}").Prepend(content.PlainText));
 
-    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
+    private string Page(StringBuilder text, int page) => _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
 }

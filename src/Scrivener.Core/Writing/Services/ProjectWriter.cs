@@ -9,6 +9,7 @@ using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -27,18 +28,21 @@ public sealed class ProjectWriter
     private readonly WritePolicy _policy;
     private readonly IFileWriter _files;
     private readonly TimeProvider _clock;
+    private readonly ISearchIndex _searchIndex;
 
-    public ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files, TimeProvider clock)
+    public ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files, TimeProvider clock, ISearchIndex searchIndex)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(searchIndex);
 
         _options = options;
         _policy = policy;
         _files = files;
         _clock = clock;
+        _searchIndex = searchIndex;
     }
 
     public static string DefaultBackupDirectory => Path.Combine(
@@ -136,7 +140,7 @@ public sealed class ProjectWriter
         ScrivenerProject project, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after)
     {
         return ReadOrNull(FullPath(project, SearchIndex.Path)) is not { } index
-            || SearchIndex.Update(index, changes, before, after, Read) is not { } updated
+            || _searchIndex.Update(index, changes, before, after, Read) is not { } updated
             || index.AsSpan().SequenceEqual(updated)
             ? changes
             : [new FileChange(SearchIndex.Path, index, updated), .. changes];

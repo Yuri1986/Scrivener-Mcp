@@ -5,6 +5,7 @@ using System.Xml.Linq;
 
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -14,23 +15,14 @@ namespace Scrivener.Core.Writing.Services;
 /// The <c>Files/search.indexes</c> file. After opening a project, Scrivener takes from it the synopses for the corkboard and the text for
 /// searching, so without an update it shows the state from before the server's write (docs/FORMAT.md, 6). This is derived data, never a source of content.
 /// </summary>
-internal static partial class SearchIndex
+public sealed partial class SearchIndex : ISearchIndex
 {
     public const string Path = "Files/search.indexes";
 
     // The same order of elements as in Scrivener.
     private static readonly string[] Fields = ["Title", "Synopsis", "Text", "CustomMetaData", "Notes", "Comments"];
 
-    /// <summary>
-    /// Applies the given file and binder changes to the index and leaves the entries of other documents alone.
-    /// Returns <c>null</c> when the index cannot be read: it must not block the writing of the actual data.
-    /// </summary>
-    /// <param name="current">Current index.</param>
-    /// <param name="changes">Changes of project files.</param>
-    /// <param name="before">Binder before the change.</param>
-    /// <param name="after">Binder after the change.</param>
-    /// <param name="read">Reads a file in its state after the change.</param>
-    public static byte[]? Update(
+    public byte[]? Update(
         byte[] current, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after, Func<string, byte[]?> read)
     {
         try

@@ -2,6 +2,7 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Services;
@@ -11,11 +12,11 @@ using Scrivener.Core.Writing.Services;
 namespace Scrivener.Core.Project.Services;
 
 /// <summary>Project integrity scan. It changes and repairs nothing.</summary>
-public static class IntegrityCheck
+public sealed class IntegrityCheck : IIntegrityCheck
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
-    public static IReadOnlyList<IntegrityProblem> Run(ScrivenerProject project)
+    public IReadOnlyList<IntegrityProblem> Run(ScrivenerProject project)
     {
         var problems = new List<IntegrityProblem>();
         var items = project.ItemsWithTrash().ToList();

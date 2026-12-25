@@ -8,6 +8,7 @@ using ModelContextProtocol.Server;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
+using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;
 
@@ -20,14 +21,17 @@ public sealed class MetadataTools
 {
     private readonly ProjectSession _session;
     private readonly IOptions<ServerOptions> _options;
+    private readonly IPager _pager;
 
-    public MetadataTools(ProjectSession session, IOptions<ServerOptions> options)
+    public MetadataTools(ProjectSession session, IOptions<ServerOptions> options, IPager pager)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(pager);
 
         _session = session;
         _options = options;
+        _pager = pager;
     }
 
     [McpServerTool(Name = "get_metadata", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -117,7 +121,7 @@ public sealed class MetadataTools
             }
         }
 
-        return Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
+        return _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
     });
 
     private static DocumentMetadata Describe(ScrivenerProject project, BinderItem item) => new(

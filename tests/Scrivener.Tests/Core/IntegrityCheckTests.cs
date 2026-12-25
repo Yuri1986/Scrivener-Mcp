@@ -23,7 +23,7 @@ public sealed class IntegrityCheckTests : IDisposable
 
     public void Dispose() => _files.Dispose();
 
-    private IReadOnlyList<IntegrityProblem> Check() => IntegrityCheck.Run(_files.Open());
+    private IReadOnlyList<IntegrityProblem> Check() => new IntegrityCheck().Run(_files.Open());
 
     private void AssertProblem(ProblemSeverity severity, params string[] fragments)
     {
