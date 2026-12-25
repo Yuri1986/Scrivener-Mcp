@@ -6,11 +6,11 @@ namespace Scrivener.Tests.Integration.Synchronization.WhenReadingLinkStatus;
 
 public sealed class ForPolishMarkersOfEarlierVersions : WikiExchangeTestBase
 {
-    [Theory]
-    [InlineData(TestProject.Scene1, "Footnote: ", "Przypis: ", "zmierzchem")]
-    [InlineData(TestProject.Scene2, "[Annotation: ", "[Adnotacja: ", "strona")]
-    [InlineData(TestProject.Scene3, "Comment: ", "Komentarz: ", "Akapit")]
-    public void AreNotAChange(string source, string marker, string polish, string word)
+    [Test]
+    [Arguments(TestProject.Scene1, "Footnote: ", "Przypis: ", "zmierzchem")]
+    [Arguments(TestProject.Scene2, "[Annotation: ", "[Adnotacja: ", "strona")]
+    [Arguments(TestProject.Scene3, "Comment: ", "Komentarz: ", "Akapit")]
+    public async Task AreNotAChange(string source, string marker, string polish, string word)
     {
         var id = Opened.Find("Nowy dokument ą").Id;
         foreach (var file in Directory.EnumerateFiles(Fixture.DataFile(source, ""), "content.*"))
@@ -20,11 +20,11 @@ public sealed class ForPolishMarkersOfEarlierVersions : WikiExchangeTestBase
 
         var path = Exchange.Export(Opened, Store, id, "Exported").WikiPath;
         var hash = Store.Read(path).SyncHash;
-        var journal = Assert.Single(Directory.EnumerateFiles(Options.BackupDirectory!, "changelog.jsonl", SearchOption.AllDirectories));
+        var journal = Directory.EnumerateFiles(Options.BackupDirectory!, "changelog.jsonl", SearchOption.AllDirectories).Single();
         foreach (var file in new[] { Article(path), journal })
         {
             var text = File.ReadAllText(file);
-            Assert.Contains(marker, text, StringComparison.Ordinal);
+            await Assert.That(text).Contains(marker);
             File.WriteAllText(file, text.Replace(marker, polish, StringComparison.Ordinal));
         }
 
@@ -33,17 +33,17 @@ public sealed class ForPolishMarkersOfEarlierVersions : WikiExchangeTestBase
             File.WriteAllText(file, File.ReadAllText(file).Replace(hash, Store.Read(path).SyncHash, StringComparison.Ordinal));
         }
 
-        Assert.Equal(LinkState.Synced, State(id));
+        await Assert.That(State(id)).IsEqualTo(LinkState.Synced);
 
         var before = Store.Read(path).Unlinked;
-        EditDocument(id, word, "changed");
-        Assert.Equal(LinkState.Push, State(id));
+        await EditDocument(id, word, "changed");
+        await Assert.That(State(id)).IsEqualTo(LinkState.Push);
         Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect);
 
         // Paragraphs that the author has not changed keep the old marker.
         var after = Store.Read(path).Unlinked;
-        Assert.Contains("changed", after, StringComparison.Ordinal);
-        Assert.Equal(before, after.Replace("changed", word, StringComparison.Ordinal));
-        Assert.Equal(LinkState.Synced, State(id));
+        await Assert.That(after).Contains("changed");
+        await Assert.That(after.Replace("changed", word, StringComparison.Ordinal)).IsEqualTo(before);
+        await Assert.That(State(id)).IsEqualTo(LinkState.Synced);
     }
 }

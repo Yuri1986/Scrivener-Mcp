@@ -1,21 +1,23 @@
+using TUnit.Assertions.Enums;
 namespace Scrivener.Tests.Integration.Storage.WhenReadingWiki;
 
 public sealed class ForFixtureWikis : WikiReadingTestBase
 {
-    [Theory]
-    [InlineData("markdown", 6)]
-    [InlineData("wikilinks", 4)]
-    public void RoundTripsArticlesByteForByte(string dialect, int count)
+    [Test]
+    [Arguments("markdown", 6)]
+    [Arguments("wikilinks", 4)]
+    public async Task RoundTripsArticlesByteForByte(string dialect, int count)
     {
         var store = Store(dialect);
         var paths = store.List();
 
-        Assert.Equal(count, paths.Count);
-        Assert.All(paths, p => Assert.Equal(File.ReadAllBytes(Path.Combine(Folder(dialect), p)), store.Read(p).ToBytes()));
+        await Assert.That(paths.Count).IsEqualTo(count);
+        foreach (var p in paths)
+        {
+            await Assert.That(store.Read(p).ToBytes()).IsEquivalentTo(File.ReadAllBytes(Path.Combine(Folder(dialect), p)), CollectionOrdering.Matching);
+        }
     }
 
-    [Fact]
-    public void SkipsToolFoldersAndOtherFiles() => Assert.Equal(
-        ["Broken.md", "Empty.md", "Horizontal rules.md", "Miejsca/Gród Żmijowy.md", "Postacie/Ala.md", "Postacie/Borys.md"],
-        Store("markdown").List());
+    [Test]
+    public async Task SkipsToolFoldersAndOtherFiles() => await Assert.That(Store("markdown").List()).IsEquivalentTo(["Broken.md", "Empty.md", "Horizontal rules.md", "Miejsca/Gród Żmijowy.md", "Postacie/Ala.md", "Postacie/Borys.md"], CollectionOrdering.Matching);
 }

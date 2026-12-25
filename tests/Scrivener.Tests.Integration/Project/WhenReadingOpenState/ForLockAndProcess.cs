@@ -4,14 +4,14 @@ namespace Scrivener.Tests.Integration.Project.WhenReadingOpenState;
 
 public sealed class ForLockAndProcess : ProjectAccessTestBase
 {
-    [Fact]
-    public void UsesBoth()
+    [Test]
+    public async Task UsesBoth()
     {
-        Assert.Equal(OpenState.Closed, Access().GetOpenState(Fixture.DirectoryPath));
-        Assert.Equal(OpenState.ScrivenerRunning, Access(running: true).GetOpenState(Fixture.DirectoryPath));
+        await Assert.That(Access().GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Closed);
+        await Assert.That(Access(running: true).GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.ScrivenerRunning);
 
         File.WriteAllText(Path.Combine(Fixture.DirectoryPath, "Files", "user.lock"), "[General]");
-        Assert.Equal(OpenState.Open, Access(running: true).GetOpenState(Fixture.DirectoryPath));
-        Assert.Equal(OpenState.Locked, Access().GetOpenState(Fixture.DirectoryPath));
+        await Assert.That(Access(running: true).GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Open);
+        await Assert.That(Access().GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Locked);
     }
 }

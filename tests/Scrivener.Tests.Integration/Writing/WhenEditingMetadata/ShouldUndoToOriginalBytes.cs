@@ -5,8 +5,8 @@ namespace Scrivener.Tests.Integration.Writing.WhenEditingMetadata;
 
 public sealed class ShouldUndoToOriginalBytes : ProjectEditorTestBase
 {
-    [Fact]
-    public void AndLeaveDraftContentAlone()
+    [Test]
+    public async Task AndLeaveDraftContentAlone()
     {
         var before = FolderState.OfFiles(Fixture.DirectoryPath);
         Editor.SetSynopsis(Opened, TestProject.Scene1, "a");
@@ -16,12 +16,15 @@ public sealed class ShouldUndoToOriginalBytes : ProjectEditorTestBase
         Editor.AddKeywords(Opened, TestProject.Scene1, ["d"]);
         Editor.SetCustomMetadata(Opened, TestProject.Scene1, "Miejsce", "e");
 
-        Assert.All(FolderState.OfFiles(Fixture.DirectoryPath).Where(f => f.Key.EndsWith("content.rtf", StringComparison.Ordinal)), f => Assert.Equal(before[f.Key], f.Value));
+        foreach (var f in FolderState.OfFiles(Fixture.DirectoryPath).Where(f => f.Key.EndsWith("content.rtf", StringComparison.Ordinal)))
+        {
+            await Assert.That(f.Value).IsEqualTo(before[f.Key]);
+        }
         for (var i = 0; i < 6; i++)
         {
             Writer.UndoLast(Opened);
         }
 
-        Assert.Equal(before, FolderState.OfFiles(Fixture.DirectoryPath));
+        await Assert.That(FolderState.OfFiles(Fixture.DirectoryPath)).IsEquivalentTo(before);
     }
 }

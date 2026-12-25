@@ -12,30 +12,30 @@ namespace Scrivener.Tests.Integration.Synchronization.WhenDocumentMovedToDraft;
 public sealed class ShouldNeverExchangeIt : WikiExchangeTestBase
 {
     /// <summary>A document moved to the manuscript becomes prose: the exchange stops in both directions.</summary>
-    [Fact]
-    public void InEitherDirection()
+    [Test]
+    public async Task InEitherDirection()
     {
-        var id = Imported();
+        var id = await Imported();
         var xml = XDocument.Load(Fixture.ScrivxPath);
         var moved = xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == id);
         moved.Remove();
         xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == TestProject.Scene2).AddAfterSelf(moved);
         xml.Save(Fixture.ScrivxPath);
-        EditDocument(id, "Drugi wiersz", "Prose");
+        await EditDocument(id, "Drugi wiersz", "Prose");
         var before = State();
 
-        Assert.Equal(LinkState.Broken, State(id));
-        Refused("in the manuscript", () => Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Discard));
-        Refused("in the manuscript", () => Sync.Pull(Opened, Store, id, OtherSideChanges.Discard));
+        await Assert.That(State(id)).IsEqualTo(LinkState.Broken);
+        await Refused("in the manuscript", () => Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Discard));
+        await Refused("in the manuscript", () => Sync.Pull(Opened, Store, id, OtherSideChanges.Discard));
         foreach (var operation in new[] { WriteOperation.PushToWiki, WriteOperation.SaveWikiConflict, WriteOperation.PullFromWiki })
         {
-            Refused("outside the manuscript", () => Writer.Apply(
+            await Refused("outside the manuscript", () => Writer.Apply(
                 Opened, new ChangeRequest("test", operation, id, "", "", null, null), p => p.Write(WikiPaths.Prefix + Ala, [65])));
         }
 
-        Refused("in the manuscript", () => Writer.Apply(
+        await Refused("in the manuscript", () => Writer.Apply(
             Opened, new ChangeRequest("test", WriteOperation.PullFromWiki, id, "", "", null, null),
             p => p.Write($"Files/Data/{id}/content.rtf", Encoding.ASCII.GetBytes("{\\rtf1 x}"))));
-        Assert.Equal(before, State());
+        await Assert.That(State()).IsEquivalentTo(before);
     }
 }

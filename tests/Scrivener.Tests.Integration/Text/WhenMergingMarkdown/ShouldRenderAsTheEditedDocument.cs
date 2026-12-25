@@ -1,12 +1,14 @@
 using Scrivener.Tests.Common.Composition.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Text.WhenMergingMarkdown;
 
 public sealed class ShouldRenderAsTheEditedDocument : MarkdownMergeTestBase
 {
     /// <summary>After every edit, importing again gives exactly what is in Scrivener.</summary>
-    [Fact]
-    public void ForRandomEdits()
+    [Test]
+    public async Task ForRandomEdits()
     {
         string[] lines = ["paragraph", "second *in italics*", "# Heading ł", "* item", "    * deeper ę", "1. number", "> quote", "[[Ala]]", ""];
         var random = new Random(5);
@@ -15,7 +17,7 @@ public sealed class ShouldRenderAsTheEditedDocument : MarkdownMergeTestBase
             string Text() => string.Join('\n', Enumerable.Range(0, random.Next(1, 10)).Select(_ => lines[random.Next(lines.Length)]));
             var (source, edited) = (Text(), Text());
 
-            Assert.Equal(Plain(edited), Plain(Merge(source, edited)));
+            await Assert.That(Plain(Merge(source, edited))).IsEquivalentTo(Plain(edited), CollectionOrdering.Matching);
         }
 
         // The number and indentation of a list depend on the neighbors, so only the text with its formatting is compared.

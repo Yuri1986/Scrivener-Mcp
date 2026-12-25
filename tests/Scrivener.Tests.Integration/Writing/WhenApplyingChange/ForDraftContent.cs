@@ -5,13 +5,13 @@ namespace Scrivener.Tests.Integration.Writing.WhenApplyingChange;
 
 public sealed class ForDraftContent : ProjectWriterTestBase
 {
-    [Theory]
-    [MemberData(nameof(AllOperations))]
-    public void IsRefusedForEveryOperation(WriteOperation operation)
+    [Test]
+    [MethodDataSource(typeof(ProjectWriterTestBase), nameof(AllOperations))]
+    public async Task IsRefusedForEveryOperation(WriteOperation operation)
     {
         foreach (var content in new[] { Rtf, null })
         {
-            AssertDenied("in the manuscript", () => Writer().Apply(
+            await AssertDenied("in the manuscript", () => Writer().Apply(
                 Fixture.Open(), Request(operation), p => p.Write(Data(TestProject.Scene1, "content.rtf"), content)));
         }
     }

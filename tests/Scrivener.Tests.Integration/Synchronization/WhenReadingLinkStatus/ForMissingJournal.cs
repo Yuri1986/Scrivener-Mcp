@@ -5,17 +5,17 @@ namespace Scrivener.Tests.Integration.Synchronization.WhenReadingLinkStatus;
 
 public sealed class ForMissingJournal : WikiExchangeTestBase
 {
-    [Fact]
-    public void UnchangedArticleIsStillTheReference()
+    [Test]
+    public async Task UnchangedArticleIsStillTheReference()
     {
-        var id = Imported();
+        var id = await Imported();
         Directory.Delete(Options.BackupDirectory!, recursive: true);
-        Assert.Equal(LinkState.Synced, State(id));
+        await Assert.That(State(id)).IsEqualTo(LinkState.Synced);
 
-        EditDocument(id, "Drugi wiersz", "Another line");
-        Assert.Equal(LinkState.Push, State(id));
+        await EditDocument(id, "Drugi wiersz", "Another line");
+        await Assert.That(State(id)).IsEqualTo(LinkState.Push);
 
-        EditArticle("Drugi wiersz", "Line from the wiki");
-        Assert.Equal(LinkState.Broken, State(id));
+        await EditArticle("Drugi wiersz", "Line from the wiki");
+        await Assert.That(State(id)).IsEqualTo(LinkState.Broken);
     }
 }

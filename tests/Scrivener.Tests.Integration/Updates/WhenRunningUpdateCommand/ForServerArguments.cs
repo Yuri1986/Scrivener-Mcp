@@ -6,11 +6,11 @@ namespace Scrivener.Tests.Integration.Updates.WhenRunningUpdateCommand;
 
 public sealed class ForServerArguments : UpdateTestBase
 {
-    [Fact]
-    public void LeavesThemAlone()
+    [Test]
+    public async Task LeavesThemAlone()
     {
-        Assert.False(Command().IsRequested);
-        Assert.False(Command("--AllowWrites=true").IsRequested);
+        await Assert.That(Command().IsRequested).IsFalse();
+        await Assert.That(Command("--AllowWrites=true").IsRequested).IsFalse();
 
         UpdateCommand Command(params string[] args) =>
             new(args, new FixedUpdateSettings(new ServerOptions()), new ScriptedUpdaterFactory(token => CreateUpdater(token: token)), new NoPreload());

@@ -6,16 +6,16 @@ namespace Scrivener.Tests.Integration.Exchange.WhenImportingArticle;
 
 public sealed class ForFailedWrite : WikiExchangeTestBase
 {
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(5)]
-    public void RestoresBothSides(int failingWrite)
+    [Test]
+    [Arguments(1)]
+    [Arguments(2)]
+    [Arguments(5)]
+    public async Task RestoresBothSides(int failingWrite)
     {
         var before = State();
         var broken = new TestServices(Options, new FaultyWriter(failingWrite)).Get<WikiExchange>();
 
-        Refused("rolled back", () => broken.Import(Opened, Store, Ala, null));
-        Assert.Equal(before, State());
+        await Refused("rolled back", () => broken.Import(Opened, Store, Ala, null));
+        await Assert.That(State()).IsEquivalentTo(before);
     }
 }

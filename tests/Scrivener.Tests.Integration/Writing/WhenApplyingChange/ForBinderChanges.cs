@@ -7,24 +7,24 @@ namespace Scrivener.Tests.Integration.Writing.WhenApplyingChange;
 
 public sealed class ForBinderChanges : ProjectWriterTestBase
 {
-    [Theory]
-    [InlineData("title")]
-    [InlineData("type")]
-    [InlineData("compile")]
-    [InlineData("removal")]
-    [InlineData("move")]
-    [InlineData("order")]
-    [InlineData("new in Draft")]
-    [InlineData("new at the top level")]
-    [InlineData("new folder posing as Draft")]
-    [InlineData("duplicate")]
-    [InlineData("definition")]
-    [InlineData("scene moved to Claude Folder")]
-    public void RefusesForbiddenOnes(string change)
+    [Test]
+    [Arguments("title")]
+    [Arguments("type")]
+    [Arguments("compile")]
+    [Arguments("removal")]
+    [Arguments("move")]
+    [Arguments("order")]
+    [Arguments("new in Draft")]
+    [Arguments("new at the top level")]
+    [Arguments("new folder posing as Draft")]
+    [Arguments("duplicate")]
+    [Arguments("definition")]
+    [Arguments("scene moved to Claude Folder")]
+    public async Task RefusesForbiddenOnes(string change)
     {
         foreach (var operation in Enum.GetValues<WriteOperation>())
         {
-            AssertDenied("", () => Writer().Apply(Fixture.Open(), Request(operation), p => EditBinder(p, Edit)));
+            await AssertDenied("", () => Writer().Apply(Fixture.Open(), Request(operation), p => EditBinder(p, Edit)));
         }
 
         void Edit(XDocument xml)

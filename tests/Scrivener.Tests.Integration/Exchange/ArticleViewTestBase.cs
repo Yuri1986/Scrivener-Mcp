@@ -97,7 +97,7 @@ public abstract class ArticleViewTestBase : IDisposable
 
     protected RtfDocument Read(string id) => Opened.ReadContent(Opened.Find(id));
 
-    protected LinkStatus Status(string id) => Assert.Single(Sync.Status(Opened, Store, id, null));
+    protected LinkStatus Status(string id) => Sync.Status(Opened, Store, id, null).Single();
 
     /// <summary>An edit by the author: the same document with different Markdown.</summary>
     protected void Edit(string id, Func<string, string> change)
@@ -107,11 +107,11 @@ public abstract class ArticleViewTestBase : IDisposable
         File.WriteAllBytes(Fixture.DataFile(id, "content.styles"), styles ?? []);
     }
 
-    protected string Pushed(string id)
+    protected async Task<string> Pushed(string id)
     {
-        Assert.Equal(LinkState.Push, Status(id).State);
+        await Assert.That(Status(id).State).IsEqualTo(LinkState.Push);
         Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect);
-        Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, false));
         return Store.Read(Ala).Unlinked;
     }
 
@@ -134,10 +134,10 @@ public abstract class ArticleViewTestBase : IDisposable
     }
 
     /// <summary>An edit by the author in a document with images; inserts images in place of ![image].</summary>
-    protected void EditWithImages(string id, string shown, string changed)
+    protected async Task EditWithImages(string id, string shown, string changed)
     {
         var text = Read(id).ToMarkdown();
-        Assert.Contains(shown, text, StringComparison.Ordinal);
+        await Assert.That(text).Contains(shown);
         text = text.Replace(shown, changed, StringComparison.Ordinal).Replace(RtfDocument.ImageText, "![](scrivimg://x)", StringComparison.Ordinal);
         var (rtf, styles) = TestParts.Writer.FromMarkdown(text, null, Opened.Styles, _ => RtfImage.Read(TestImages.Png(1, 1)));
         File.WriteAllBytes(Fixture.DataFile(id, "content.rtf"), rtf);

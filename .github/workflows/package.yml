@@ -45,10 +45,10 @@ jobs:
       - name: Build
         run: dotnet build ScrivenerMcp.slnx --configuration Release
 
-      - name: Test (all, including WindowsOnly)
+      - name: Test (all, including the Windows-only tests)
         run: >
           dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release
-          --report-xunit-trx --results-directory TestResults
+          --report-trx --results-directory TestResults
 
       - name: Publish the exe
         shell: pwsh
@@ -68,7 +68,7 @@ jobs:
           $env:SCRIVENER_E2E_EXE = (Resolve-Path publish/win-x64/ScrivenerMcp.exe).Path
           dotnet test --project tests/Scrivener.Tests.E2E --no-build --configuration Release `
             --minimum-expected-tests 20 `
-            --report-xunit-trx --results-directory TestResults/exe
+            --report-trx --results-directory TestResults/exe
           exit $LASTEXITCODE
 
       - name: Test results

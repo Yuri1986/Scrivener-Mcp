@@ -3,15 +3,11 @@
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
-    <!-- Test names in the Condition_Result style. -->
-    <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <!-- CA1707: test names in the Condition_Result style. CA1822: TUnit test methods must not be static. -->
+    <NoWarn>$(NoWarn);CA1707;CA1822</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Scrivener.Tests.Common'">
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
-
-  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Scrivener.Tests.Common'">
-    <Using Include="Xunit" />
-  </ItemGroup>
 </Project>

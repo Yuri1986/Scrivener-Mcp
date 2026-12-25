@@ -4,19 +4,19 @@ namespace Scrivener.Tests.Integration.Writing.WhenUpdatingPage;
 
 public sealed class ForServerPage : WritableProjectTestBase
 {
-    [Fact]
-    public void ReplacesContentAndStyles()
+    [Test]
+    public async Task ReplacesContentAndStyles()
     {
         var id = Pages.CreatePage(Opened, "a", "# Title ł", null).Id;
-        Assert.Null(Pages.UpdatePage(Opened, id, "# Title ł\n", AuthorChanges.Protect).Entry);
+        await Assert.That(Pages.UpdatePage(Opened, id, "# Title ł\n", AuthorChanges.Protect).Entry).IsNull();
 
-        Assert.NotNull(Pages.UpdatePage(Opened, id, "no styles ó", AuthorChanges.Protect).Entry);
-        Assert.Equal("no styles ó", ReadMarkdown(id));
-        Assert.False(File.Exists(Fixture.DataFile(id, "content.styles")));
+        await Assert.That(Pages.UpdatePage(Opened, id, "no styles ó", AuthorChanges.Protect).Entry).IsNotNull();
+        await Assert.That(ReadMarkdown(id)).IsEqualTo("no styles ó");
+        await Assert.That(File.Exists(Fixture.DataFile(id, "content.styles"))).IsFalse();
 
         Writer.UndoLast(Opened);
-        Assert.Equal("# Title ł", ReadMarkdown(id));
+        await Assert.That(ReadMarkdown(id)).IsEqualTo("# Title ł");
         // An undone version must not pass for the server's last write.
-        Assert.NotNull(Pages.UpdatePage(Opened, id, "third", AuthorChanges.Protect).Entry);
+        await Assert.That(Pages.UpdatePage(Opened, id, "third", AuthorChanges.Protect).Entry).IsNotNull();
     }
 }

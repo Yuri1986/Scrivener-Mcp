@@ -4,30 +4,30 @@ namespace Scrivener.Tests.E2E.Server.WhenCallingReadTools;
 
 public sealed class ForRequestsTheServerRefuses : ServerTestBase
 {
-    [Fact]
+    [Test]
     public async Task ProjectOutsideRoots_IsAnErrorResult()
     {
         var (text, isError) = await Call("open_project", new() { ["path"] = Path.GetTempPath() });
 
-        Assert.True(isError);
-        Assert.Contains("outside ProjectRoots", text, StringComparison.Ordinal);
+        await Assert.That(isError).IsTrue();
+        await Assert.That(text).Contains("outside ProjectRoots");
     }
 
-    [Fact]
+    [Test]
     public async Task UnknownLabel_ListsTheLabelsOfTheProject()
     {
         var (text, isError) = await Call("query_by_metadata", new() { ["label"] = "POV: Nobody" });
 
-        Assert.True(isError);
-        Assert.Contains("POV: Borys", text, StringComparison.Ordinal);
+        await Assert.That(isError).IsTrue();
+        await Assert.That(text).Contains("POV: Borys");
     }
 
-    [Fact]
+    [Test]
     public async Task UnlinkOfUnlinkedDocument_IsAnErrorResult()
     {
         var (text, isError) = await Call("unlink", new() { ["document"] = TestProject.Scene1 });
 
-        Assert.True(isError);
-        Assert.Contains("is not linked", text, StringComparison.Ordinal);
+        await Assert.That(isError).IsTrue();
+        await Assert.That(text).Contains("is not linked");
     }
 }

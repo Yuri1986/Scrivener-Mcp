@@ -1,11 +1,13 @@
 using Scrivener.Tests.Common.Project.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Writing.WhenAppendingNote;
 
 public sealed class ForExistingNotes : ProjectEditorTestBase
 {
-    [Fact]
-    public void KeepsExistingBytes()
+    [Test]
+    public async Task KeepsExistingBytes()
     {
         var path = Fixture.DataFile(TestProject.Scene1, "notes.rtf");
         var old = File.ReadAllBytes(path);
@@ -14,10 +16,10 @@ public sealed class ForExistingNotes : ProjectEditorTestBase
         Editor.AppendNote(Opened, TestProject.Scene1, "Źdźbło {brace} \\backslash\n\nAfter an empty line: 🙂 日本", "Idea ż");
 
         var notes = Opened.ReadNotes(Opened.Find(TestProject.Scene1));
-        Assert.Equal(oldText + "\n\n[2026-12-23 18:30] Idea ż\nŹdźbło {brace} \\backslash\n\nAfter an empty line: 🙂 日本", notes.PlainText);
-        Assert.Contains("**[2026-12-23 18:30] Idea ż**", notes.ToMarkdown(), StringComparison.Ordinal);
+        await Assert.That(notes.PlainText).IsEqualTo(oldText + "\n\n[2026-12-23 18:30] Idea ż\nŹdźbło {brace} \\backslash\n\nAfter an empty line: 🙂 日本");
+        await Assert.That(notes.ToMarkdown()).Contains("**[2026-12-23 18:30] Idea ż**");
         var bytes = File.ReadAllBytes(path);
-        Assert.Equal(old[..^1], bytes[..(old.Length - 1)]);
-        Assert.DoesNotContain(bytes, b => b > 127);
+        await Assert.That(bytes[..(old.Length - 1)]).IsEquivalentTo(old[..^1], CollectionOrdering.Matching);
+        await Assert.That(bytes).DoesNotContain(b => b > 127);
     }
 }

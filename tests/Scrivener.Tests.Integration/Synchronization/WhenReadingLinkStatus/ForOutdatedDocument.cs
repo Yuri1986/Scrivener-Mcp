@@ -8,41 +8,41 @@ namespace Scrivener.Tests.Integration.Synchronization.WhenReadingLinkStatus;
 public sealed class ForOutdatedDocument : ArticleViewTestBase
 {
     /// <summary>An article imported later becomes clickable after a refresh and does not look like a change by the author.</summary>
-    [Fact]
-    public void LaterImportMakesItOutdated_AndPullRefreshesIt()
+    [Test]
+    public async Task LaterImportMakesItOutdated_AndPullRefreshesIt()
     {
         var id = Import(Ala);
-        Assert.Contains("with [[Borys]] to", Read(id).PlainText, StringComparison.Ordinal);
-        Assert.False(Status(id).IsOutdated);
+        await Assert.That(Read(id).PlainText).Contains("with [[Borys]] to");
+        await Assert.That(Status(id).IsOutdated).IsFalse();
         var article = Store.Read(Ala).Unlinked;
 
         Import("Postacie/Borys.md");
-        Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, true));
         // Without a refresh, a change of another paragraph does not rewrite the links.
         Edit(id, text => text.Replace("No title ł", "Another", StringComparison.Ordinal));
-        Assert.Equal(LinkState.Push, Status(id).State);
+        await Assert.That(Status(id).State).IsEqualTo(LinkState.Push);
         Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect);
-        Assert.Equal(article.Replace("No title ł", "Another", StringComparison.Ordinal), Store.Read(Ala).Unlinked);
+        await Assert.That(Store.Read(Ala).Unlinked).IsEqualTo(article.Replace("No title ł", "Another", StringComparison.Ordinal));
 
-        Assert.Contains("refreshed", Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome, StringComparison.Ordinal);
-        Assert.Contains("with Borys to", Read(id).PlainText, StringComparison.Ordinal);
-        Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
+        await Assert.That(Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome).Contains("refreshed");
+        await Assert.That(Read(id).PlainText).Contains("with Borys to");
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, false));
         Writer.UndoLast(Opened);
-        Assert.True(Status(id).IsOutdated);
+        await Assert.That(Status(id).IsOutdated).IsTrue();
     }
 
     /// <summary>A document from a server version that showed all syntax literally.</summary>
-    [Fact]
-    public void LiteralDocumentIsSyncedButOutdated()
+    [Test]
+    public async Task LiteralDocumentIsSyncedButOutdated()
     {
         var id = ImportAll().Ala;
         var (rtf, _) = TestParts.Writer.FromMarkdown(Store.Read(Ala).Body, null, StyleSheet.Empty);
         File.WriteAllBytes(Fixture.DataFile(id, "content.rtf"), rtf);
         File.Delete(Fixture.DataFile(id, "content.styles"));
-        Assert.Contains("> [!warning]- Beware of [[Borys|old Borys]]", Read(id).PlainText, StringComparison.Ordinal);
+        await Assert.That(Read(id).PlainText).Contains("> [!warning]- Beware of [[Borys|old Borys]]");
 
-        Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, true));
         Sync.Pull(Opened, Store, id, OtherSideChanges.Protect);
-        Assert.False(Status(id).IsOutdated);
+        await Assert.That(Status(id).IsOutdated).IsFalse();
     }
 }

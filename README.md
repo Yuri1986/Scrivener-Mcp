@@ -174,29 +174,26 @@ Remove it once the repository is public.
 | Where | What |
 | --- | --- |
 | Claude Code cloud session (Linux container) | code, system-independent tests, documentation, commits and PRs, following CI |
-| GitHub Actions `windows-latest` | the full test suite, including `WindowsOnly`; **the only authoritative source on whether everything works** |
+| GitHub Actions `windows-latest` | the full test suite, including the Windows-only tests; **the only authoritative source on whether everything works** |
 | Author's computer (Windows) | manual test ([docs/MANUAL-TEST.md](docs/MANUAL-TEST.md)), Claude Desktop configuration |
 
 Releases, versions and the Nightly, Health and Release workflows are described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ```bash
 dotnet build
-dotnet test                                        # on Linux the WindowsOnly tests are skipped with a reason
-dotnet test --filter-not-trait "Category=WindowsOnly"
-dotnet test --filter-trait "Category=WindowsOnly"   # Windows tests only
+dotnet test                                        # outside Windows the Windows-only tests are reported as skipped
+dotnet test --project tests/Scrivener.Tests.Integration --treenode-filter "/*/*/ForDraftContent/*"   # one test class
 scripts/cleanup.sh                                 # dotnet format; on Windows: scripts/cleanup.ps1
 ```
 
 The code style is the default `.editorconfig`, and CI fails on every rule in it (`dotnet format --verify-no-changes --severity info`).
 The engineering rules are in [CLAUDE.md](CLAUDE.md), and the known deviations from them in [docs/solid-exceptions.md](docs/solid-exceptions.md).
 
-The tests use xUnit v3 on Microsoft Testing Platform (`global.json` → `test.runner`).
+The tests use TUnit on Microsoft Testing Platform (`global.json` → `test.runner`).
 They are split into `Scrivener.Tests.Unit` (no files), `Scrivener.Tests.Integration` (a copy of the test project and
 wikis in temp folders) and `Scrivener.Tests.E2E` (the server process over stdio), with shared fakes and helpers in
 `Scrivener.Tests.Common`. Inside a project the folders are concern, then scenario: `Writing/WhenApplyingChange/ForDraftContent.cs`.
-Mark a test that needs Windows with `[WindowsOnlyFact]` / `[WindowsOnlyTheory]`
-(`tests/Scrivener.Tests.Common/Platform/Services`): outside Windows it is reported as skipped, and the trait
-`Category=WindowsOnly` allows filtering it.
+Mark a test that needs Windows with `[RunOn(OS.Windows)]`: outside Windows it is reported as skipped.
 
 The projects target `net10.0`. `RuntimeIdentifier` (`win-x64`) is set only when publishing.
 Windows-specific code goes behind an interface, with the implementation marked `[SupportedOSPlatform("windows")]`;

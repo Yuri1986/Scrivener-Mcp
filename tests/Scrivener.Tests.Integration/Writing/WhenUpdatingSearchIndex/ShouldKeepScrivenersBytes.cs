@@ -1,13 +1,15 @@
 using Scrivener.Tests.Common.Composition.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Writing.WhenUpdatingSearchIndex;
 
 public sealed class ShouldKeepScrivenersBytes : SearchIndexTestBase
 {
-    [Fact]
-    public void AfterReadAndWrite()
+    [Test]
+    public async Task AfterReadAndWrite()
     {
         var original = File.ReadAllBytes(IndexPath);
-        Assert.Equal(original, TestParts.Xml.ToBytes(TestParts.Xml.Load(original)));
+        await Assert.That(TestParts.Xml.ToBytes(TestParts.Xml.Load(original))).IsEquivalentTo(original, CollectionOrdering.Matching);
     }
 }

@@ -3,13 +3,13 @@ namespace Scrivener.Tests.Integration.Project.WhenCheckingIntegrity;
 
 public sealed class ShouldChangeNothing : IntegrityCheckTestBase
 {
-    [Fact]
-    public void OnDisk()
+    [Test]
+    public async Task OnDisk()
     {
         var before = FolderState.Of(Fixture.DirectoryPath);
 
         Check();
 
-        Assert.Equal(before, FolderState.Of(Fixture.DirectoryPath));
+        await Assert.That(FolderState.Of(Fixture.DirectoryPath)).IsEquivalentTo(before);
     }
 }

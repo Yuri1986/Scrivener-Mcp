@@ -1,37 +1,39 @@
 using System.Diagnostics;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Tests.Common.Platform.Services;
+
+using TUnit.Core.Enums;
 
 namespace Scrivener.Tests.Integration.Storage.WhenReadingArticle;
 
 public sealed class ForPathsOutsideWiki : WikiReadingTestBase
 {
-    [Theory]
-    [InlineData("../outside.md")]
-    [InlineData("Postacie/../../outside.md")]
-    [InlineData("Postacie/..\\..\\outside")]
-    [InlineData("/etc/outside.md")]
-    [InlineData("C:\\Writing\\outside.md")]
-    [InlineData("Postacie/Ala.md:stream ń.md")]
-    [InlineData(".tool/settings.md")]
-    [InlineData("")]
-    public void AreRefused(string path) =>
-        Assert.Contains("path", Assert.Throws<ScrivenerException>(() => Store("markdown").Read(path)).Message, StringComparison.Ordinal);
+    [Test]
+    [Arguments("../outside.md")]
+    [Arguments("Postacie/../../outside.md")]
+    [Arguments("Postacie/..\\..\\outside")]
+    [Arguments("/etc/outside.md")]
+    [Arguments("C:\\Writing\\outside.md")]
+    [Arguments("Postacie/Ala.md:stream ń.md")]
+    [Arguments(".tool/settings.md")]
+    [Arguments("")]
+    public async Task AreRefused(string path) =>
+        await Assert.That(Assert.Throws<ScrivenerException>(() => Store("markdown").Read(path)).Message).Contains("path");
 
-    [Fact]
-    public void IgnoresAndRefusesLinksLeadingOutside()
+    [Test]
+    public async Task IgnoresAndRefusesLinksLeadingOutside()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Creating links on Windows requires privileges; the junction test covers directories.");
+        Skip.When(OperatingSystem.IsWindows(), "Creating links on Windows requires privileges; the junction test covers directories.");
         var (root, outside) = PrepareOutside();
         File.CreateSymbolicLink(Path.Combine(root, "file.md"), Path.Combine(outside, "secret.md"));
         Directory.CreateSymbolicLink(Path.Combine(root, "directory"), outside);
 
-        AssertOutsideIsRefused(root, "file.md", "directory/secret.md");
+        await AssertOutsideIsRefused(root, "file.md", "directory/secret.md");
     }
 
-    [WindowsOnlyFact]
-    public void IgnoresAndRefusesJunctionLeadingOutside()
+    [Test]
+    [RunOn(OS.Windows)]
+    public async Task IgnoresAndRefusesJunctionLeadingOutside()
     {
         var (root, outside) = PrepareOutside();
         var start = new ProcessStartInfo("cmd.exe") { CreateNoWindow = true };
@@ -42,9 +44,9 @@ public sealed class ForPathsOutsideWiki : WikiReadingTestBase
 
         using var process = Process.Start(start)!;
         process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
+        await Assert.That(process.ExitCode).IsEqualTo(0);
 
-        AssertOutsideIsRefused(root, "directory/secret.md");
+        await AssertOutsideIsRefused(root, "directory/secret.md");
         Directory.Delete(Path.Combine(root, "directory"));
     }
 }

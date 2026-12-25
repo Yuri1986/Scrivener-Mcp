@@ -4,17 +4,17 @@ namespace Scrivener.Tests.Unit.Configuration.WhenCreatingServerOptions;
 
 public sealed class ShouldHaveSafeDefaults
 {
-    [Fact]
-    public void ForEverySetting()
+    [Test]
+    public async Task ForEverySetting()
     {
         var options = new ServerOptions();
 
-        Assert.False(options.AllowWrites);
-        Assert.False(options.CheckForUpdates);
-        Assert.Equal("stable", options.UpdateChannel);
-        Assert.Equal("Claude Folder", options.InboxFolderTitle);
-        Assert.Equal("Wiki", options.WikiFolderTitle);
-        Assert.Equal("markdown", options.WikiDialect);
-        Assert.Empty(options.ProjectRoots);
+        await Assert.That(options.AllowWrites).IsFalse();
+        await Assert.That(options.CheckForUpdates).IsFalse();
+        await Assert.That(options.UpdateChannel).IsEqualTo("stable");
+        await Assert.That(options.InboxFolderTitle).IsEqualTo("Claude Folder");
+        await Assert.That(options.WikiFolderTitle).IsEqualTo("Wiki");
+        await Assert.That(options.WikiDialect).IsEqualTo("markdown");
+        await Assert.That(options.ProjectRoots).IsEmpty();
     }
 }

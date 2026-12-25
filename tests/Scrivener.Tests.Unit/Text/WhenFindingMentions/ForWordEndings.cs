@@ -5,15 +5,15 @@ namespace Scrivener.Tests.Unit.Text.WhenFindingMentions;
 
 public sealed class ForWordEndings
 {
-    [Fact]
-    public void MatchesInflectedFormWhateverTheCase() =>
-        Assert.Matches(TestParts.Statistics.MentionPattern("borys", MentionOptions.None), "A talk with Borysem.");
+    [Test]
+    public async Task MatchesInflectedFormWhateverTheCase() =>
+        await Assert.That("A talk with Borysem.").Matches(TestParts.Statistics.MentionPattern("borys", MentionOptions.None));
 
-    [Fact]
-    public void DoesNotMatchInsideAnotherWord() =>
-        Assert.DoesNotMatch(TestParts.Statistics.MentionPattern("Ala", MentionOptions.None), "A tall scala.");
+    [Test]
+    public async Task DoesNotMatchInsideAnotherWord() =>
+        await Assert.That("A tall scala.").DoesNotMatch(TestParts.Statistics.MentionPattern("Ala", MentionOptions.None));
 
-    [Fact]
-    public void WholeWord_DoesNotMatchInflectedForm() =>
-        Assert.DoesNotMatch(TestParts.Statistics.MentionPattern("Borys", MentionOptions.WholeWord), "Borysem");
+    [Test]
+    public async Task WholeWord_DoesNotMatchInflectedForm() =>
+        await Assert.That("Borysem").DoesNotMatch(TestParts.Statistics.MentionPattern("Borys", MentionOptions.WholeWord));
 }

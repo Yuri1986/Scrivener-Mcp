@@ -59,7 +59,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 │     ├─ Tools/                     the MCP tools and their result records
 │     └─ Updates/                   update from this repository's Releases
 ├─ tests/
-│  ├─ Scrivener.Tests.Common/       no tests: the fixture copy, fakes, ready-made services, the WindowsOnly attributes
+│  ├─ Scrivener.Tests.Common/       no tests: the fixture copy, fakes, ready-made services
 │  ├─ Scrivener.Tests.Unit/         no files and no processes: text, RTF, versions, dialects, paging
 │  ├─ Scrivener.Tests.Integration/  a copy of the test project and wikis in temp folders: reading, writing, wiki, updates
 │  ├─ Scrivener.Tests.E2E/          the server process over stdio, and the published exe (package workflow)
@@ -221,11 +221,12 @@ The MCP tools are the server's public interface.
 - Save `.ps1` files as UTF-8 with BOM (Windows PowerShell 5.1).
 - Material in `tests/fixtures/` is binary for git (`.gitattributes`): no line-ending conversion, no formatter.
 
-## Tests: xUnit v3
+## Tests: TUnit
 
-All automated tests use xUnit v3 on Microsoft.Testing.Platform (`global.json`, `test.runner`), and every bug fix comes with a test that fails without it.
+All automated tests use TUnit on Microsoft.Testing.Platform (`global.json`, `test.runner`), and every bug fix comes with a test that fails without it.
 
-- `dotnet test` in the container must not report false failures: mark tests that need Windows with `[WindowsOnlyFact]` / `[WindowsOnlyTheory]` (`tests/Scrivener.Tests.Common/Platform/Services`). Outside Windows they are reported as skipped, and the trait `Category=WindowsOnly` allows filtering them.
+- `dotnet test` in the container must not report false failures: mark tests that need Windows with `[RunOn(OS.Windows)]`. Outside Windows they are reported as skipped.
+- TUnit style: `[Test]` with `[Arguments]` or `[MethodDataSource]` for cases, assertions are awaited (`await Assert.That(actual).IsEqualTo(expected)`), and test methods are instance methods. A sequence whose order matters is compared with `IsEquivalentTo(expected, CollectionOrdering.Matching)`, because `IsEquivalentTo` alone ignores the order.
 - Tests cover every refusal path of `WritePolicy` (inviolable rule 1).
 - **Unit** (`Scrivener.Tests.Unit`): no files and no processes. **Integration** (`Scrivener.Tests.Integration`): real files in temp folders, on a copy of `tests/fixtures/`. **E2E** (`Scrivener.Tests.E2E`): starts the server and talks to it over stdio, so a change to the composition root is covered there; the package workflow runs it again on the published exe.
 - One test checks one behaviour, and its expected outcome is exact: no test that accepts either of two outcomes, and none that depends on what runs on the computer.
@@ -236,7 +237,7 @@ All automated tests use xUnit v3 on Microsoft.Testing.Platform (`global.json`, `
 | Where | What |
 | --- | --- |
 | Cloud (Linux container) | code, system-independent tests, documentation, PRs |
-| CI `windows-latest` | the full tests, including `WindowsOnly`, and the format checks; the only authoritative source |
+| CI `windows-latest` | the full tests, including the Windows-only ones, and the format checks; the only authoritative source |
 | Author's computer | manual test, Claude Desktop |
 
 - A change that depends on Windows or Scrivener is **not verified** until it passes CI on Windows and, where applicable, the author's manual test. Say plainly what needs a local check.
@@ -248,7 +249,7 @@ All automated tests use xUnit v3 on Microsoft.Testing.Platform (`global.json`, `
 scripts/cloud-setup.sh          # SDK + restore in the container
 dotnet build
 dotnet test
-dotnet test --filter-not-trait "Category=WindowsOnly"
+dotnet test --project tests/Scrivener.Tests.Integration --treenode-filter "/*/*/ForDraftContent/*"   # one test class
 scripts/cleanup.sh              # dotnet format on the whole solution, then the check CI runs
 ```
 

@@ -6,29 +6,29 @@ namespace Scrivener.Tests.Integration.Exchange.WhenImportingArticle;
 
 public sealed class ForImages : ArticleViewTestBase
 {
-    [Fact]
-    public void EmbedsThem()
+    [Test]
+    public async Task EmbedsThem()
     {
         var id = ImportWithImages();
 
-        Assert.Contains("{\\*\\shppict{\\pict\\picw1200\\pich600\\picwgoal4500\\pichgoal2250\\pngblip 89504e47", Rtf(id), StringComparison.Ordinal);
-        Assert.Contains("{\\*\\shppict{\\pict\\picw100\\pich200\\picwgoal1500\\pichgoal3000\\jpegblip ffd8", Rtf(id), StringComparison.Ordinal);
-        Assert.Equal(2, Read(id).ImageCount);
-        Assert.Contains("\n\n![image]\n\nNext to ![image] he stands.\n\n!", Read(id).ToMarkdown(), StringComparison.Ordinal);
-        Assert.Contains("![[missing.png]] and ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
-        Assert.DoesNotContain("image", Read(id).PlainText, StringComparison.Ordinal);
-        Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
-        Assert.Empty(TestParts.Integrity.Run(Opened));
+        await Assert.That(Rtf(id)).Contains("{\\*\\shppict{\\pict\\picw1200\\pich600\\picwgoal4500\\pichgoal2250\\pngblip 89504e47");
+        await Assert.That(Rtf(id)).Contains("{\\*\\shppict{\\pict\\picw100\\pich200\\picwgoal1500\\pichgoal3000\\jpegblip ffd8");
+        await Assert.That(Read(id).ImageCount).IsEqualTo(2);
+        await Assert.That(Read(id).ToMarkdown()).Contains("\n\n![image]\n\nNext to ![image] he stands.\n\n!");
+        await Assert.That(Read(id).PlainText).Contains("![[missing.png]] and ![x](https://example.com/x.png)");
+        await Assert.That(Read(id).PlainText).DoesNotContain("image");
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, false));
+        await Assert.That(TestParts.Integrity.Run(Opened)).IsEmpty();
     }
 
-    [Theory]
-    [InlineData("![[../secret.png]]")]
-    [InlineData("![x](../../secret.png)")]
-    [InlineData("![[damaged.png]]")]
-    [InlineData("![[.hidden/a.png]]")]
-    [InlineData("![[drawing.svg]]")]
-    [InlineData("`![[good.png]]`")]
-    public void LeavesUnusableOnesLiteral(string embed)
+    [Test]
+    [Arguments("![[../secret.png]]")]
+    [Arguments("![x](../../secret.png)")]
+    [Arguments("![[damaged.png]]")]
+    [Arguments("![[.hidden/a.png]]")]
+    [Arguments("![[drawing.svg]]")]
+    [Arguments("`![[good.png]]`")]
+    public async Task LeavesUnusableOnesLiteral(string embed)
     {
         File.WriteAllBytes(Path.Combine(Fixture.Root, "secret.png"), TestImages.Png(1, 1));
         WriteImage("damaged.png", [1, 2, 3]);
@@ -37,7 +37,7 @@ public sealed class ForImages : ArticleViewTestBase
         WriteImage("good.png", TestImages.Png(1, 1));
         var id = ImportWithImages($"Text {embed}.\n");
 
-        Assert.Equal(0, Read(id).ImageCount);
-        Assert.Contains(embed.Trim('`'), Read(id).PlainText, StringComparison.Ordinal);
+        await Assert.That(Read(id).ImageCount).IsEqualTo(0);
+        await Assert.That(Read(id).PlainText).Contains(embed.Trim('`'));
     }
 }

@@ -4,8 +4,8 @@ namespace Scrivener.Tests.Unit.Hosting.WhenPagingText;
 
 public sealed class ShouldReturnTheWholeText
 {
-    [Fact]
-    public void InParts()
+    [Test]
+    public async Task InParts()
     {
         var source = string.Concat(Enumerable.Range(0, 100).Select(i => $"line {i} 🙂🙂🙂\n"));
         var pages = new List<string>();
@@ -19,7 +19,7 @@ public sealed class ShouldReturnTheWholeText
             }
         }
 
-        Assert.Equal(source, string.Concat(pages));
+        await Assert.That(string.Concat(pages)).IsEqualTo(source);
         Assert.Throws<ArgumentException>(() => new Pager().Page(source, 999, 300));
     }
 }

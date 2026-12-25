@@ -5,25 +5,25 @@ namespace Scrivener.Tests.Integration.Writing.WhenUndoingChange;
 
 public sealed class ForLaterChangesByAuthor : ProjectWriterTestBase
 {
-    [Fact]
-    public void RefusesWhenFileChanged()
+    [Test]
+    public async Task RefusesWhenFileChanged()
     {
         var writer = Writer();
         SetSynopsis(writer, "first");
         File.WriteAllText(Fixture.DataFile(TestProject.Scene1, "synopsis.txt"), "manual change by the author ę");
         var before = State();
 
-        Assert.Contains("Not undone", Assert.Throws<ScrivenerException>(() => writer.UndoLast(Fixture.Open())).Message, StringComparison.Ordinal);
-        Assert.Equal(before, State());
+        await Assert.That(Assert.Throws<ScrivenerException>(() => writer.UndoLast(Fixture.Open())).Message).Contains("Not undone");
+        await Assert.That(State()).IsEquivalentTo(before);
     }
 
-    [Fact]
-    public void RefusesWhenNewPageGotMoreFiles()
+    [Test]
+    public async Task RefusesWhenNewPageGotMoreFiles()
     {
         var writer = Writer();
         CreatePage(writer);
         File.WriteAllText(Fixture.DataFile(Page, "notes.rtf"), "x");
 
-        Assert.Contains("notes.rtf", Assert.Throws<ScrivenerException>(() => writer.UndoLast(Fixture.Open())).Message, StringComparison.Ordinal);
+        await Assert.That(Assert.Throws<ScrivenerException>(() => writer.UndoLast(Fixture.Open())).Message).Contains("notes.rtf");
     }
 }

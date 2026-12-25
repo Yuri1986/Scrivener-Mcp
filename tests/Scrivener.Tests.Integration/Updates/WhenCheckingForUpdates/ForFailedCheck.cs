@@ -11,21 +11,21 @@ namespace Scrivener.Tests.Integration.Updates.WhenCheckingForUpdates;
 
 public sealed class ForFailedCheck : UpdateTestBase
 {
-    [Fact]
+    [Test]
     public async Task KeepsTheReasonUntilNextSuccess()
     {
         GitHub.Add("1.1.0");
         using var monitor = new UpdateMonitor(CreateUpdater(), Options.Create(new ServerOptions()), NullLogger<UpdateMonitor>.Instance);
-        Assert.Null(monitor.Failure);
+        await Assert.That(monitor.Failure).IsNull();
 
         GitHub.Status = HttpStatusCode.NotFound;
         await Assert.ThrowsAsync<ScrivenerException>(() => monitor.CheckAsync(Token));
-        Assert.Contains("GitHubToken", monitor.Failure, StringComparison.Ordinal);
-        Assert.Null(monitor.Notice);
+        await Assert.That(monitor.Failure).Contains("GitHubToken");
+        await Assert.That(monitor.Notice).IsNull();
 
         GitHub.Status = HttpStatusCode.OK;
         await monitor.CheckAsync(Token);
-        Assert.Null(monitor.Failure);
-        Assert.NotNull(monitor.Notice);
+        await Assert.That(monitor.Failure).IsNull();
+        await Assert.That(monitor.Notice).IsNotNull();
     }
 }

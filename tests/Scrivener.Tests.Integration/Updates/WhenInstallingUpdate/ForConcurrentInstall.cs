@@ -5,7 +5,7 @@ namespace Scrivener.Tests.Integration.Updates.WhenInstallingUpdate;
 
 public sealed class ForConcurrentInstall : UpdateTestBase
 {
-    [Fact]
+    [Test]
     public async Task RefusesTheSecondOne()
     {
         await Installer(file =>
@@ -14,6 +14,6 @@ public sealed class ForConcurrentInstall : UpdateTestBase
             return File.ReadAllText(file);
         }).InstallAsync(Version("1.1.0"), FakeGitHub.Zip("1.1.0"), Token);
 
-        Assert.Equal("1.1.0", File.ReadAllText(Exe));
+        await Assert.That(File.ReadAllText(Exe)).IsEqualTo("1.1.0");
     }
 }

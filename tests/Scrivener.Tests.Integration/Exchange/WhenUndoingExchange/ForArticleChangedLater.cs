@@ -2,14 +2,14 @@ namespace Scrivener.Tests.Integration.Exchange.WhenUndoingExchange;
 
 public sealed class ForArticleChangedLater : WikiExchangeTestBase
 {
-    [Fact]
-    public void IsRefused()
+    [Test]
+    public async Task IsRefused()
     {
         Exchange.Import(Opened, Store, Ala, null);
         File.AppendAllText(Article(Ala), "the author's addition\n");
         var before = State();
 
-        Refused("has changed since that change", () => Writer.UndoLast(Opened));
-        Assert.Equal(before, State());
+        await Refused("has changed since that change", () => Writer.UndoLast(Opened));
+        await Assert.That(State()).IsEquivalentTo(before);
     }
 }

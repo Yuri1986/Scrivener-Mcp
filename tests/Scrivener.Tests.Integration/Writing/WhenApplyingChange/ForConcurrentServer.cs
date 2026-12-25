@@ -6,10 +6,17 @@ namespace Scrivener.Tests.Integration.Writing.WhenApplyingChange;
 
 public sealed class ForConcurrentServer : ProjectWriterTestBase
 {
-    [Fact]
-    public void IsRefused() => Writer().Apply(Fixture.Open(), Request(WriteOperation.SetSynopsis), p =>
+    [Test]
+    public async Task IsRefused()
     {
-        Assert.Contains("Another server process", Assert.Throws<ScrivenerException>(() => SetSynopsis(Writer(), "x")).Message, StringComparison.Ordinal);
-        p.Write(Data(TestProject.Scene1, "synopsis.txt"), Rtf);
-    });
+        string? refusal = null;
+
+        Writer().Apply(Fixture.Open(), Request(WriteOperation.SetSynopsis), p =>
+        {
+            refusal = Assert.Throws<ScrivenerException>(() => SetSynopsis(Writer(), "x")).Message;
+            p.Write(Data(TestProject.Scene1, "synopsis.txt"), Rtf);
+        });
+
+        await Assert.That(refusal).Contains("Another server process");
+    }
 }

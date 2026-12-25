@@ -8,56 +8,56 @@ namespace Scrivener.Tests.Integration.Synchronization.WhenSyncingImages;
 
 public sealed class ForImportedArticle : ArticleViewTestBase
 {
-    [Theory]
-    [InlineData("Next to ![image] he stands.", "Right next to ![image] he sits.", "Right next to ![Ala](../Pictures/ala.jpg \"Portrait\") he sits.")]
-    [InlineData("Beginning ą.\n\n![image]", "![image]\n\nBeginning ą.", "![[map żmij.png|300]]\n\nBeginning ą.")]
-    [InlineData("Next to ![image] he stands.", "He stands.", "He stands.")]
-    public void PushKeepsImageSource(string shown, string changed, string expected)
+    [Test]
+    [Arguments("Next to ![image] he stands.", "Right next to ![image] he sits.", "Right next to ![Ala](../Pictures/ala.jpg \"Portrait\") he sits.")]
+    [Arguments("Beginning ą.\n\n![image]", "![image]\n\nBeginning ą.", "![[map żmij.png|300]]\n\nBeginning ą.")]
+    [Arguments("Next to ![image] he stands.", "He stands.", "He stands.")]
+    public async Task PushKeepsImageSource(string shown, string changed, string expected)
     {
         var id = ImportWithImages();
-        EditWithImages(id, shown, changed);
+        await EditWithImages(id, shown, changed);
 
-        Assert.Contains(expected, Pushed(id), StringComparison.Ordinal);
-        Assert.DoesNotContain(RtfDocument.ImageText, Store.Read(Ala).Unlinked, StringComparison.Ordinal);
+        await Assert.That(await Pushed(id)).Contains(expected);
+        await Assert.That(Store.Read(Ala).Unlinked).DoesNotContain(RtfDocument.ImageText);
     }
 
-    [Fact]
-    public void PullNeverRemovesImageInsertedInScrivener()
+    [Test]
+    public async Task PullNeverRemovesImageInsertedInScrivener()
     {
         var id = ImportWithImages("Text.\n");
-        EditWithImages(id, "Text.", "Text.\n\n![image]");
+        await EditWithImages(id, "Text.", "Text.\n\n![image]");
         var before = Rtf(id);
 
         Assert.Throws<ScrivenerException>(() => Sync.Pull(Opened, Store, id, OtherSideChanges.Discard));
-        Assert.Contains("Text.\n\n![image]", Pushed(id), StringComparison.Ordinal);
+        await Assert.That(await Pushed(id)).Contains("Text.\n\n![image]");
         Assert.Throws<ScrivenerException>(() => Sync.Pull(Opened, Store, id, OtherSideChanges.Discard));
-        Assert.Equal(before, Rtf(id));
+        await Assert.That(Rtf(id)).IsEqualTo(before);
     }
 
-    [Fact]
-    public void MissingImageAppearsAfterPull_AndRemovedFileDoesNotChangeStatus()
+    [Test]
+    public async Task MissingImageAppearsAfterPull_AndRemovedFileDoesNotChangeStatus()
     {
         var id = ImportWithImages();
         WriteImage("missing.png", TestImages.Png(10, 10));
 
-        Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, true));
         Sync.Pull(Opened, Store, id, OtherSideChanges.Protect);
-        Assert.Equal(3, Read(id).ImageCount);
+        await Assert.That(Read(id).ImageCount).IsEqualTo(3);
 
         File.Delete(Path.Combine(Root, "missing.png"));
-        Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, false));
     }
 
-    [Fact]
-    public void ForcedPullReadsReplacedImageAgain()
+    [Test]
+    public async Task ForcedPullReadsReplacedImageAgain()
     {
         var id = ImportWithImages();
         WriteImage("Pictures/ala.jpg", TestImages.Jpeg(300, 200));
-        Assert.Contains("no change", Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome, StringComparison.Ordinal);
+        await Assert.That(Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome).Contains("no change");
 
         Sync.Pull(Opened, Store, id, OtherSideChanges.Discard);
 
-        Assert.Contains("\\picw300\\pich200", Rtf(id), StringComparison.Ordinal);
-        Assert.Equal(LinkState.Synced, Status(id).State);
+        await Assert.That(Rtf(id)).Contains("\\picw300\\pich200");
+        await Assert.That(Status(id).State).IsEqualTo(LinkState.Synced);
     }
 }

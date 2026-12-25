@@ -3,14 +3,16 @@ using System.Diagnostics;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Mcp.Updates.Services;
 using Scrivener.Tests.Common.Composition.Services;
-using Scrivener.Tests.Common.Platform.Services;
 using Scrivener.Tests.Common.Updates.Services;
+
+using TUnit.Core.Enums;
 
 namespace Scrivener.Tests.Integration.Updates.WhenInstallingUpdate;
 
 public sealed class ForLockedFiles : UpdateTestBase
 {
-    [WindowsOnlyFact]
+    [Test]
+    [RunOn(OS.Windows)]
     public async Task WorksWhileFailedAttemptIsStillLocked()
     {
         FileStream? held = null;
@@ -21,10 +23,10 @@ public sealed class ForLockedFiles : UpdateTestBase
                 held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
                 return "";
             }).InstallAsync(Version("1.1.0"), FakeGitHub.Zip("1.1.0"), Token));
-            Assert.Equal("1.0.0", File.ReadAllText(Exe));
+            await Assert.That(File.ReadAllText(Exe)).IsEqualTo("1.0.0");
 
             await Installer().InstallAsync(Version("1.1.0"), FakeGitHub.Zip("1.1.0"), Token);
-            Assert.Equal("1.1.0", File.ReadAllText(Exe));
+            await Assert.That(File.ReadAllText(Exe)).IsEqualTo("1.1.0");
         }
         finally
         {
@@ -33,10 +35,11 @@ public sealed class ForLockedFiles : UpdateTestBase
 
         // The next update deletes the remains.
         await Installer().InstallAsync(Version("1.2.0"), FakeGitHub.Zip("1.2.0"), Token);
-        Assert.Equal(3, Files().Length);
+        await Assert.That(Files().Length).IsEqualTo(3);
     }
 
-    [WindowsOnlyFact]
+    [Test]
+    [RunOn(OS.Windows)]
     public async Task ReplacesRunningExe()
     {
         var ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
@@ -50,12 +53,15 @@ public sealed class ForLockedFiles : UpdateTestBase
                 running.Add(Process.Start(new ProcessStartInfo(Exe, "-n 60 127.0.0.1") { CreateNoWindow = true })!);
                 await new UpdateInstaller(Exe, _ => null, (_, _) => Task.FromResult(version), TestParts.Retry)
                     .InstallAsync(Version(version), FakeGitHub.Zip(version), Token);
-                Assert.Equal(version, File.ReadAllText(Exe));
-                Assert.All(running, p => Assert.False(p.HasExited));
+                await Assert.That(File.ReadAllText(Exe)).IsEqualTo(version);
+                foreach (var p in running)
+                {
+                    await Assert.That(p.HasExited).IsFalse();
+                }
                 File.Copy(ping, Exe, overwrite: true);
             }
 
-            Assert.True(File.Exists(PreviousExe));
+            await Assert.That(File.Exists(PreviousExe)).IsTrue();
         }
         finally
         {

@@ -5,7 +5,7 @@ namespace Scrivener.Tests.Integration.Storage.WhenOpeningWiki;
 
 public sealed class ForMissingRoot : WikiReadingTestBase
 {
-    [Fact]
-    public void IsRefused() =>
-        Assert.Contains("does not exist", Assert.Throws<ScrivenerException>(() => TestParts.Wiki(Path.Combine(Temporary, "missing"))).Message, StringComparison.Ordinal);
+    [Test]
+    public async Task IsRefused() =>
+        await Assert.That(Assert.Throws<ScrivenerException>(() => TestParts.Wiki(Path.Combine(Temporary, "missing"))).Message).Contains("does not exist");
 }

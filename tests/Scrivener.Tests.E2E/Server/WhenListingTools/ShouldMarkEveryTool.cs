@@ -1,18 +1,19 @@
+using TUnit.Assertions.Enums;
 namespace Scrivener.Tests.E2E.Server.WhenListingTools;
 
 public sealed class ShouldMarkEveryTool : ServerTestBase
 {
-    [Fact]
+    [Test]
     public async Task ReadOnlyOrDestructive()
     {
-        var tools = await Client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var tools = await Client.ListToolsAsync(cancellationToken: TestContext.Current!.Execution.CancellationToken);
 
-        Assert.Equal(ReadingTools.Concat(WritingTools).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
-        Assert.All(tools, t =>
+        await Assert.That(tools.Select(t => t.Name).Order(StringComparer.Ordinal)).IsEquivalentTo(ReadingTools.Concat(WritingTools).Order(StringComparer.Ordinal), CollectionOrdering.Matching);
+        foreach (var t in tools)
         {
-            Assert.Equal(!WritingTools.Contains(t.Name), t.ProtocolTool.Annotations?.ReadOnlyHint);
-            Assert.Equal(WritingTools.Except(AdditiveTools).Contains(t.Name), t.ProtocolTool.Annotations?.DestructiveHint);
-            Assert.False(t.ProtocolTool.Annotations?.OpenWorldHint);
-        });
+            await Assert.That(t.ProtocolTool.Annotations?.ReadOnlyHint).IsEqualTo(!WritingTools.Contains(t.Name));
+            await Assert.That(t.ProtocolTool.Annotations?.DestructiveHint).IsEqualTo(WritingTools.Except(AdditiveTools).Contains(t.Name));
+            await Assert.That(t.ProtocolTool.Annotations?.OpenWorldHint).IsFalse();
+        }
     }
 }

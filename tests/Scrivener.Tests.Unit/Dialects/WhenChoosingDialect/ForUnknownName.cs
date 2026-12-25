@@ -5,7 +5,7 @@ namespace Scrivener.Tests.Unit.Dialects.WhenChoosingDialect;
 
 public sealed class ForUnknownName
 {
-    [Fact]
-    public void IsRefusedWithList() =>
-        Assert.Contains("markdown, wikilinks", Assert.Throws<ScrivenerException>(() => TestParts.Dialects.Named("org")).Message, StringComparison.Ordinal);
+    [Test]
+    public async Task IsRefusedWithList() =>
+        await Assert.That(Assert.Throws<ScrivenerException>(() => TestParts.Dialects.Named("org")).Message).Contains("markdown, wikilinks");
 }

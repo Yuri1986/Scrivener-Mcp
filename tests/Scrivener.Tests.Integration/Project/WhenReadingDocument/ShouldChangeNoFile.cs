@@ -3,8 +3,8 @@ namespace Scrivener.Tests.Integration.Project.WhenReadingDocument;
 
 public sealed class ShouldChangeNoFile : ProjectTestBase
 {
-    [Fact]
-    public void ForEveryItem()
+    [Test]
+    public async Task ForEveryItem()
     {
         var before = FolderState.OfFiles(Fixture.DirectoryPath);
         var project = Fixture.Open();
@@ -13,6 +13,6 @@ public sealed class ShouldChangeNoFile : ProjectTestBase
             _ = project.ReadContent(item).ToMarkdown(project.ReadComments(item)) + project.ReadNotes(item).PlainText + project.ReadSynopsis(item);
         }
 
-        Assert.Equal(before, FolderState.OfFiles(Fixture.DirectoryPath));
+        await Assert.That(FolderState.OfFiles(Fixture.DirectoryPath)).IsEquivalentTo(before);
     }
 }
