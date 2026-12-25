@@ -90,3 +90,9 @@ desktop.ini
 *.scriv/
 !/tests/fixtures/*.scriv/
 !/tests/fixtures/**
+
+# --- Claude Code: machine-specific files ---
+claude-working-directory/scratch/
+.claude/worktrees/
+.claude/settings.local.json
+.codegraph/

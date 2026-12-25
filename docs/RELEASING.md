@@ -6,6 +6,8 @@
 | Nightly | daily at 02:20 UTC, manually | a developer build if the server has changed |
 | Health | daily at 05:30 UTC, manually, a PR that changes packages | package vulnerabilities and licenses, links, CodeQL |
 | Release | manually | a candidate (rc) or a stable version |
+| Watchdog | every 6 hours, push to `main` | opens an issue when Nightly or Health has had no scheduled run for 48 hours |
+| Moderation | issues and comments by people outside the project | hides download-and-run lures as spam and alerts the owner |
 | Package | from Nightly and Release, a PR that changes how the package is built | tests, publishing the exe, end-to-end tests on that exe, zip |
 
 GitHub's cron can be hours late. That does no harm to these runs, because what counts is the state of `main`, not the time.

@@ -177,7 +177,9 @@ Remove it once the repository is public.
 | GitHub Actions `windows-latest` | the full test suite, including the Windows-only tests; **the only authoritative source on whether everything works** |
 | Author's computer (Windows) | manual test ([docs/MANUAL-TEST.md](docs/MANUAL-TEST.md)), Claude Desktop configuration |
 
-Releases, versions and the Nightly, Health and Release workflows are described in [docs/RELEASING.md](docs/RELEASING.md).
+The behaviour the tests cover is in [docs/spec.md](docs/spec.md), building and the test layers in [docs/testing.md](docs/testing.md),
+and the decisions behind the setup in [docs/decisions/](docs/decisions/). Releases, versions and the workflows are described in
+[docs/RELEASING.md](docs/RELEASING.md). Security reports: [SECURITY.md](SECURITY.md).
 
 ```bash
 dotnet build

@@ -1,12 +1,13 @@
 # Scrivener MCP — Engineering rules (CLAUDE.md)
 
-This document is the binding set of engineering rules for Claude Code in this repository. What the server does for its user is in `README.md`; the specification and the order of stages are in the task description.
+This document is the binding set of engineering rules for Claude Code in this repository. What the server does is in `docs/spec.md` (the contract) and `README.md` (the user guide). Each notable decision has a short record in `docs/decisions/`, cited here as "ADR NNNN".
 
 ## About the server
 
 Scrivener MCP is an MCP server (stdio, .NET 10) for Scrivener 3 projects on Windows. It reads a project, writes outside the manuscript, and exchanges articles with a wiki kept as Markdown files.
 
-- **Status and tools:** `README.md`. Update it in the same change when behaviour changes.
+- **Behaviour:** `docs/spec.md`, and for the user `README.md`. Update both in the same change when behaviour changes.
+- **Building and testing:** `docs/testing.md`.
 - **Scrivener's file format:** `docs/FORMAT.md` (see "Scrivener format" below). The wiki's format: `docs/WIKI-FORMAT.md`.
 - **Manual test on the author's computer:** `docs/MANUAL-TEST.md`. Releases and workflows: `docs/RELEASING.md`.
 
@@ -58,6 +59,8 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 │     ├─ Hosting/                   sessions, paging, the file log
 │     ├─ Tools/                     the MCP tools and their result records
 │     └─ Updates/                   update from this repository's Releases
+├─ .claude/                         settings.json (permissions, hooks), CLAUDE.md (CodeGraph note), commands/, hooks/, skills/
+├─ claude-working-directory/        plans/ and reports/ (committed), scratch/ (git-ignored)
 ├─ tests/
 │  ├─ Scrivener.Tests.Common/       no tests: the fixture copy, fakes, ready-made services
 │  ├─ Scrivener.Tests.Unit/         no files and no processes: text, RTF, versions, dialects, paging
@@ -65,14 +68,18 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 │  ├─ Scrivener.Tests.E2E/          the server process over stdio, and the published exe (package workflow)
 │  └─ fixtures/                     the synthetic test project, styles and wikis; binary for git
 ├─ docs/
+│  ├─ spec.md                       what the server does: the contract the tests cover
+│  ├─ testing.md                    building, the test layers, where a change is verified
+│  ├─ decisions/                    numbered decision records (ADRs)
 │  ├─ FORMAT.md                     Scrivener's file format, as verified on the test project
 │  ├─ WIKI-FORMAT.md                the wiki's format and dialects
 │  ├─ MANUAL-TEST.md                the author's manual test, by stage
 │  ├─ RELEASING.md                  versions, releases and workflows
 │  └─ solid-exceptions.md           approved SOLID exceptions, and what the review left alone on purpose
-├─ scripts/                         cloud-setup.sh, cleanup.ps1/.sh, ci/ (release helpers), tests/ (their tests)
-├─ .github/workflows/               ci.yml (PR, push to main), nightly.yml, health.yml, release.yml; reusable: package.yml
-├─ CLAUDE.md                        this file
+├─ scripts/                         cloud-setup.sh, cleanup.ps1/.sh, ci/ (workflow logic), tests/ (its tests)
+├─ .github/                         workflows/, ISSUE_TEMPLATE/, CODEOWNERS, pull_request_template.md, dependabot.yml, license-allowlist.json
+│  └─ workflows/                    ci.yml (PR, push to main), nightly.yml, health.yml, release.yml, watchdog.yml, moderation.yml; reusable: package.yml
+├─ CLAUDE.md  .mcp.json             this file; the CodeGraph MCP server for Claude sessions
 ├─ ScrivenerMcp.slnx
 ├─ Directory.Build.props  Directory.Packages.props  global.json
 ├─ .editorconfig                    `dotnet new editorconfig`, with one approved change (see Code style)
@@ -80,7 +87,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 ├─ src/.globalconfig                ConfigureAwait(false) is required in every project under src
 ├─ .gitignore  .gitattributes
 ├─ publish.ps1                      publishes the single-file exe
-└─ README.md  LICENSE
+└─ README.md  LICENSE  SECURITY.md
 ```
 
 - **Layers:** `Scrivener.Core` references nothing of MCP or the wiki. `Scrivener.Wiki` references Core. `Scrivener.Mcp` references both and is the only project that knows MCP, hosting and the network.
@@ -131,7 +138,7 @@ Code, tests, scripts, docs and committed configuration must work on any machine 
 
 The `.editorconfig` stays as `dotnet new editorconfig` creates it, with one approved change, and CI fails on every rule in it down to `suggestion` level.
 
-- Don't edit its rules or severities without the author's approval.
+- Don't edit its rules or severities without the author's approval (`.claude/settings.json` denies Claude the edit; ADR 0003).
 - **The one approved change:** `csharp_style_prefer_primary_constructors = false:suggestion`, because the code uses no primary constructors (see "No primary constructors" below). Without it `dotnet format` folds explicit constructors back into primary ones.
 - The defaults set most style rules to `suggestion` or `silent`, which on their own would never fail a build. "Strictly enforced" therefore means:
   - `Directory.Build.props`: `EnforceCodeStyleInBuild=true`, `TreatWarningsAsErrors=true`, `AnalysisLevel=latest-recommended`, `Nullable=enable`, `GenerateDocumentationFile=true` (IDE0005, unused usings, needs it). CS1591 (missing XML docs) is suppressed.
@@ -243,6 +250,18 @@ All automated tests use TUnit on Microsoft.Testing.Platform (`global.json`, `tes
 - A change that depends on Windows or Scrivener is **not verified** until it passes CI on Windows and, where applicable, the author's manual test. Say plainly what needs a local check.
 - After each stage: a short summary (what works, what passed CI, what needs a local test with a list of steps, open questions).
 
+## Working with Claude sessions
+
+The repository carries its own instructions, permissions, hooks and tools for Claude Code, all machine-agnostic.
+
+- **Plans and reports:** a feature or larger change starts with a plan in `claude-working-directory/plans/` (`NNN-short-name.md`) and ends with a report in `claude-working-directory/reports/`. Small fixes need neither.
+- **Decisions:** a notable choice gets a short ADR in `docs/decisions/` (context, decision, why, consequences), dated and marked as decided by the author. Rules stay here; the ADR holds the reasoning, so the next session doesn't ask again.
+- **Hooks** (`.claude/settings.json`): after every edit of a `.cs` file, `dotnet format` runs on it. In cloud sessions a SessionStart hook installs CodeGraph and builds its index (ADR 0011).
+- **Commands:** `/cleanup`, `/test-all`, `/release-check`. **Skill:** `close-worktree`, after a pull request is merged.
+- **Pull requests:** every change reaches `main` through a squash-merged pull request with green CI. The body says what changed and why, what was tested where, and what still needs the author's local check. A pull request that must also pass something CI doesn't run starts as a draft.
+- **Scripts:** workflow logic lives in `scripts/ci/*.sh`, each with a test in `scripts/tests/`, not in inline YAML.
+- **Stop and ask** before writing code when a SOLID principle can't be followed, an inviolable rule seems to be in the way, or a file's home is unclear.
+
 ## Commands
 
 ```bash
@@ -261,5 +280,5 @@ scripts/cleanup.sh              # dotnet format on the whole solution, then the 
 - [ ] None of the inviolable rules is weakened, and every write still goes through `WritePolicy`.
 - [ ] No unapproved SOLID exception.
 - [ ] One type per file, no primary constructors, `ConfigureAwait(false)` on every `await` under `src`.
-- [ ] `README.md` and the docs are updated if behaviour changed.
+- [ ] `README.md`, `docs/spec.md` and the other docs are updated if behaviour changed.
 - [ ] What needs the author's local check is said plainly.

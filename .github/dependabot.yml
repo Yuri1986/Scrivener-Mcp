@@ -1,0 +1,48 @@
+# Version updates (ADR 0013). Security updates are switched on in the repository settings and ignore this file's
+# schedule and grouping. Every Dependabot pull request runs CI like any other, and a merged NuGet bump publishes a
+# developer build the next night (docs/RELEASING.md).
+#
+# Not handled here, on purpose: the .NET SDK (global.json), which moves by hand.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Etc/UTC
+    # New versions wait a few days, so a broken or withdrawn release is usually gone before it reaches a pull request.
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 5
+    ignore:
+      # The Microsoft.Extensions packages follow the major version ModelContextProtocol is built against; moving to
+      # the next one is its own change, together with the SDK.
+      - dependency-name: Microsoft.Extensions.*
+        update-types: [version-update:semver-major]
+      - dependency-name: System.*
+        update-types: [version-update:semver-major]
+    # A dependency goes to the first group it matches. Everything else shares one weekly pull request for minor and
+    # patch versions, and each other major version gets a pull request of its own.
+    groups:
+      mcp:
+        patterns: [ModelContextProtocol*, Microsoft.Extensions.*]
+      tunit:
+        patterns: [TUnit*]
+      nuget:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 5
+    groups:
+      actions:
+        patterns: ["*"]
