@@ -20,12 +20,15 @@ public sealed partial class SearchIndex : ISearchIndex
     public const string Path = "Files/search.indexes";
 
     private readonly IRtfDocumentReader _rtf;
+    private readonly IScrivenerXml _xml;
 
-    public SearchIndex(IRtfDocumentReader rtf)
+    public SearchIndex(IRtfDocumentReader rtf, IScrivenerXml xml)
     {
         ArgumentNullException.ThrowIfNull(rtf);
+        ArgumentNullException.ThrowIfNull(xml);
 
         _rtf = rtf;
+        _xml = xml;
     }
 
     // The same order of elements as in Scrivener.
@@ -36,14 +39,14 @@ public sealed partial class SearchIndex : ISearchIndex
     {
         try
         {
-            var xml = ScrivenerXml.Load(current);
+            var xml = _xml.Load(current);
             if (xml.Root?.Name.LocalName != "SearchIndexes" || xml.Root.Element("Documents") is not { } documents)
             {
                 return null;
             }
 
             Update(documents, changes, before, after, read);
-            return ScrivenerXml.ToBytes(xml);
+            return _xml.ToBytes(xml);
         }
         catch (Exception e) when (e is XmlException or InvalidDataException)
         {

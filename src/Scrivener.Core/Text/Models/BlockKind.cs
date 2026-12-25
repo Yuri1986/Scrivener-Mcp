@@ -1,6 +1,6 @@
 namespace Scrivener.Core.Text.Models;
 
-internal enum BlockKind
+public enum BlockKind
 {
     Paragraph,
     Heading,

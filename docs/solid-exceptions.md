@@ -19,8 +19,7 @@ The code below was written before the rules in `CLAUDE.md` were adopted (2026-12
 | Group | Classes | What following the rule would take |
 | --- | --- | --- |
 | File system access | `SharedFile`, `PathGuard`, `WikiPaths`, `AtomicFileWriter.Retry` | An injected file-system abstraction, so that tests need no real files and retries need no real waiting (`Thread.Sleep`). |
-| Writing a project | `RtfWriter`, `ScrivenerXml`, `DocsChecksum` | Injected services used by `ProjectWriter` and `ProjectEditor`. |
-| Text algorithms | `MarkdownParser`, `TextDiff`, `FrontMatter`, `YamlText`, `MarkdownCode` | Injected services. They are pure functions of their arguments, so the gain is small. |
+| Text algorithms | `FrontMatter`, `YamlText`, `MarkdownCode` | Injected services. They are pure functions of their arguments, so the gain is small. |
 | Server | `ExeVersion`, `UpdateCommand`, `WikiDialects`, `ProjectSession.Guard` | `UpdateCommand` runs before the container exists and should use instances. `WikiDialects` is a fixed list: a new dialect means editing it (open/closed). |
 
 `PolishMarkers` and `BinderItemTypes` hold only constants and are allowed.

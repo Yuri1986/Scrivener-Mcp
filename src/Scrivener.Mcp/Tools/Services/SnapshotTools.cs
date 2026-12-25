@@ -13,7 +13,6 @@ using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Abstractions;
-using Scrivener.Core.Text.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 
@@ -32,8 +31,9 @@ public sealed class SnapshotTools
     private readonly IPager _pager;
     private readonly IIntegrityCheck _integrity;
     private readonly ITextStatistics _statistics;
+    private readonly ITextDiff _diff;
 
-    public SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options, IPager pager, IIntegrityCheck integrity, ITextStatistics statistics)
+    public SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options, IPager pager, IIntegrityCheck integrity, ITextStatistics statistics, ITextDiff diff)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);
@@ -41,6 +41,7 @@ public sealed class SnapshotTools
         ArgumentNullException.ThrowIfNull(pager);
         ArgumentNullException.ThrowIfNull(integrity);
         ArgumentNullException.ThrowIfNull(statistics);
+        ArgumentNullException.ThrowIfNull(diff);
 
         _session = session;
         _access = access;
@@ -48,6 +49,7 @@ public sealed class SnapshotTools
         _pager = pager;
         _integrity = integrity;
         _statistics = statistics;
+        _diff = diff;
     }
 
     [McpServerTool(Name = "list_snapshots", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -106,7 +108,7 @@ public sealed class SnapshotTools
             ?? throw new ScrivenerException("The document of this snapshot is no longer in the binder, so there is nothing to compare with. Use read_snapshot to see the content.");
         var before = project.ReadSnapshot(snapshot);
         var after = project.ReadContent(item);
-        var difference = TextDiff.Render(
+        var difference = _diff.Render(
             WithComments(before, project.ReadSnapshotComments(snapshot)), WithComments(after, project.ReadComments(item)));
         return Page(new StringBuilder(
             $"# {item.Path}\n\nSnapshot “{snapshot.Title ?? snapshot.Stamp}” → current version. " +

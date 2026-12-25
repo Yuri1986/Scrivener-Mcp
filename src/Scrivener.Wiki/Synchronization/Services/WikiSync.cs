@@ -7,7 +7,6 @@ using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
-using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Wiki.Exchange.Models;
@@ -28,16 +27,19 @@ public sealed partial class WikiSync
     private readonly ProjectEditor _editor;
     private readonly TimeProvider _clock;
     private readonly IMarkdownMerge _merge;
+    private readonly ITextDiff _diff;
 
-    public WikiSync(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge)
+    public WikiSync(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge, ITextDiff diff)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(merge);
+        ArgumentNullException.ThrowIfNull(diff);
 
         _editor = editor;
         _clock = clock;
         _merge = merge;
+        _diff = diff;
     }
 
     private sealed record Pair(LinkStatus Status, BinderItem Item, WikiArticle Article, WikiState Last, ArticleView View);
@@ -127,7 +129,7 @@ public sealed partial class WikiSync
         }
 
         var title = article.Title == item.Title ? "" : $" The article title is “{article.Title}”; the server does not change titles in the binder.";
-        return new SyncResult("updated the document." + title, item.Path, article.Path, TextDiff.Render(last.Article, article.Unlinked));
+        return new SyncResult("updated the document." + title, item.Path, article.Path, _diff.Render(last.Article, article.Unlinked));
     }
 
     /// <summary>
@@ -157,7 +159,7 @@ public sealed partial class WikiSync
         }
 
         var updated = FromDocument(project, item, article, last, view, force || status.State == LinkState.Conflict);
-        var difference = TextDiff.Render(article.Unlinked, updated.Unlinked);
+        var difference = _diff.Render(article.Unlinked, updated.Unlinked);
         if (!confirm)
         {
             return new SyncResult(
@@ -299,7 +301,7 @@ public sealed partial class WikiSync
             $"CONFLICT: both sides have changed, so nothing was overwritten. The version from Scrivener is in {path}. " +
             "Show the author the difference (wiki → Scrivener). Once they decide: pull_from_wiki with force=true keeps the version from the wiki, " +
             "and push_to_wiki with confirm=true and force=true keeps the version from Scrivener.",
-            item.Path, article.Path, TextDiff.Render(article.Unlinked, mine.ReplaceLineEndings("\n")));
+            item.Path, article.Path, _diff.Render(article.Unlinked, mine.ReplaceLineEndings("\n")));
     }
 
     private static string Lines(string text) => text.ReplaceLineEndings("\n");

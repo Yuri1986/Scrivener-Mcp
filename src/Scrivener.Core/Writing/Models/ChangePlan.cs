@@ -1,4 +1,5 @@
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Services;
 
 namespace Scrivener.Core.Writing.Models;
@@ -7,10 +8,15 @@ namespace Scrivener.Core.Writing.Models;
 public sealed class ChangePlan
 {
     private readonly Func<string, string> _locate;
+    private readonly IDocsChecksum _checksum;
     private readonly Dictionary<string, byte[]?> _original = [];
     private readonly Dictionary<string, byte[]?> _planned = [];
 
-    internal ChangePlan(Func<string, string> locate) => this._locate = locate;
+    internal ChangePlan(Func<string, string> locate, IDocsChecksum checksum)
+    {
+        _locate = locate;
+        _checksum = checksum;
+    }
 
     /// <summary>State of a file including the earlier changes in the plan.</summary>
     /// <param name="path">Path as in <see cref="FileChange"/>.</param>
@@ -43,7 +49,7 @@ public sealed class ChangePlan
         var changes = Changed();
         if (changes.Any(c => c.Path.StartsWith("Files/Data/", StringComparison.Ordinal)) && Read(DocsChecksum.Path) is { } checksums)
         {
-            Write(DocsChecksum.Path, DocsChecksum.Update(checksums, changes));
+            Write(DocsChecksum.Path, _checksum.Update(checksums, changes));
             changes = Changed();
         }
 

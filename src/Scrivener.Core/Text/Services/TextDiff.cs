@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
 namespace Scrivener.Core.Text.Services;
@@ -9,7 +10,7 @@ namespace Scrivener.Core.Text.Services;
 /// Difference between two texts: first paragraph by paragraph, then word by word in the changed place.
 /// A prose paragraph can be long, so pointing at the changed paragraph alone would not show the change.
 /// </summary>
-public static partial class TextDiff
+public sealed partial class TextDiff : ITextDiff
 {
     /// <summary>Above this many comparisons a detailed diff would take too much memory; the block is then shown as a whole.</summary>
     private const long MaxCells = 16_000_000;
@@ -21,7 +22,7 @@ public static partial class TextDiff
     /// An empty result means identical texts. Lines: <c>- </c> removed, <c>+ </c> added, <c>~ </c> changed, with the insertions
     /// <c>[-removed-]</c> and <c>{+added+}</c>; <c>¶</c> is a paragraph boundary.
     /// </summary>
-    public static string Render(string before, string after)
+    public string Render(string before, string after)
     {
         if (before == after)
         {
@@ -79,7 +80,7 @@ public static partial class TextDiff
         }
     }
 
-    private static void AppendChange(StringBuilder output, List<string> removed, List<string> added)
+    private void AppendChange(StringBuilder output, List<string> removed, List<string> added)
     {
         if (removed.Count > 0 && added.Count > 0 && CompareWords(removed, added) is { } words)
         {
@@ -98,7 +99,7 @@ public static partial class TextDiff
         }
     }
 
-    private static List<DiffPiece>? CompareWords(List<string> removed, List<string> added)
+    private List<DiffPiece>? CompareWords(List<string> removed, List<string> added)
     {
         string[] before = [.. Tokens().Matches(string.Join('\n', removed)).Select(m => m.Value)];
         string[] after = [.. Tokens().Matches(string.Join('\n', added)).Select(m => m.Value)];
@@ -166,7 +167,7 @@ public static partial class TextDiff
     }
 
     /// <summary>Longest common subsequence, after cutting off the common beginning and end.</summary>
-    internal static List<DiffPiece> Compare(string[] before, string[] after)
+    public List<DiffPiece> Compare(string[] before, string[] after)
     {
         var start = 0;
         while (start < before.Length && start < after.Length && before[start] == after[start])

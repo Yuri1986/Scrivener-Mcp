@@ -4,7 +4,6 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Infrastructure;
 using Scrivener.Wiki.Dialects.Services;
@@ -101,7 +100,7 @@ public sealed class ArticleViewTests : IDisposable
     /// <summary>An edit by the author: the same document with different Markdown.</summary>
     private void Edit(string id, Func<string, string> change)
     {
-        var (rtf, styles) = RtfWriter.FromMarkdown(change(Read(id).ToMarkdown()), null, _project.Styles);
+        var (rtf, styles) = TestParts.Writer.FromMarkdown(change(Read(id).ToMarkdown()), null, _project.Styles);
         File.WriteAllBytes(_files.DataFile(id, "content.rtf"), rtf);
         File.WriteAllBytes(_files.DataFile(id, "content.styles"), styles ?? []);
     }
@@ -259,7 +258,7 @@ public sealed class ArticleViewTests : IDisposable
         var text = Read(id).ToMarkdown();
         Assert.Contains(shown, text, StringComparison.Ordinal);
         text = text.Replace(shown, changed, StringComparison.Ordinal).Replace(RtfDocument.ImageText, "![](scrivimg://x)", StringComparison.Ordinal);
-        var (rtf, styles) = RtfWriter.FromMarkdown(text, null, _project.Styles, _ => RtfImage.Read(Png(1, 1)));
+        var (rtf, styles) = TestParts.Writer.FromMarkdown(text, null, _project.Styles, _ => RtfImage.Read(Png(1, 1)));
         File.WriteAllBytes(_files.DataFile(id, "content.rtf"), rtf);
         File.WriteAllBytes(_files.DataFile(id, "content.styles"), styles ?? []);
     }
@@ -341,7 +340,7 @@ public sealed class ArticleViewTests : IDisposable
     public void LiteralDocument_IsSyncedButOutdated()
     {
         var id = ImportAll().Ala;
-        var (rtf, _) = RtfWriter.FromMarkdown(_store.Read(Ala).Body, null, StyleSheet.Empty);
+        var (rtf, _) = TestParts.Writer.FromMarkdown(_store.Read(Ala).Body, null, StyleSheet.Empty);
         File.WriteAllBytes(_files.DataFile(id, "content.rtf"), rtf);
         File.Delete(_files.DataFile(id, "content.styles"));
         Assert.Contains("> [!warning]- Beware of [[Borys|old Borys]]", Read(id).PlainText, StringComparison.Ordinal);

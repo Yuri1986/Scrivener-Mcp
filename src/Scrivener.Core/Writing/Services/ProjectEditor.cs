@@ -7,10 +7,11 @@ using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
+using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
+using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -28,18 +29,24 @@ public sealed class ProjectEditor
     private readonly ServerOptions _options;
     private readonly TimeProvider _clock;
     private readonly IMarkdownMerge _merge;
+    private readonly IRtfWriter _rtfWriter;
+    private readonly IScrivenerXml _xml;
 
-    public ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock, IMarkdownMerge merge)
+    public ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock, IMarkdownMerge merge, IRtfWriter rtfWriter, IScrivenerXml xml)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(merge);
+        ArgumentNullException.ThrowIfNull(rtfWriter);
+        ArgumentNullException.ThrowIfNull(xml);
 
         _writer = writer;
         _options = options;
         _clock = clock;
         _merge = merge;
+        _rtfWriter = rtfWriter;
+        _xml = xml;
     }
 
     public EditResult SetSynopsis(ScrivenerProject project, string document, string text)
@@ -65,13 +72,13 @@ public sealed class ProjectEditor
         {
             var path = DataFile(item, "notes.rtf");
             var current = plan.Read(path);
-            var paragraphs = body.Split('\n').Select(l => new RtfWriter.Paragraph(l.TrimEnd())).Prepend(new RtfWriter.Paragraph(title, Bold: true));
+            var paragraphs = body.Split('\n').Select(l => new PlainParagraph(l.TrimEnd())).Prepend(new PlainParagraph(title, Bold: true));
             if (current is not null && project.ReadNotes(item).PlainText.Length > 0)
             {
-                paragraphs = paragraphs.Prepend(new RtfWriter.Paragraph(""));
+                paragraphs = paragraphs.Prepend(new PlainParagraph(""));
             }
 
-            plan.Write(path, RtfWriter.Append(current, current ?? Template(project, plan, item, NoteTemplates), paragraphs));
+            plan.Write(path, _rtfWriter.Append(current, current ?? Template(project, plan, item, NoteTemplates), paragraphs));
         });
     }
 
@@ -272,7 +279,7 @@ public sealed class ProjectEditor
         var entry = Write(project, request, plan =>
         {
             var scrivx = Path.GetFileName(project.ScrivxPath);
-            var editor = new ScrivxEditor(plan.Read(scrivx)!);
+            var editor = new ScrivxEditor(plan.Read(scrivx)!, _xml);
             editor.SetKeywords(item.Id, [.. state.Keywords.Select(k => known.FirstOrDefault(d => d.Title == k)?.Id ?? editor.AddKeywordDefinition(k))]);
             editor.Touch(item.Id, _clock.GetLocalNow());
             plan.Write(scrivx, editor.ToBytes());
@@ -311,7 +318,7 @@ public sealed class ProjectEditor
         return Write(project, request, plan =>
         {
             var scrivx = Path.GetFileName(project.ScrivxPath);
-            var editor = new ScrivxEditor(plan.Read(scrivx)!);
+            var editor = new ScrivxEditor(plan.Read(scrivx)!, _xml);
             SetWikiPath(project, editor, item.Id, link);
             editor.Touch(item.Id, _clock.GetLocalNow());
             plan.Write(scrivx, editor.ToBytes());
@@ -369,7 +376,7 @@ public sealed class ProjectEditor
         var entry = Write(project, new ChangeRequest("update_page", WriteOperation.UpdatePage, item.Id, item.Path, "content", before, body), plan =>
         {
             var scrivx = Path.GetFileName(project.ScrivxPath);
-            var editor = new ScrivxEditor(plan.Read(scrivx)!);
+            var editor = new ScrivxEditor(plan.Read(scrivx)!, _xml);
             editor.Touch(item.Id, _clock.GetLocalNow());
             plan.Write(scrivx, editor.ToBytes());
             WritePage(project, plan, item.Id, body, plan.Read(DataFile(item, "content.rtf")) ?? Template(project, plan, null, PageTemplates));
@@ -386,7 +393,7 @@ public sealed class ProjectEditor
         Action<ScrivxEditor> edit, Func<string, RtfImage?>? images = null)
     {
         var scrivx = Path.GetFileName(project.ScrivxPath);
-        var editor = new ScrivxEditor(plan.Read(scrivx)!);
+        var editor = new ScrivxEditor(plan.Read(scrivx)!, _xml);
         var now = _clock.GetLocalNow();
         List<string> created = [];
         var parentId = folder?.Id ?? AddFolder(null, rootTitle);
@@ -418,11 +425,11 @@ public sealed class ProjectEditor
     private static string PathOf(string rootTitle, BinderItem? folder, string? newFolder, string name) =>
         string.Join('/', new[] { folder?.Path ?? rootTitle, newFolder, name }.OfType<string>());
 
-    private static void WritePage(ScrivenerProject project, ChangePlan plan, string id, string content, byte[]? template, Func<string, RtfImage?>? images = null)
+    private void WritePage(ScrivenerProject project, ChangePlan plan, string id, string content, byte[]? template, Func<string, RtfImage?>? images = null)
     {
-        var (rtf, styles) = RtfWriter.FromMarkdown(content, template, project.Styles, images);
-        plan.Write($"Files/Data/{id}/content.rtf", rtf);
-        plan.Write($"Files/Data/{id}/content.styles", styles);
+        var written = _rtfWriter.FromMarkdown(content, template, project.Styles, images);
+        plan.Write($"Files/Data/{id}/content.rtf", written.Rtf);
+        plan.Write($"Files/Data/{id}/content.styles", written.Styles);
     }
 
     /// <summary>Place of a new document in the server's folder. Refuses when the title already exists there.</summary>
@@ -497,7 +504,7 @@ public sealed class ProjectEditor
             : Apply(project, item, tool, WriteOperation.SetMetadata, field, before, after, plan =>
             {
                 var path = Path.GetFileName(project.ScrivxPath);
-                var editor = new ScrivxEditor(plan.Read(path)!);
+                var editor = new ScrivxEditor(plan.Read(path)!, _xml);
                 edit(editor);
                 editor.Touch(item.Id, _clock.GetLocalNow());
                 plan.Write(path, editor.ToBytes());

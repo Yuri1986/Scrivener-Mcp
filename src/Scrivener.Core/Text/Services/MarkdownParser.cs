@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Rtf.Services;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
 
@@ -12,7 +13,7 @@ namespace Scrivener.Core.Text.Services;
 /// A subset of Markdown: paragraphs, headings, lists, quotes, code blocks, bold, italics and links. Every non-empty line is a separate
 /// paragraph, so that lines the author kept apart are not joined. Syntax outside the subset stays in the text literally.
 /// </summary>
-internal static partial class MarkdownParser
+public sealed partial class MarkdownParser : IMarkdownParser
 {
     private const int MaxListLevel = 8;
     private const string Escapable = "\\`*_{}[]()#+-.!>|~";
@@ -38,7 +39,7 @@ internal static partial class MarkdownParser
 
     /// <param name="markdown">Content.</param>
     /// <param name="sheet">Project styles. Code without its style stays literal, including the fence.</param>
-    public static IReadOnlyList<MarkdownBlock> Parse(string markdown, StyleSheet sheet)
+    public IReadOnlyList<MarkdownBlock> Parse(string markdown, StyleSheet sheet)
     {
         var blocks = new List<MarkdownBlock>();
         var lists = new Stack<OpenList>();
@@ -97,10 +98,10 @@ internal static partial class MarkdownParser
                 return;
             }
 
-            if (Fence().Match(text) is { Success: true } opening)
+            if (CodeFence.Parse(text) is { } opening)
             {
                 lists.Clear();
-                fence = opening.Groups["fence"].Value;
+                fence = opening.Marker;
                 fenceIndex = blocks.Count;
                 opened = Literal(line) with { FirstLine = number - 1, LastLine = number - 1 };
             }
@@ -205,7 +206,7 @@ internal static partial class MarkdownParser
     /// Number of rows of the table that starts with the first line, including the dashes under the header; 0 when it is not a table.
     /// A table with a row longer than the header stays text, because wiki tools drop the extra cells.
     /// </summary>
-    internal static int TableLength(Func<int, string?> line)
+    public int TableLength(Func<int, string?> line)
     {
         if (line(0)?.TrimStart() is not ['|', ..] header || line(1) is not { } rule || !TableRule().IsMatch(rule))
         {
@@ -261,7 +262,7 @@ internal static partial class MarkdownParser
         void Add(int end) => cells.Add(text[start..end].Trim().Replace("\\|", "|", StringComparison.Ordinal));
     }
 
-    internal static IReadOnlyList<RtfRun> Inline(string text, bool codeSpans)
+    public IReadOnlyList<RtfRun> Inline(string text, bool codeSpans)
     {
         var runs = new RunBuilder();
         Inline(text, default, runs, codeSpans);
@@ -426,11 +427,6 @@ internal static partial class MarkdownParser
         return end - start;
     }
 
-    /// <summary>Fence of the code block opened in this line; <c>null</c> when the line does not open one.</summary>
-    internal static string? FenceOf(string line) => Fence().Match(line.TrimStart()) is { Success: true } match ? match.Groups["fence"].Value : null;
-
-    [GeneratedRegex(@"^(?<fence>`{3,}|~{3,})")]
-    private static partial Regex Fence();
 
     [GeneratedRegex(@"^\s*\|(?:\s*:?-+:?\s*\|)*(?:\s*:?-+:?\s*)?$")]
     private static partial Regex TableRule();

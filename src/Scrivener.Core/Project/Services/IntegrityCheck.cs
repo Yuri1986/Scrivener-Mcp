@@ -6,7 +6,7 @@ using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Text.Abstractions;
-using Scrivener.Core.Writing.Services;
+using Scrivener.Core.Writing.Abstractions;
 
 
 namespace Scrivener.Core.Project.Services;
@@ -18,14 +18,17 @@ public sealed class IntegrityCheck : IIntegrityCheck
 
     private readonly IRtfDocumentReader _rtf;
     private readonly ITextStatistics _statistics;
+    private readonly IDocsChecksum _checksum;
 
-    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics)
+    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum)
     {
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(statistics);
+        ArgumentNullException.ThrowIfNull(checksum);
 
         _rtf = rtf;
         _statistics = statistics;
+        _checksum = checksum;
     }
 
     public IReadOnlyList<IntegrityProblem> Run(ScrivenerProject project)
@@ -104,7 +107,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
     }
 
     /// <summary>The docs.checksum file is the only trace of files that should exist but are gone.</summary>
-    private static void CheckChecksums(
+    private void CheckChecksums(
         List<BinderItem> items, string data, SortedDictionary<string, string> checksums, List<IntegrityProblem> problems)
     {
         var byId = items.ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
@@ -130,7 +133,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
                 {
                     Error(problems, $"{Name(item)}: the file {parts[1]} is missing, although Scrivener saved it.");
                 }
-                else if (!string.Equals(DocsChecksum.Sha1(SharedFile.ReadAllBytes(path)), expected, StringComparison.OrdinalIgnoreCase))
+                else if (!string.Equals(_checksum.Sha1(SharedFile.ReadAllBytes(path)), expected, StringComparison.OrdinalIgnoreCase))
                 {
                     Warning(problems, $"{Name(item)}: the checksum of {parts[1]} differs from the one in docs.checksum. Another program or a sync changed it.");
                 }
@@ -142,12 +145,12 @@ public sealed class IntegrityCheck : IIntegrityCheck
         }
     }
 
-    private static SortedDictionary<string, string> ReadChecksums(string data, List<IntegrityProblem> problems)
+    private SortedDictionary<string, string> ReadChecksums(string data, List<IntegrityProblem> problems)
     {
         var path = Path.Combine(data, "docs.checksum");
         try
         {
-            if (File.Exists(path) && DocsChecksum.Parse(SharedFile.ReadAllBytes(path)) is { } entries)
+            if (File.Exists(path) && _checksum.Parse(SharedFile.ReadAllBytes(path)) is { } entries)
             {
                 return entries;
             }

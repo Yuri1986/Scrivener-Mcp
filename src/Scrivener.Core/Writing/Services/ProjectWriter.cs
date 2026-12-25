@@ -32,8 +32,9 @@ public sealed class ProjectWriter
     private readonly ISearchIndex _searchIndex;
     private readonly IRtfDocumentReader _rtf;
     private readonly IScrivxParser _scrivx;
+    private readonly IDocsChecksum _checksum;
 
-    public ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files, TimeProvider clock, ISearchIndex searchIndex, IRtfDocumentReader rtf, IScrivxParser scrivx)
+    public ProjectWriter(ServerOptions options, WritePolicy policy, IFileWriter files, TimeProvider clock, ISearchIndex searchIndex, IRtfDocumentReader rtf, IScrivxParser scrivx, IDocsChecksum checksum)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(policy);
@@ -42,6 +43,7 @@ public sealed class ProjectWriter
         ArgumentNullException.ThrowIfNull(searchIndex);
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(scrivx);
+        ArgumentNullException.ThrowIfNull(checksum);
 
         _options = options;
         _policy = policy;
@@ -50,6 +52,7 @@ public sealed class ProjectWriter
         _searchIndex = searchIndex;
         _rtf = rtf;
         _scrivx = scrivx;
+        _checksum = checksum;
     }
 
     public static string DefaultBackupDirectory => Path.Combine(
@@ -63,7 +66,7 @@ public sealed class ProjectWriter
         using var exclusive = store.Lock();
         RecoverInterrupted(project, store);
 
-        var changePlan = new ChangePlan(path => FullPath(project, path));
+        var changePlan = new ChangePlan(path => FullPath(project, path), _checksum);
         plan(changePlan);
         var changes = changePlan.GetChanges();
         if (changes.Count == 0)
