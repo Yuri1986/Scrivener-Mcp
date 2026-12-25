@@ -6,17 +6,17 @@ namespace Scrivener.Wiki;
 /// <summary>A wiki as a directory of <c>.md</c> files. Files and directories starting with a dot belong to the wiki tool and are skipped.</summary>
 public sealed class FileWikiStore : IWikiStore
 {
-    private readonly string root;
+    private readonly string _root;
 
     /// <param name="root">Wiki directory.</param>
     /// <param name="dialect">Syntax of links and tags; plain Markdown by default.</param>
     public FileWikiStore(string root, IWikiDialect? dialect = null)
     {
         Dialect = dialect ?? new MarkdownDialect();
-        this.root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        if (!Directory.Exists(this.root))
+        this._root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        if (!Directory.Exists(this._root))
         {
-            throw new ScrivenerException($"The wiki directory does not exist: {this.root}");
+            throw new ScrivenerException($"The wiki directory does not exist: {this._root}");
         }
     }
 
@@ -30,7 +30,7 @@ public sealed class FileWikiStore : IWikiStore
     {
         try
         {
-            var full = WikiPaths.LocateImage(root, path);
+            var full = WikiPaths.LocateImage(_root, path);
             return new FileInfo(full) is { Exists: true } file && file.Length <= maxBytes ? SharedFile.ReadAllBytes(full) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ScrivenerException)
@@ -43,7 +43,7 @@ public sealed class FileWikiStore : IWikiStore
     {
         var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
         var result = new List<string>();
-        var pending = new Stack<string>([root]);
+        var pending = new Stack<string>([_root]);
         while (pending.TryPop(out var directory))
         {
             foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos("*", options))
@@ -60,7 +60,7 @@ public sealed class FileWikiStore : IWikiStore
                 }
                 else if (matches(entry.Name))
                 {
-                    result.Add(Path.GetRelativePath(root, entry.FullName).Replace('\\', '/'));
+                    result.Add(Path.GetRelativePath(_root, entry.FullName).Replace('\\', '/'));
                 }
             }
         }
@@ -69,12 +69,12 @@ public sealed class FileWikiStore : IWikiStore
         return result;
     }
 
-    public bool Exists(string path) => File.Exists(WikiPaths.Locate(root, path));
+    public bool Exists(string path) => File.Exists(WikiPaths.Locate(_root, path));
 
     public WikiArticle Read(string path)
     {
         var relative = WikiPaths.Normalize(path);
-        var full = WikiPaths.Locate(root, relative);
+        var full = WikiPaths.Locate(_root, relative);
         return File.Exists(full)
             ? WikiArticle.Parse(relative, SharedFile.ReadAllBytes(full))
             : throw new ScrivenerException($"There is no article {relative}. Use wiki_list to see the paths.");

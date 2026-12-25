@@ -1,71 +1,211 @@
-# CLAUDE.md — project conventions
+# Scrivener MCP — Engineering rules (CLAUDE.md)
 
-An MCP server (stdio, .NET 10) for Scrivener 3 projects on Windows. The specification and the order of stages
-are in the task description; the status of the current stage is in the README.
+This document is the binding set of engineering rules for Claude Code in this repository. What the server does for its user is in `README.md`; the specification and the order of stages are in the task description.
+
+## About the server
+
+Scrivener MCP is an MCP server (stdio, .NET 10) for Scrivener 3 projects on Windows. It reads a project, writes outside the manuscript, and exchanges articles with a wiki kept as Markdown files.
+
+- **Status and tools:** `README.md`. Update it in the same change when behaviour changes.
+- **Scrivener's file format:** `docs/FORMAT.md` (see "Scrivener format" below). The wiki's format: `docs/WIKI-FORMAT.md`.
+- **Manual test on the author's computer:** `docs/MANUAL-TEST.md`. Releases and workflows: `docs/RELEASING.md`.
 
 ## Language
 
-Everything in this repository and on GitHub is in English: code, comments, tool descriptions, messages, documentation, configuration,
-scripts, commits, branch names, pull requests, issues and release notes. This holds even when the conversation is in another language.
-Polish stays only in test data that checks Polish characters (including `tests/fixtures/`) and in text the server recognises in existing projects.
+Everything in this repository and on GitHub is in English: code, comments, tool descriptions, messages, documentation, configuration, scripts, commits, branch names, pull requests, issues and release notes. This holds even when the conversation is in another language.
+
+- Polish stays only in test data that checks Polish characters (including `tests/fixtures/`) and in text the server recognises in existing projects (`PolishMarkers`).
 
 ## Inviolable rules
 
-1. **The Draft/Manuscript is untouchable.** The server never changes the content of documents in the Draft folder
-   (recognised by the type of the binder item, not by its title). `WritePolicy` enforces this in code;
-   every write operation goes through `WritePolicy`. Tests cover every refusal path.
-2. **The wiki is the source of truth** for articles about the story world. `pull_from_wiki` is routine; `push_to_wiki`
-   to an existing article requires `confirm=true` and shows a diff first. A conflict overwrites nothing.
-3. **Only synthetic content in the repository.** Never add files from the author's real project,
-   wiki, backups, logs, change journal or state files, not even "temporarily" for debugging.
-   No paths with a user name and no real project names in code, tests, documentation
-   or examples. Use `C:\Writing\Example.scriv` and the like. The repo must be ready to be made public
-   without a review of its history.
-4. **stdout belongs to the MCP protocol.** Logs go only to stderr and to a file
-   (`%LOCALAPPDATA%\ScrivenerMcp\logs`). No `Console.WriteLine` in server code.
-   Exception: `UpdateCommand`, that is the terminal commands, which finish before MCP starts.
-5. **Write only when the project is closed and `AllowWrites=true`**, with a backup before the change, validation
-   after it, a journal entry and automatic restore when validation fails.
-6. **No network and no API keys.** Claude analyses text on the client side. The only exception is updating from this repository's Releases
-   (`src/Scrivener.Mcp/Updates`): off by default in the server (`CheckForUpdates`), always available as `ScrivenerMcp.exe update`.
-   The repository address is a constant in the code, and `GitHubToken` never appears in logs, messages or tool results.
+These six rules come before every other rule in this document.
+
+1. **The Draft/Manuscript is untouchable.** The server never changes the content of documents in the Draft folder (recognised by the type of the binder item, not by its title). `WritePolicy` enforces this in code; every write operation goes through `WritePolicy`. Tests cover every refusal path.
+2. **The wiki is the source of truth** for articles about the story world. `pull_from_wiki` is routine; `push_to_wiki` to an existing article requires `confirm=true` and shows a diff first. A conflict overwrites nothing.
+3. **Only synthetic content in the repository.** Never add files from the author's real project, wiki, backups, logs, change journal or state files, not even "temporarily" for debugging. The repo must be ready to be made public without a review of its history (see "Machine-agnostic code").
+4. **stdout belongs to the MCP protocol.** Logs go only to stderr and to a file (`%LOCALAPPDATA%\ScrivenerMcp\logs`). No `Console.WriteLine` in server code. Exception: `UpdateCommand`, that is the terminal commands, which finish before MCP starts.
+5. **Write only when the project is closed and `AllowWrites=true`**, with a backup before the change, validation after it, a journal entry and automatic restore when validation fails.
+6. **No network and no API keys.** Claude analyses text on the client side. The only exception is updating from this repository's Releases (`src/Scrivener.Mcp/Updates`): off by default in the server (`CheckForUpdates`), always available as `ScrivenerMcp.exe update`. The repository address is a constant in the code, and `GitHubToken` never appears in logs, messages or tool results.
+
+## Repository and solution
+
+The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .NET 10 default).
+
+- Default branch `main`. Work on feature branches with pull requests. The repository allows only squash merges.
+- Central package management (`Directory.Packages.props`), a shared `Directory.Build.props`, and a `global.json` that pins the .NET 10 SDK and the test runner.
+- `net10.0`, not `net10.0-windows`, so that the build and the tests work in a Linux container. `RuntimeIdentifier` (`win-x64`) is set only when publishing (`publish.ps1`, CI).
+
+## Folder structure
+
+```
+/
+├─ src/
+│  ├─ Scrivener.Core/               model, parser, RTF and Markdown, write policy and writer. No MCP, no wiki.
+│  │  ├─ Configuration/             ServerOptions
+│  │  ├─ IO/                        shared reads, atomic writes, path checks
+│  │  ├─ Model/                     binder items, project definitions, snapshots
+│  │  ├─ Project/                   opening and reading a project, access rules, integrity check
+│  │  ├─ Rtf/                       RTF reader and writer, styles
+│  │  ├─ Text/                      Markdown, diff, front matter, text helpers
+│  │  └─ Writing/                   WritePolicy, ProjectWriter, ProjectEditor, change journal, search index
+│  ├─ Scrivener.Wiki/               IWikiStore, IWikiDialect and their implementations, import, export and synchronization
+│  └─ Scrivener.Mcp/                the exe: composition root (Program.cs), Hosting/, Tools/ (MCP tools), Updates/
+├─ tests/
+│  ├─ Scrivener.Tests/              Core/, Wiki/, Writing/, Mcp/ (end to end over stdio), Updates/, Infrastructure/
+│  └─ fixtures/                     the synthetic test project, styles and wikis; binary for git
+├─ docs/
+│  ├─ FORMAT.md                     Scrivener's file format, as verified on the test project
+│  ├─ WIKI-FORMAT.md                the wiki's format and dialects
+│  ├─ MANUAL-TEST.md                the author's manual test, by stage
+│  ├─ RELEASING.md                  versions, releases and workflows
+│  └─ solid-exceptions.md           approved SOLID exceptions and known deviations
+├─ scripts/                         cloud-setup.sh, cleanup.ps1/.sh, ci/ (release helpers), tests/ (their tests)
+├─ .github/workflows/               ci.yml (PR, push to main), nightly.yml, health.yml, release.yml; reusable: package.yml
+├─ CLAUDE.md                        this file
+├─ ScrivenerMcp.slnx
+├─ Directory.Build.props  Directory.Packages.props  global.json
+├─ .editorconfig                    `dotnet new editorconfig`, with one approved change (see Code style)
+├─ .globalconfig                    unused usings fail the build in every project
+├─ src/.globalconfig                ConfigureAwait(false) is required in every project under src
+├─ .gitignore  .gitattributes
+├─ publish.ps1                      publishes the single-file exe
+└─ README.md  LICENSE
+```
+
+- **Layers:** `Scrivener.Core` references nothing of MCP or the wiki. `Scrivener.Wiki` references Core. `Scrivener.Mcp` references both and is the only project that knows MCP, hosting and the network.
+- Projects are split by concern (`IO/`, `Rtf/`, `Writing/`, ...). Namespaces always match folders (the default `.editorconfig` rule `dotnet_style_namespace_match_folder`).
+- The root of `Scrivener.Core` and `Scrivener.Mcp` holds only the `.csproj`, settings files, `Program.cs` and `ScrivenerException`. Every other code file belongs in a concern folder. `Scrivener.Wiki` is one concern and keeps its files in the project root.
+- Test classes sit in the folder of the concern they test. Helpers shared by tests go in `Infrastructure/`.
 
 ## Scrivener format
 
-Do not assume the format from memory or from the code of other servers (zaphodsdad/scrivener-mcp and
-writerslogic/scrivener-mcp are only functional inspiration; do not copy code).
-The only source is `docs/FORMAT.md`, based on a test project
-created in Scrivener for Windows (`tests/fixtures/`). Mark a finding that is not confirmed on a test file as
-unverified.
+Do not assume the format from memory or from the code of other servers (zaphodsdad/scrivener-mcp and writerslogic/scrivener-mcp are only functional inspiration; do not copy code).
+
+- The only source is `docs/FORMAT.md`, based on a test project created in Scrivener for Windows (`tests/fixtures/`).
+- Mark a finding that is not confirmed on a test file as unverified.
+
+## Machine-agnostic code
+
+Code, tests, scripts, docs and committed configuration must work on any machine and must not describe a particular one. Treat the repository as public.
+
+- No paths with a user name, no machine names and no real project names in code, tests, documentation or examples. Use `C:\Writing\Example.scriv` and the like.
+- Derive paths from settings (`ProjectRoots`, `WikiRoot`, `BackupDirectory`), well-known OS folders (`Environment.GetFolderPath`), the exe folder or temp folders.
+- No assumptions about locale, language or time zone. Use `Path.Combine`, and invariant culture for parsing and formatting machine data.
+- Tests create what they need in temp folders, copy `tests/fixtures/` before changing it, and never depend on files outside the repository.
+- Paths: no truncation, with support for more than 260 characters, Unicode and spaces. Tests use Polish characters.
+
+## Code style: default .editorconfig, strictly enforced
+
+The `.editorconfig` stays as `dotnet new editorconfig` creates it, with one approved change, and CI fails on every rule in it down to `suggestion` level.
+
+- Don't edit its rules or severities without the author's approval.
+- **The one approved change:** `csharp_style_prefer_primary_constructors = false:suggestion`, because the code uses no primary constructors (see "No primary constructors" below). Without it `dotnet format` folds explicit constructors back into primary ones.
+- The defaults set most style rules to `suggestion` or `silent`, which on their own would never fail a build. "Strictly enforced" therefore means:
+  - `Directory.Build.props`: `EnforceCodeStyleInBuild=true`, `TreatWarningsAsErrors=true`, `AnalysisLevel=latest-recommended`, `Nullable=enable`, `GenerateDocumentationFile=true` (IDE0005, unused usings, needs it). CS1591 (missing XML docs) is suppressed.
+  - CI runs **`dotnet format --verify-no-changes --severity info`**, which fails the build on every `.editorconfig` rule down to `suggestion` level, without changing the file.
+  - An unused using is a build error in every project: the repository-root `.globalconfig` sets `dotnet_diagnostic.IDE0005.severity = warning`, which `TreatWarningsAsErrors` makes an error, because the default `.editorconfig` leaves IDE0005 hidden.
+- Every change must pass both locally before it's pushed.
+
+## Code cleanup with dotnet format, mandatory for every C# file
+
+Every `.cs` file goes through `dotnet format`, and CI rejects any file that would still change. Only free and open-source tools are used.
+
+- **After creating or changing any `.cs` file, run:** `dotnet format ScrivenerMcp.slnx --severity info --include <changed files>`.
+- **The whole solution:** `scripts/cleanup.sh` or `scripts/cleanup.ps1`. They run the cleanup twice, because a fix from the first pass can leave whitespace for the second, and then verify.
+- **CI check:** `dotnet format ScrivenerMcp.slnx --severity info` on the whole solution, then `git diff --exit-code`. Any diff fails the build.
+- `dotnet format` is the arbiter. If an IDE's own cleanup disagrees with it, settle it in the IDE's settings file, never in `.editorconfig`.
+- The cleanup touches only `.cs` files. Never run a bulk formatter over `tests/fixtures/` or over `.ps1` files (see "Files and encodings").
+
+## SOLID, with exceptions only by the author's permission
+
+All code follows SOLID. Any exception needs the author's approval before the code is written.
+
+- **S — single responsibility:** one reason to change per class. MCP tool classes hold no logic beyond describing the tool, calling a service and shaping the result. Services do one job (`ProjectAccess`, `WritePolicy`, `ProjectWriter`, `WikiSync`, `GitHubReleases`, ...).
+- **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect`, and a new store by implementing `IWikiStore`, without editing their callers. Windows-only behaviour is added through an interface and its implementation.
+- **L — Liskov substitution:** every implementation honours its interface contract. No `NotSupportedException` in a subtype where callers expect behaviour.
+- **I — interface segregation:** small interfaces (`IFileWriter`, `IScrivenerProcessDetector`, `IUpdateStatus`), not one big platform interface.
+- **D — dependency inversion:** services are composed in one composition root (`Program.cs`, `Microsoft.Extensions.DependencyInjection`). No `new` of services inside other services, no `IServiceProvider` in a constructor, and no static state. Time comes from an injected `TimeProvider`.
+
+**Minimize static classes.** Whatever an injected class can do is done by a class registered in the container and injected, so it can be replaced in tests. Static classes and static members are allowed only for:
+
+- the entry point (`Program`) and the composition root, which create the container;
+- constants and `static readonly` values with no behaviour (for example `PolishMarkers`);
+- extension methods that only adapt syntax and hold no logic worth replacing;
+- parsing factories on a value object (`ReleaseVersion.TryParse`), like the framework's own `int.TryParse`;
+- statics a framework requires.
+
+Where code runs before the container exists (the `update` command), use an instance of the implementation directly rather than a static helper. Any other static class is a SOLID exception and needs the author's approval. The static classes that existed before this rule are listed in `docs/solid-exceptions.md` as known deviations; don't add to that list.
+
+**Service lifetimes.** The server is one process that serves one client, so services are singletons, and they keep no state of one request. The state that outlives a request has one home each (`ProjectSession` for the open project, `UpdateMonitor` for the last update check). The MCP SDK creates the tool classes itself. Objects created outside the container are registered as instances. Scoped isn't used.
+
+**Windows-only code** goes behind an interface; the implementation has `[SupportedOSPlatform("windows")]`. The platform analyzer (CA1416) is on.
+
+**No primary constructors.** Classes and structs declare an explicit constructor that null-checks each injected reference dependency (`ArgumentNullException.ThrowIfNull`) and assigns `private readonly` fields. Test code needs no null checks. Positional records are fine.
+
+**One type per file.** Each class, record, struct, interface and enum lives in its own file named after it. The only exception is a private nested type used solely by its containing class (and only ever going to be).
+
+**Exceptions:** when a SOLID principle can't reasonably be followed, **stop and ask the author before writing the code.** Give the class, the principle, why, and the alternative considered. Record each approved exception in `docs/solid-exceptions.md` (date, class, principle, reason, approval) and mention its entry in a code comment on the class. Unapproved violations aren't merged.
+
+## Rules the reviews added
+
+These have no automatic check, so reviews look for them.
+
+- **A store never writes over what it couldn't read.** A read that failed or was cancelled doesn't count as loaded. This covers the change journal, the link state in front matter and the search index.
+- **No flags or text codes in signatures.** No `bool` parameter that switches behaviour, no string that stands for a choice, no tuple across a class boundary. Use an enum or a small record. A result that is "this or that" is a type that says which. The parameters of MCP tools are the exception, because their shape is the tool's public contract. Older signatures that break this rule are listed in `docs/solid-exceptions.md`.
+- **"No change" is explicit.** Return a value that says so (`null`, an enum, a result record). Never infer it from reference identity or by comparing texts.
+- **Cancellation.** Clean-up sits in one `finally` and runs on every exit path. `OperationCanceledException` is never swallowed or turned into another error. An exception that wraps another keeps it as the inner exception.
+- **One home per fact.** A file-name rule, a path grammar, a default name or a comparison rule lives in one place and is asked there.
+- **Refactoring commits change no behaviour.** Log entries, tool descriptions, the order of operations and the moment a value is read count as behaviour. A behaviour change is a separate change with its test and README update.
+
+## Async: ConfigureAwait(false)
+
+Every `await` in the projects under `src` uses `.ConfigureAwait(false)`, and the build fails without it.
+
+- Enforced by analyzer CA2007 through `src/.globalconfig`, so `.editorconfig` stays as it is. The tests are not covered.
+- The server has no synchronization context to return to, and `Scrivener.Core` and `Scrivener.Wiki` are libraries that must not assume one.
+
+## Logging
+
+Every class that logs gets an `ILogger<T>` injected (`Microsoft.Extensions.Logging`). stdout belongs to the MCP protocol (inviolable rule 4), so logs go to stderr and to the file sink (`FileLoggerProvider`).
+
+- No static loggers.
+- Use message templates with named placeholders (`"Could not check for a new version: {Reason}"`), never string interpolation, so entries stay structured (CA2254 checks this). Prefer `[LoggerMessage]` methods.
+- Levels: `Debug` for detail useful only when diagnosing, `Information` for actions and their results, `Warning` for recoverable problems (an update check failed), `Error` for a failed operation, `Critical` for a crash.
+- Log an exception once, where it is handled. Don't log and rethrow.
+- Never log secrets (`GitHubToken`, authorization headers) or text from the author's project. Paths and document identifiers are fine.
+
+## Tool contracts
+
+The MCP tools are the server's public interface.
+
+- Every MCP tool has correct annotations `ReadOnly` / `Destructive` / `Idempotent` / `OpenWorld=false` (`install_update`: `OpenWorld=true`).
+- Tool results are serialized without escaping non-ASCII characters.
+- A tool's name, parameters and description change only as a deliberate behaviour change, with the README updated.
+
+## Files and encodings
+
+- Read files through `SharedFile` (`FileShare.ReadWrite | FileShare.Delete`), because Scrivener may have them open.
+- Save `.ps1` files as UTF-8 with BOM (Windows PowerShell 5.1).
+- Material in `tests/fixtures/` is binary for git (`.gitattributes`): no line-ending conversion, no formatter.
+
+## Tests: xUnit v3
+
+All automated tests use xUnit v3 on Microsoft.Testing.Platform (`global.json`, `test.runner`), and every bug fix comes with a test that fails without it.
+
+- `dotnet test` in the container must not report false failures: mark tests that need Windows with `[WindowsOnlyFact]` / `[WindowsOnlyTheory]` (`tests/Scrivener.Tests/Infrastructure`). Outside Windows they are reported as skipped, and the trait `Category=WindowsOnly` allows filtering them.
+- Tests cover every refusal path of `WritePolicy` (inviolable rule 1).
+- The end-to-end tests in `Mcp/` start the server and talk to it over stdio, so a change to the composition root is covered there.
 
 ## Division of work and verification
 
 | Where | What |
 | --- | --- |
 | Cloud (Linux container) | code, system-independent tests, documentation, PRs |
-| CI `windows-latest` | the full tests, including `WindowsOnly`; the only authoritative source |
+| CI `windows-latest` | the full tests, including `WindowsOnly`, and the format checks; the only authoritative source |
 | Author's computer | manual test, Claude Desktop |
 
-- A change that depends on Windows or Scrivener is **not verified** until it passes CI
-  on Windows and, where applicable, the author's manual test. Say plainly what needs a local check.
-- `dotnet test` in the container must not report false failures: mark tests that need Windows with
-  `[WindowsOnlyFact]` / `[WindowsOnlyTheory]`.
-- After each stage: a short summary (what works, what passed CI, what needs a local test
-  with a list of steps, open questions).
-
-## Code conventions
-
-- `net10.0` (not `net10.0-windows`). `RuntimeIdentifier` only when publishing (`publish.ps1`, CI).
-- Package versions are central, in `Directory.Packages.props`. Warnings are errors.
-- Windows-only code goes behind an interface; the implementation has `[SupportedOSPlatform("windows")]`.
-- Layers: `Scrivener.Core` (model, parser, write policy; no MCP), `Scrivener.Wiki`
-  (`IWikiStore`, `IWikiDialect`), `Scrivener.Mcp` (MCP tools, hosting), `Scrivener.Tests`.
-- Read files through `SharedFile` (`FileShare.ReadWrite | FileShare.Delete`).
-- Every MCP tool has correct annotations `ReadOnly` / `Destructive` / `Idempotent` / `OpenWorld=false` (`install_update`: `OpenWorld=true`).
-- Tool results are serialized without escaping non-ASCII characters.
-- Paths: no truncation, with support for >260 characters, Unicode and spaces; tests use Polish characters.
-- Save `.ps1` files as UTF-8 with BOM (Windows PowerShell 5.1).
-- Material in `tests/fixtures/` is binary for git (`.gitattributes`): no line-ending conversion.
+- A change that depends on Windows or Scrivener is **not verified** until it passes CI on Windows and, where applicable, the author's manual test. Say plainly what needs a local check.
+- After each stage: a short summary (what works, what passed CI, what needs a local test with a list of steps, open questions).
 
 ## Commands
 
@@ -74,4 +214,16 @@ scripts/cloud-setup.sh          # SDK + restore in the container
 dotnet build
 dotnet test
 dotnet test --filter-not-trait "Category=WindowsOnly"
+scripts/cleanup.sh              # dotnet format on the whole solution, then the check CI runs
 ```
+
+## Definition of done (every change)
+
+- [ ] Builds with zero warnings.
+- [ ] `dotnet format --verify-no-changes --severity info` passes, and a cleanup run produces no diff.
+- [ ] New code has tests; the tests pass in the container and in CI on Windows.
+- [ ] None of the inviolable rules is weakened, and every write still goes through `WritePolicy`.
+- [ ] No unapproved SOLID exception, and no new entry among the known deviations.
+- [ ] One type per file, no primary constructors, `ConfigureAwait(false)` on every `await` under `src`.
+- [ ] `README.md` and the docs are updated if behaviour changed.
+- [ ] What needs the author's local check is said plainly.

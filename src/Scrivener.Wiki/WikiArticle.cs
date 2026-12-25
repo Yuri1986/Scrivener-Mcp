@@ -1,14 +1,13 @@
-using System.Text;
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
+
 using Scrivener.Core;
+
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
 namespace Scrivener.Wiki;
-
-/// <summary>Link to a Scrivener document, stored in front matter under the <c>scrivener</c> key.</summary>
-public sealed record ScrivenerLink(string Project, string DocumentId, string? LastSync, string? SyncHash);
 
 /// <summary>
 /// Wiki article: optional YAML front matter and Markdown content. Keeps the original text, so reading normalizes nothing.
@@ -17,7 +16,7 @@ public sealed class WikiArticle
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
-    private YamlMappingNode? fields;
+    private YamlMappingNode? _fields;
 
     private WikiArticle(string path, bool hasBom, string frontMatter, string body)
     {
@@ -86,7 +85,7 @@ public sealed class WikiArticle
         var fields = root as YamlMappingNode;
         return new WikiArticle(path, hasBom, text[..length], text[length..])
         {
-            fields = fields,
+            _fields = fields,
             Title = Scalar(fields, "title") is { Length: > 0 } title ? title : name,
             Summary = Scalar(fields, "summary") ?? "",
             Tags = ReadTags(Field(fields, "tags")),
@@ -149,7 +148,7 @@ public sealed class WikiArticle
 
     private bool SameFields(WikiArticle other, params string[] except)
     {
-        return Others(fields).SequenceEqual(Others(other.fields));
+        return Others(_fields).SequenceEqual(Others(other._fields));
 
         IEnumerable<KeyValuePair<YamlNode, YamlNode>> Others(YamlMappingNode? node) =>
             (node?.Children ?? Enumerable.Empty<KeyValuePair<YamlNode, YamlNode>>()).Where(f => f.Key is not YamlScalarNode { Value: { } key } || !except.Contains(key));

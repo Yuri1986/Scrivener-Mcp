@@ -1,13 +1,4 @@
-using System.Text;
-using System.Text.RegularExpressions;
-using Scrivener.Core;
-
 namespace Scrivener.Wiki;
-
-/// <summary>Link to another article.</summary>
-/// <param name="Target">Target exactly as in the content, without the anchor.</param>
-/// <param name="Text">Displayed text.</param>
-public sealed record WikiLink(string Target, string Text);
 
 /// <summary>Syntax that depends on the wiki tool. A new dialect is a new class added to <see cref="WikiDialects"/>.</summary>
 public interface IWikiDialect
@@ -37,30 +28,4 @@ public interface IWikiDialect
 
     /// <summary>Path of the article the link leads to; <c>null</c> when there is none.</summary>
     string? Resolve(WikiLink link, string fromPath, IReadOnlyList<string> articles);
-}
-
-public static class WikiDialects
-{
-    private static readonly IWikiDialect[] All = [new MarkdownDialect(), new WikilinksDialect()];
-
-    internal static string Replace(string body, IEnumerable<(Match Match, WikiLink Link)> links, Func<WikiLink, string, string?> replace)
-    {
-        var result = new StringBuilder();
-        var position = 0;
-        foreach (var (match, link) in links.OrderBy(l => l.Match.Index))
-        {
-            var source = body.Substring(match.Index, match.Length);
-            if (match.Index >= position && replace(link, source) is { } text)
-            {
-                result.Append(body, position, match.Index - position).Append(text);
-                position = match.Index + match.Length;
-            }
-        }
-
-        return result.Append(body, position, body.Length - position).ToString();
-    }
-
-    public static IWikiDialect Get(string name) =>
-        All.FirstOrDefault(d => string.Equals(d.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
-        ?? throw new ScrivenerException($"Unknown wiki dialect: “{name}”. Available: {string.Join(", ", All.Select(d => d.Name))}.");
 }

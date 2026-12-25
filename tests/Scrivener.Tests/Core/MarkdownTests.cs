@@ -1,4 +1,5 @@
 using System.Text;
+
 using Scrivener.Core.Rtf;
 using Scrivener.Tests.Infrastructure;
 
@@ -6,18 +7,18 @@ namespace Scrivener.Tests.Core;
 
 public sealed class MarkdownTests : IDisposable
 {
-    private readonly TestProject files = new();
-    private readonly StyleSheet styles;
+    private readonly TestProject _files = new();
+    private readonly StyleSheet _styles;
 
-    public MarkdownTests() => styles = files.Open().Styles;
+    public MarkdownTests() => _styles = _files.Open().Styles;
 
-    public void Dispose() => files.Dispose();
+    public void Dispose() => _files.Dispose();
 
     private string RoundTrip(string markdown, StyleSheet? sheet = null)
     {
-        var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, sheet ?? styles);
+        var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, sheet ?? _styles);
         var ids = used is null ? [] : StyleSheet.ParseIds(used);
-        return RtfDocument.Parse(rtf, styles.Resolver(ids)).ToMarkdown();
+        return RtfDocument.Parse(rtf, _styles.Resolver(ids)).ToMarkdown();
     }
 
     [Theory]
@@ -69,7 +70,7 @@ public sealed class MarkdownTests : IDisposable
         var scrivener = Encoding.Latin1.GetString(original);
 
         // The template already has its own lists, which must not be duplicated.
-        var (bytes, used) = RtfWriter.FromMarkdown("# Dawn Ś\n- a\n- b\n\nx\n1. c\n2. d\n\n> quote", original, styles);
+        var (bytes, used) = RtfWriter.FromMarkdown("# Dawn Ś\n- a\n- b\n\nx\n1. c\n2. d\n\n> quote", original, _styles);
         var rtf = Encoding.Latin1.GetString(bytes);
 
         Assert.Equal(File.ReadAllText(Path.Combine(directory, "content.styles")), Encoding.ASCII.GetString(used!));

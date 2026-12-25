@@ -1,4 +1,5 @@
 using ModelContextProtocol;
+
 using Scrivener.Core.Project;
 using Scrivener.Wiki;
 
@@ -7,14 +8,26 @@ namespace Scrivener.Mcp.Hosting;
 /// <summary>
 /// Reminders about the other side of a link. Nothing syncs by itself, so the result of a change says that the author must be told.
 /// </summary>
-public sealed class WikiReminder(WikiSession wiki, WikiSync sync)
+public sealed class WikiReminder
 {
+    private readonly WikiSession _wiki;
+    private readonly WikiSync _sync;
+
+    public WikiReminder(WikiSession wiki, WikiSync sync)
+    {
+        ArgumentNullException.ThrowIfNull(wiki);
+        ArgumentNullException.ThrowIfNull(sync);
+
+        _wiki = wiki;
+        _sync = sync;
+    }
+
     /// <summary>Reminder after a document change; <c>null</c> when it is not linked or both sides match.</summary>
     public string? For(ScrivenerProject project, string documentId)
     {
         var item = project.Items().FirstOrDefault(i => i.Id == documentId);
         return item is null || project.Definitions.WikiPath(item) is not { } path ? null : Safely(() =>
-            wiki.Use(store => sync.Status(project, store, documentId, null)[0]) switch
+            _wiki.Use(store => _sync.Status(project, store, documentId, null)[0]) switch
             {
                 { State: LinkState.Push } => $"The wiki article {path} does not have this version yet. Tell the author and suggest push_to_wiki.",
                 { State: LinkState.Pull } => $"The wiki article {path} is newer than the document. Tell the author and suggest pull_from_wiki.",
@@ -27,7 +40,7 @@ public sealed class WikiReminder(WikiSession wiki, WikiSync sync)
     /// <summary>Pairs waiting for an exchange in the whole project; <c>null</c> when all of them match.</summary>
     public string? Pending(ScrivenerProject project) => !project.Items().Any(i => project.Definitions.WikiPath(i) is not null) ? null : Safely(() =>
     {
-        var groups = wiki.Use(store => sync.LinkedDocuments(project, store))
+        var groups = _wiki.Use(store => _sync.LinkedDocuments(project, store))
             .Where(s => s.State != LinkState.Synced || s.IsOutdated).GroupBy(s => s.State).OrderBy(g => g.Key)
             .Select(g => $"{g.Key switch
             {

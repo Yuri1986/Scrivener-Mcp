@@ -1,11 +1,13 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
+
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol.Server;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
-using Scrivener.Core.Model;
 using Scrivener.Core.Project;
 using Scrivener.Core.Rtf;
 using Scrivener.Core.Text;
@@ -15,15 +17,30 @@ namespace Scrivener.Mcp.Tools;
 
 /// <summary>Document snapshots and the project integrity check.</summary>
 [McpServerToolType]
-public sealed class SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options)
+public sealed class SnapshotTools
 {
     private const string SnapshotIdDescription = "Snapshot identifier from list_snapshots";
+
+    private readonly ProjectSession _session;
+    private readonly ProjectAccess _access;
+    private readonly IOptions<ServerOptions> _options;
+
+    public SnapshotTools(ProjectSession session, ProjectAccess access, IOptions<ServerOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _session = session;
+        _access = access;
+        _options = options;
+    }
 
     [McpServerTool(Name = "list_snapshots", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Snapshots of one document or the whole project, from the oldest: identifier, date, title and word count.")]
     public string ListSnapshots(
         [Description("UUID, title or path of a document; empty = the whole project")] string? document = null,
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var items = project.Items(includeTrash: true).ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
         var text = new StringBuilder();
@@ -56,7 +73,7 @@ public sealed class SnapshotTools(ProjectSession session, ProjectAccess access, 
     [Description("Content of a snapshot as Markdown, with the footnotes and comments of that time.")]
     public string ReadSnapshot(
         [Description(SnapshotIdDescription)] string snapshotId,
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var snapshot = project.FindSnapshot(snapshotId);
         var content = project.ReadSnapshot(snapshot).ToMarkdown(project.ReadSnapshotComments(snapshot));
@@ -68,7 +85,7 @@ public sealed class SnapshotTools(ProjectSession session, ProjectAccess access, 
         "Lines: “- ” removed paragraph, “+ ” added, “~ ” changed, with [-removed-] and {+added+} inside; ¶ is a paragraph boundary.")]
     public string CompareSnapshot(
         [Description(SnapshotIdDescription)] string snapshotId,
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var snapshot = project.FindSnapshot(snapshotId);
         var item = project.Items(includeTrash: true).FirstOrDefault(i => string.Equals(i.Id, snapshot.DocumentId, StringComparison.OrdinalIgnoreCase))
@@ -86,11 +103,11 @@ public sealed class SnapshotTools(ProjectSession session, ProjectAccess access, 
     [McpServerTool(Name = "verify_integrity", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Looks for damage in the project: missing or duplicate UUIDs, missing and unreadable files, orphaned data and snapshot directories. " +
         "Repairs nothing.")]
-    public string VerifyIntegrity([Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+    public string VerifyIntegrity([Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var problems = IntegrityCheck.Run(project);
         var text = new StringBuilder();
-        if (access.GetOpenState(project.DirectoryPath) is OpenState.Open or OpenState.Locked)
+        if (_access.GetOpenState(project.DirectoryPath) is OpenState.Open or OpenState.Locked)
         {
             text.Append("The project is open in Scrivener, so some warnings may come from a save in progress. Only the result after closing it is reliable.\n\n");
         }
@@ -115,5 +132,5 @@ public sealed class SnapshotTools(ProjectSession session, ProjectAccess access, 
     private static string WithComments(RtfDocument content, IReadOnlyDictionary<string, DocumentComment> comments) => string.Join(
         '\n', comments.Values.Select(c => $"[{(c.IsFootnote ? "footnote" : "comment")}] {c.Text}").Prepend(content.PlainText));
 
-    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, options.Value.MaxResultChars);
+    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
 }

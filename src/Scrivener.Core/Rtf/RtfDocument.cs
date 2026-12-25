@@ -1,70 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+
 using Scrivener.Core.Text;
 
 namespace Scrivener.Core.Rtf;
-
-public readonly record struct RtfStyle(bool Bold, bool Italic, string? Link, bool Annotation)
-{
-    /// <summary>Text in the "Code Span" style.</summary>
-    public bool Code { get; init; }
-
-    /// <summary>Key of an image to be written; always <c>null</c> in a document that was read.</summary>
-    public string? Image { get; init; }
-}
-
-public sealed record RtfRun(string Text, RtfStyle Style);
-
-public sealed record RtfParagraph(IReadOnlyList<RtfRun> Runs)
-{
-    public string Text => string.Concat(Runs.Select(r => r.Text)).TrimEnd();
-
-    /// <summary>Bullet character or number shown before a list item; <c>null</c> outside a list.</summary>
-    public string? ListMarker { get; init; }
-
-    public int ListLevel { get; init; }
-
-    /// <summary>Heading level from the Scrivener style, from 1; 0 = normal paragraph.</summary>
-    public int HeadingLevel { get; init; }
-
-    public bool IsQuote { get; init; }
-
-    /// <summary>Paragraph in the "Code Block" style.</summary>
-    public bool IsCode { get; init; }
-
-    /// <summary>Table row. A tab ends each cell.</summary>
-    public bool IsRow { get; init; }
-
-    public bool IsLastRow { get; init; }
-}
-
-/// <summary>Comment or footnote from <c>content.comments</c>.</summary>
-public sealed record DocumentComment(string Id, bool IsFootnote, string Text);
-
-internal enum MarkdownLineKind
-{
-    Paragraph,
-    ListItem,
-    Quote,
-    Code,
-    Table,
-    Note,
-}
-
-/// <summary>
-/// A paragraph, a whole code block or a whole table in Markdown. <c>Index</c> and <c>Last</c> are the numbers of the first and last
-/// paragraph in <see cref="RtfDocument.Paragraphs"/>; -1 for a footnote.
-/// </summary>
-internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind, int Index, int Last)
-{
-    public static string Separator(MarkdownLine previous, MarkdownLine next) => (previous.Kind, next.Kind) switch
-    {
-        (MarkdownLineKind.ListItem, MarkdownLineKind.ListItem) or (MarkdownLineKind.Note, MarkdownLineKind.Note) => "\n",
-        (MarkdownLineKind.Quote, MarkdownLineKind.Quote) => "\n>\n",
-        _ => "\n\n",
-    };
-}
 
 /// <summary>Content of a Scrivener RTF document as formatted paragraphs.</summary>
 public sealed partial class RtfDocument
@@ -401,42 +341,4 @@ public sealed partial class RtfDocument
     // Scr_H is the heading level and Scr_Ps the style number from content.styles (docs/FORMAT.md, 3.2). Other styles are skipped.
     [GeneratedRegex(@"(?<start>\{\\Scrv_annot(?:\s*\\color=\{[^}]*\})?\s*\\text=)|(?<end>\s?\\end_Scrv_annot\})|<!?\$Scr_(?<style>\w+)::(?<number>\d{1,9})>")]
     private static partial Regex Markers();
-}
-
-/// <summary>Joins consecutive characters of the same style.</summary>
-internal sealed class RunBuilder
-{
-    private readonly List<RtfRun> runs = [];
-    private readonly StringBuilder text = new();
-    private RtfStyle style;
-
-    public int Length => runs.Count + text.Length;
-
-    public void Append(char value, RtfStyle valueStyle)
-    {
-        if (valueStyle != style)
-        {
-            Flush();
-            style = valueStyle;
-        }
-
-        text.Append(value);
-    }
-
-    public IReadOnlyList<RtfRun> Build()
-    {
-        Flush();
-        RtfRun[] built = [.. runs];
-        runs.Clear();
-        return built;
-    }
-
-    private void Flush()
-    {
-        if (text.Length > 0)
-        {
-            runs.Add(new RtfRun(text.ToString(), style));
-            text.Clear();
-        }
-    }
 }

@@ -1,37 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+
 using Scrivener.Core.Rtf;
 
 namespace Scrivener.Core.Text;
-
-internal enum BlockKind
-{
-    Paragraph,
-    Heading,
-    Quote,
-    Bullet,
-    Number,
-    Code,
-    Row,
-}
-
-/// <summary>
-/// A Markdown paragraph. <c>Level</c> is the heading level from 1 or the list nesting from 0, <c>List</c> the number of the list
-/// (a nested one has its own), and <c>Number</c> the number of an ordered list item.
-/// </summary>
-internal sealed record MarkdownBlock(BlockKind Kind, string Source, IReadOnlyList<RtfRun> Runs, int Level = 0, int List = 0, int Number = 0)
-{
-    /// <summary>Cells of a table row. The first row has <c>Number</c> 0 and is the header.</summary>
-    public IReadOnlyList<IReadOnlyList<RtfRun>> Cells { get; init; } = [];
-
-    public bool IsLastRow { get; init; }
-
-    /// <summary>First source line, from 0.</summary>
-    public int FirstLine { get; init; }
-
-    /// <summary>Last source line; the continuation of a list item may take several.</summary>
-    public int LastLine { get; init; }
-}
 
 /// <summary>
 /// A subset of Markdown: paragraphs, headings, lists, quotes, code blocks, bold, italics and links. Every non-empty line is a separate
@@ -42,15 +14,23 @@ internal static partial class MarkdownParser
     private const int MaxListLevel = 8;
     private const string Escapable = "\\`*_{}[]()#+-.!>|~";
 
-    private sealed class OpenList(int indent, bool numbered, int id, int number)
+    private sealed class OpenList
     {
-        public int Indent => indent;
+        public OpenList(int indent, bool numbered, int id, int number)
+        {
+            Indent = indent;
+            Numbered = numbered;
+            Id = id;
+            Next = number;
+        }
 
-        public bool Numbered => numbered;
+        public int Indent { get; }
 
-        public int Id => id;
+        public bool Numbered { get; }
 
-        public int Next { get; set; } = number;
+        public int Id { get; }
+
+        public int Next { get; set; }
     }
 
     /// <param name="markdown">Content.</param>
@@ -163,7 +143,9 @@ internal static partial class MarkdownParser
                     blocks.Add(new MarkdownBlock(BlockKind.Row, row, [], Number: i)
                     {
                         // The line with dashes belongs to the header.
-                        FirstLine = number + i, LastLine = number + (i == 0 ? 1 : i), IsLastRow = i == length - 1 || length == 2,
+                        FirstLine = number + i,
+                        LastLine = number + (i == 0 ? 1 : i),
+                        IsLastRow = i == length - 1 || length == 2,
                         Cells = [.. CellsOf(row).Select(c => Inline(c, codeSpans))],
                     });
                 }

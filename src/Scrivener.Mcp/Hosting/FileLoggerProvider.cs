@@ -1,12 +1,21 @@
 using System.Globalization;
+
 using Microsoft.Extensions.Logging;
 
 namespace Scrivener.Mcp.Hosting;
 
 /// <summary>Simple log to a daily file. A logging error never stops the server.</summary>
-public sealed class FileLoggerProvider(string directory) : ILoggerProvider
+public sealed class FileLoggerProvider : ILoggerProvider
 {
-    private readonly Lock gate = new();
+    private readonly string _directory;
+    private readonly Lock _gate = new();
+
+    public FileLoggerProvider(string directory)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+
+        _directory = directory;
+    }
 
     public static string DefaultDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScrivenerMcp", "logs");
@@ -17,13 +26,13 @@ public sealed class FileLoggerProvider(string directory) : ILoggerProvider
 
     private void Write(string line)
     {
-        lock (gate)
+        lock (_gate)
         {
             try
             {
-                Directory.CreateDirectory(directory);
+                Directory.CreateDirectory(_directory);
                 var name = $"scrivener-mcp-{DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.log";
-                File.AppendAllText(Path.Combine(directory, name), line + Environment.NewLine);
+                File.AppendAllText(Path.Combine(_directory, name), line + Environment.NewLine);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -32,8 +41,20 @@ public sealed class FileLoggerProvider(string directory) : ILoggerProvider
         }
     }
 
-    private sealed class FileLogger(FileLoggerProvider owner, string category) : ILogger
+    private sealed class FileLogger : ILogger
     {
+        private readonly FileLoggerProvider _owner;
+        private readonly string _category;
+
+        public FileLogger(FileLoggerProvider owner, string category)
+        {
+            ArgumentNullException.ThrowIfNull(owner);
+            ArgumentNullException.ThrowIfNull(category);
+
+            _owner = owner;
+            _category = category;
+        }
+
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
@@ -43,7 +64,7 @@ public sealed class FileLoggerProvider(string directory) : ILoggerProvider
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             var time = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture);
-            owner.Write($"{time} {logLevel} {category}: {formatter(state, exception)}{(exception is null ? "" : "\n" + exception)}");
+            _owner.Write($"{time} {logLevel} {_category}: {formatter(state, exception)}{(exception is null ? "" : "\n" + exception)}");
         }
     }
 }

@@ -1,69 +1,42 @@
-using System.Diagnostics;
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
 
 namespace Scrivener.Core.Project;
 
-public interface IScrivenerProcessDetector
-{
-    bool IsRunning();
-}
-
-public sealed class ScrivenerProcessDetector : IScrivenerProcessDetector
-{
-    public bool IsRunning()
-    {
-        var processes = Process.GetProcessesByName("Scrivener");
-        foreach (var process in processes)
-        {
-            process.Dispose();
-        }
-
-        return processes.Length > 0;
-    }
-}
-
-public enum OpenState
-{
-    Closed,
-
-    /// <summary>Scrivener is running, but this project has no lock file.</summary>
-    ScrivenerRunning,
-
-    /// <summary>
-    /// <c>Files/user.lock</c> exists, but Scrivener is not running here: it is left over from a crash or the project is open on another computer.
-    /// </summary>
-    Locked,
-
-    /// <summary><c>Files/user.lock</c> exists and Scrivener is running.</summary>
-    Open,
-}
-
 /// <summary>Limits of access to projects and information about their surroundings.</summary>
-public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes)
+public sealed class ProjectAccess
 {
+    private readonly ServerOptions _options;
+    private readonly IScrivenerProcessDetector _processes;
+
+    public ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(processes);
+
+        _options = options;
+        _processes = processes;
+    }
+
     /// <summary>Returns the full path if, after resolving links, it lies in one of the <c>ProjectRoots</c>.</summary>
     public string Authorize(string path)
     {
-        if (options.ProjectRoots.Count == 0)
+        if (_options.ProjectRoots.Count == 0)
         {
             throw new ScrivenerException("ProjectRoots is not configured, so no project is available.");
         }
 
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        if (!options.ProjectRoots.Any(root => PathGuard.IsReallyInside(full, root)))
-        {
-            throw new ScrivenerException($"The path lies outside ProjectRoots: {full}");
-        }
-
-        return full;
+        return !_options.ProjectRoots.Any(root => PathGuard.IsReallyInside(full, root))
+            ? throw new ScrivenerException($"The path lies outside ProjectRoots: {full}")
+            : full;
     }
 
     public IReadOnlyList<string> FindProjects()
     {
         var enumeration = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         var result = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        var pending = new Stack<string>(options.ProjectRoots.Select(Path.GetFullPath).Where(Directory.Exists));
+        var pending = new Stack<string>(_options.ProjectRoots.Select(Path.GetFullPath).Where(Directory.Exists));
         while (pending.TryPop(out var directory))
         {
             if (IsProject(directory))
@@ -85,7 +58,7 @@ public sealed class ProjectAccess(ServerOptions options, IScrivenerProcessDetect
     }
 
     public OpenState GetOpenState(string projectDirectory) =>
-        (File.Exists(Path.Combine(projectDirectory, "Files", "user.lock")), processes.IsRunning()) switch
+        (File.Exists(Path.Combine(projectDirectory, "Files", "user.lock")), _processes.IsRunning()) switch
         {
             (true, true) => OpenState.Open,
             (true, false) => OpenState.Locked,

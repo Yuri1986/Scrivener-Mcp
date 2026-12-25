@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
@@ -7,16 +8,25 @@ using Scrivener.Wiki;
 namespace Scrivener.Mcp.Hosting;
 
 /// <summary>The configured wiki. Only a tool that uses it reports a configuration error, so that work on the project is not blocked.</summary>
-public sealed class WikiSession(IOptions<ServerOptions> options)
+public sealed class WikiSession
 {
+    private readonly IOptions<ServerOptions> _options;
+
+    public WikiSession(IOptions<ServerOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        _options = options;
+    }
+
     public T Use<T>(Func<IWikiStore, T> operation) => ProjectSession.Guard(() =>
-        string.IsNullOrWhiteSpace(options.Value.WikiRoot)
+        string.IsNullOrWhiteSpace(_options.Value.WikiRoot)
             ? throw new ScrivenerException("WikiRoot is not configured, so the wiki is not available.")
-            : operation(new FileWikiStore(options.Value.WikiRoot, WikiDialects.Get(options.Value.WikiDialect))));
+            : operation(new FileWikiStore(_options.Value.WikiRoot, WikiDialects.Get(_options.Value.WikiDialect))));
 
     public IReadOnlyList<string> Warnings()
     {
-        if (options.Value.WikiRoot is not { } root || string.IsNullOrWhiteSpace(root))
+        if (_options.Value.WikiRoot is not { } root || string.IsNullOrWhiteSpace(root))
         {
             return [];
         }
@@ -25,7 +35,7 @@ public sealed class WikiSession(IOptions<ServerOptions> options)
         try
         {
             _ = new FileWikiStore(root);
-            WikiDialects.Get(options.Value.WikiDialect);
+            WikiDialects.Get(_options.Value.WikiDialect);
         }
         catch (ScrivenerException e)
         {

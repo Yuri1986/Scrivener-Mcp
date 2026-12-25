@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
+
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+
 using Scrivener.Core;
 using Scrivener.Core.IO;
 using Scrivener.Mcp.Hosting;
@@ -37,10 +39,10 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 
     private static readonly string? PublishedExe = Environment.GetEnvironmentVariable("SCRIVENER_E2E_EXE") is { Length: > 0 } path ? path : null;
 
-    private readonly TestProject files = new();
-    private McpClient client = null!;
+    private readonly TestProject _files = new();
+    private McpClient _client = null!;
 
-    public async ValueTask InitializeAsync() => client = await Connect(checkForUpdates: false, PublishedExe);
+    public async ValueTask InitializeAsync() => _client = await Connect(checkForUpdates: false, PublishedExe);
 
     private Task<McpClient> Connect(bool checkForUpdates, string? exe) => McpClient.CreateAsync(
         new StdioClientTransport(new StdioClientTransportOptions
@@ -50,9 +52,9 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
             Arguments = PublishedExe is null ? [Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll")] : [],
             EnvironmentVariables = new Dictionary<string, string?>
             {
-                ["SCRIVENERMCP_ProjectRoots__0"] = files.Root,
+                ["SCRIVENERMCP_ProjectRoots__0"] = _files.Root,
                 ["SCRIVENERMCP_AllowWrites"] = "true",
-                ["SCRIVENERMCP_BackupDirectory"] = Path.Combine(files.Root, "backups"),
+                ["SCRIVENERMCP_BackupDirectory"] = Path.Combine(_files.Root, "backups"),
                 ["SCRIVENERMCP_WikiRoot"] = Path.Combine(TestProject.FixturesDirectory, "wiki", "wikilinks"),
                 ["SCRIVENERMCP_WikiDialect"] = "wikilinks",
                 ["SCRIVENERMCP_CheckForUpdates"] = checkForUpdates ? "true" : "false",
@@ -65,20 +67,20 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
-        await client.DisposeAsync();
-        files.Dispose();
+        await _client.DisposeAsync();
+        _files.Dispose();
     }
 
     private async Task<(string Text, bool IsError)> Call(string tool, Dictionary<string, object?>? arguments = null)
     {
-        var result = await client.CallToolAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
+        var result = await _client.CallToolAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
         return (string.Concat(result.Content.OfType<TextContentBlock>().Select(c => c.Text)), result.IsError == true);
     }
 
     [Fact]
     public async Task Tools_AreMarkedReadOnlyOrDestructive()
     {
-        var tools = await client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var tools = await _client.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(ReadingTools.Concat(WritingTools).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         Assert.All(tools, t =>
@@ -126,7 +128,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
     [Fact]
     public async Task OpenProject_ReportsStateAndRefusesOutsideRoots()
     {
-        var (text, isError) = await Call("open_project", new() { ["path"] = files.DirectoryPath });
+        var (text, isError) = await Call("open_project", new() { ["path"] = _files.DirectoryPath });
         Assert.False(isError, text);
         Assert.Contains("Przykład Testowy", text, StringComparison.Ordinal);
 

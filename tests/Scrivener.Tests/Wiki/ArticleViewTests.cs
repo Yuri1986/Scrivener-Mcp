@@ -1,4 +1,5 @@
 using System.Text;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
@@ -44,44 +45,44 @@ public sealed class ArticleViewTests : IDisposable
         `[[Borys]]` <!-- [[Borys]] -->
         """;
 
-    private readonly TestProject files = new();
-    private readonly string root;
-    private readonly ScrivenerProject project;
-    private readonly FileWikiStore store;
-    private readonly ProjectWriter writer;
-    private readonly WikiExchange exchange;
-    private readonly WikiSync sync;
+    private readonly TestProject _files = new();
+    private readonly string _root;
+    private readonly ScrivenerProject _project;
+    private readonly FileWikiStore _store;
+    private readonly ProjectWriter _writer;
+    private readonly WikiExchange _exchange;
+    private readonly WikiSync _sync;
 
     public ArticleViewTests()
     {
-        root = Path.Combine(files.Root, "Wiki");
+        _root = Path.Combine(_files.Root, "Wiki");
         Write(Ala, Text);
         Write("Postacie/Borys.md", "Knows [[Ala]].\n");
         Write("Miejsca/Gród Żmijowy.md", "A city.\n");
-        project = files.Open();
-        foreach (var item in project.Items(includeTrash: true).Where(i => i.Parent is not null))
+        _project = _files.Open();
+        foreach (var item in _project.Items(includeTrash: true).Where(i => i.Parent is not null))
         {
-            Directory.CreateDirectory(files.DataFile(item.Id, ""));
+            Directory.CreateDirectory(_files.DataFile(item.Id, ""));
         }
 
-        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "backups"), WikiRoot = root };
-        writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter());
-        var editor = new ProjectEditor(writer, options, TimeProvider.System);
-        exchange = new WikiExchange(editor, TimeProvider.System);
-        sync = new WikiSync(editor, TimeProvider.System);
-        store = new FileWikiStore(root, new WikilinksDialect());
+        var options = new ServerOptions { ProjectRoots = [_files.Root], AllowWrites = true, BackupDirectory = Path.Combine(_files.Root, "backups"), WikiRoot = _root };
+        _writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter(), TimeProvider.System);
+        var editor = new ProjectEditor(_writer, options, TimeProvider.System);
+        _exchange = new WikiExchange(editor, TimeProvider.System);
+        _sync = new WikiSync(editor, TimeProvider.System);
+        _store = new FileWikiStore(_root, new WikilinksDialect());
     }
 
-    public void Dispose() => files.Dispose();
+    public void Dispose() => _files.Dispose();
 
     private void Write(string path, string text)
     {
-        var full = Path.Combine([root, .. path.Split('/')]);
+        var full = Path.Combine([_root, .. path.Split('/')]);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, text.ReplaceLineEndings("\n"));
     }
 
-    private string Import(string path) => exchange.Import(project, store, path, null).Id;
+    private string Import(string path) => _exchange.Import(_project, _store, path, null).Id;
 
     private (string Ala, string Borys, string Place) ImportAll()
     {
@@ -89,24 +90,24 @@ public sealed class ArticleViewTests : IDisposable
         return (Import(Ala), borys, place);
     }
 
-    private RtfDocument Read(string id) => project.ReadContent(project.Find(id));
+    private RtfDocument Read(string id) => _project.ReadContent(_project.Find(id));
 
-    private LinkStatus Status(string id) => Assert.Single(sync.Status(project, store, id, null));
+    private LinkStatus Status(string id) => Assert.Single(_sync.Status(_project, _store, id, null));
 
     /// <summary>An edit by the author: the same document with different Markdown.</summary>
     private void Edit(string id, Func<string, string> change)
     {
-        var (rtf, styles) = RtfWriter.FromMarkdown(change(Read(id).ToMarkdown()), null, project.Styles);
-        File.WriteAllBytes(files.DataFile(id, "content.rtf"), rtf);
-        File.WriteAllBytes(files.DataFile(id, "content.styles"), styles ?? []);
+        var (rtf, styles) = RtfWriter.FromMarkdown(change(Read(id).ToMarkdown()), null, _project.Styles);
+        File.WriteAllBytes(_files.DataFile(id, "content.rtf"), rtf);
+        File.WriteAllBytes(_files.DataFile(id, "content.styles"), styles ?? []);
     }
 
     private string Pushed(string id)
     {
         Assert.Equal(LinkState.Push, Status(id).State);
-        sync.Push(project, store, id, confirm: true, force: false);
+        _sync.Push(_project, _store, id, confirm: true, force: false);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
-        return store.Read(Ala).Unlinked;
+        return _store.Read(Ala).Unlinked;
     }
 
     [Fact]
@@ -124,7 +125,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains(("old Borys", "scrivlnk://" + borys), links);
         Assert.Equal(4, Read(ala).Paragraphs.Count(p => p.IsQuote));
         Assert.Equal((LinkState.Synced, false), (Status(ala).State, Status(ala).IsOutdated));
-        Assert.Empty(IntegrityCheck.Run(project));
+        Assert.Empty(IntegrityCheck.Run(_project));
     }
 
     /// <summary>The file header is enough: the server reads the dimensions and copies the rest without decoding.</summary>
@@ -137,10 +138,10 @@ public sealed class ArticleViewTests : IDisposable
     private void WriteImage(string path, byte[] content)
     {
         Write(path, "");
-        File.WriteAllBytes(Path.Combine([root, .. path.Split('/')]), content);
+        File.WriteAllBytes(Path.Combine([_root, .. path.Split('/')]), content);
     }
 
-    private string Rtf(string id) => File.ReadAllText(files.DataFile(id, "content.rtf"), Encoding.Latin1);
+    private string Rtf(string id) => File.ReadAllText(_files.DataFile(id, "content.rtf"), Encoding.Latin1);
 
     private const string WithImages = "Beginning ą.\n\n![[map żmij.png|300]]\n\nNext to ![Ala](../Pictures/ala.jpg \"Portrait\") he stands.\n\n![[missing.png]] and ![x](https://example.com/x.png)\n";
 
@@ -164,7 +165,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains("![[missing.png]] and ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
         Assert.DoesNotContain("image", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
-        Assert.Empty(IntegrityCheck.Run(project));
+        Assert.Empty(IntegrityCheck.Run(_project));
     }
 
     [Theory]
@@ -177,7 +178,7 @@ public sealed class ArticleViewTests : IDisposable
         EditWithImages(id, shown, changed);
 
         Assert.Contains(expected, Pushed(id), StringComparison.Ordinal);
-        Assert.DoesNotContain(RtfDocument.ImageText, store.Read(Ala).Unlinked, StringComparison.Ordinal);
+        Assert.DoesNotContain(RtfDocument.ImageText, _store.Read(Ala).Unlinked, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -187,9 +188,9 @@ public sealed class ArticleViewTests : IDisposable
         EditWithImages(id, "Text.", "Text.\n\n![image]");
         var before = Rtf(id);
 
-        Assert.Throws<ScrivenerException>(() => sync.Pull(project, store, id, force: true));
+        Assert.Throws<ScrivenerException>(() => _sync.Pull(_project, _store, id, force: true));
         Assert.Contains("Text.\n\n![image]", Pushed(id), StringComparison.Ordinal);
-        Assert.Throws<ScrivenerException>(() => sync.Pull(project, store, id, force: true));
+        Assert.Throws<ScrivenerException>(() => _sync.Pull(_project, _store, id, force: true));
         Assert.Equal(before, Rtf(id));
     }
 
@@ -200,10 +201,10 @@ public sealed class ArticleViewTests : IDisposable
         WriteImage("missing.png", Png(10, 10));
 
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
-        sync.Pull(project, store, id, force: false);
+        _sync.Pull(_project, _store, id, force: false);
         Assert.Equal(3, Read(id).ImageCount);
 
-        File.Delete(Path.Combine(root, "missing.png"));
+        File.Delete(Path.Combine(_root, "missing.png"));
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
     }
 
@@ -212,9 +213,9 @@ public sealed class ArticleViewTests : IDisposable
     {
         var id = ImportWithImages();
         WriteImage("Pictures/ala.jpg", Jpeg(300, 200));
-        Assert.Contains("no change", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
+        Assert.Contains("no change", _sync.Pull(_project, _store, id, force: false).Outcome, StringComparison.Ordinal);
 
-        sync.Pull(project, store, id, force: true);
+        _sync.Pull(_project, _store, id, force: true);
 
         Assert.Contains("\\picw300\\pich200", Rtf(id), StringComparison.Ordinal);
         Assert.Equal(LinkState.Synced, Status(id).State);
@@ -229,7 +230,7 @@ public sealed class ArticleViewTests : IDisposable
     [InlineData("`![[good.png]]`")]
     public void UnusableImage_StaysLiteral(string embed)
     {
-        File.WriteAllBytes(Path.Combine(files.Root, "secret.png"), Png(1, 1));
+        File.WriteAllBytes(Path.Combine(_files.Root, "secret.png"), Png(1, 1));
         WriteImage("damaged.png", [1, 2, 3]);
         WriteImage(".hidden/a.png", Png(1, 1));
         WriteImage("drawing.svg", Png(1, 1));
@@ -254,9 +255,9 @@ public sealed class ArticleViewTests : IDisposable
         var text = Read(id).ToMarkdown();
         Assert.Contains(shown, text, StringComparison.Ordinal);
         text = text.Replace(shown, changed, StringComparison.Ordinal).Replace(RtfDocument.ImageText, "![](scrivimg://x)", StringComparison.Ordinal);
-        var (rtf, styles) = RtfWriter.FromMarkdown(text, null, project.Styles, _ => RtfImage.Read(Png(1, 1)));
-        File.WriteAllBytes(files.DataFile(id, "content.rtf"), rtf);
-        File.WriteAllBytes(files.DataFile(id, "content.styles"), styles ?? []);
+        var (rtf, styles) = RtfWriter.FromMarkdown(text, null, _project.Styles, _ => RtfImage.Read(Png(1, 1)));
+        File.WriteAllBytes(_files.DataFile(id, "content.rtf"), rtf);
+        File.WriteAllBytes(_files.DataFile(id, "content.styles"), styles ?? []);
     }
 
     [Theory]
@@ -286,12 +287,12 @@ public sealed class ArticleViewTests : IDisposable
     [Fact]
     public void Push_ChangesOnlyEditedTableRow()
     {
-        const string Table = "|Who|Where|\n|:--|--:|\n|[[Borys\\|he]]|[[Gród Żmijowy#Gate\\|gród]]|\n|[[Nobody]]|nowhere|\n";
-        Write(Ala, Table);
+        const string table = "|Who|Where|\n|:--|--:|\n|[[Borys\\|he]]|[[Gród Żmijowy#Gate\\|gród]]|\n|[[Nobody]]|nowhere|\n";
+        Write(Ala, table);
         var (id, borys, _) = ImportAll();
         Assert.Contains("\nhe\tgród\n", Read(id).PlainText + "\n", StringComparison.Ordinal);
         Edit(id, text => text.Replace("nowhere", $"[at his place](scrivlnk://{borys})", StringComparison.Ordinal));
-        Assert.Equal(Table.Replace("|[[Nobody]]|nowhere|", "| [[Nobody]] | [[Borys\\|at his place]] |", StringComparison.Ordinal), Pushed(id));
+        Assert.Equal(table.Replace("|[[Nobody]]|nowhere|", "| [[Nobody]] | [[Borys\\|at his place]] |", StringComparison.Ordinal), Pushed(id));
 
         Edit(id, text => text.Replace("[gród]", "[city]", StringComparison.Ordinal));
         Assert.Contains("| [[Borys\\|he]] | [[Gród Żmijowy#Gate\\|city]] |\n", Pushed(id), StringComparison.Ordinal);
@@ -314,20 +315,20 @@ public sealed class ArticleViewTests : IDisposable
         var id = Import(Ala);
         Assert.Contains("with [[Borys]] to", Read(id).PlainText, StringComparison.Ordinal);
         Assert.False(Status(id).IsOutdated);
-        var article = store.Read(Ala).Unlinked;
+        var article = _store.Read(Ala).Unlinked;
 
         Import("Postacie/Borys.md");
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
         // Without a refresh, a change of another paragraph does not rewrite the links.
         Edit(id, text => text.Replace("No title ł", "Another", StringComparison.Ordinal));
         Assert.Equal(LinkState.Push, Status(id).State);
-        sync.Push(project, store, id, confirm: true, force: false);
-        Assert.Equal(article.Replace("No title ł", "Another", StringComparison.Ordinal), store.Read(Ala).Unlinked);
+        _sync.Push(_project, _store, id, confirm: true, force: false);
+        Assert.Equal(article.Replace("No title ł", "Another", StringComparison.Ordinal), _store.Read(Ala).Unlinked);
 
-        Assert.Contains("refreshed", sync.Pull(project, store, id, force: false).Outcome, StringComparison.Ordinal);
+        Assert.Contains("refreshed", _sync.Pull(_project, _store, id, force: false).Outcome, StringComparison.Ordinal);
         Assert.Contains("with Borys to", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
-        writer.UndoLast(project);
+        _writer.UndoLast(_project);
         Assert.True(Status(id).IsOutdated);
     }
 
@@ -336,13 +337,13 @@ public sealed class ArticleViewTests : IDisposable
     public void LiteralDocument_IsSyncedButOutdated()
     {
         var id = ImportAll().Ala;
-        var (rtf, _) = RtfWriter.FromMarkdown(store.Read(Ala).Body, null, StyleSheet.Empty);
-        File.WriteAllBytes(files.DataFile(id, "content.rtf"), rtf);
-        File.Delete(files.DataFile(id, "content.styles"));
+        var (rtf, _) = RtfWriter.FromMarkdown(_store.Read(Ala).Body, null, StyleSheet.Empty);
+        File.WriteAllBytes(_files.DataFile(id, "content.rtf"), rtf);
+        File.Delete(_files.DataFile(id, "content.styles"));
         Assert.Contains("> [!warning]- Beware of [[Borys|old Borys]]", Read(id).PlainText, StringComparison.Ordinal);
 
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
-        sync.Pull(project, store, id, force: false);
+        _sync.Pull(_project, _store, id, force: false);
         Assert.False(Status(id).IsOutdated);
     }
 
@@ -350,12 +351,12 @@ public sealed class ArticleViewTests : IDisposable
     public void Export_WritesWikiLinks()
     {
         var (ala, borys, _) = ImportAll();
-        var note = project.Find("Miejsce: Gród Żmijowy");
+        var note = _project.Find("Miejsce: Gród Żmijowy");
         Edit(note.Id, _ => $"See [Borys](scrivlnk://{borys}) and [her ą](scrivlnk://{ala}).");
 
-        exchange.Export(project, store, note.Id, "Notes/Gród");
+        _exchange.Export(_project, _store, note.Id, "Notes/Gród");
 
-        Assert.EndsWith("\n\nSee [[Borys]] and [[Ala|her ą]].\n", store.Read("Notes/Gród.md").Unlinked, StringComparison.Ordinal);
+        Assert.EndsWith("\n\nSee [[Borys]] and [[Ala|her ą]].\n", _store.Read("Notes/Gród.md").Unlinked, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -383,7 +384,7 @@ public sealed class ArticleViewTests : IDisposable
             "    - [ ] deeper ę", "1. [x] number", "```sql", "```", "~~~", "| [[Borys]] | x |", "|a|[[Borys\\|him]]|", "|:--|--:|", "| --- | --- |", "| --- |", "| too | many | cells ó |", "| 1 |", "with `code` and `` `x` ``", "<b>[[Borys]]</b>", "`[[Borys]]`", "%% [[Borys]] %%", "---", "☐ sign", "  indented ę [[Borys]]",
             "<!--", "-->", "![[map.png]]", "with ![[map.png|20]] and ![m](../map.png)", "**![[map.png]]**", "- ![[map.png]]", "| ![[map.png\\|20]] | [[Borys]] |",
         ];
-        var linked = new LinkedArticles(project, store);
+        var linked = new LinkedArticles(_project, _store);
         var comments = new Dictionary<string, DocumentComment>();
         var random = new Random(3);
         for (var round = 0; round < 1500; round++)
@@ -391,16 +392,16 @@ public sealed class ArticleViewTests : IDisposable
             string Any() => string.Join('\n', Enumerable.Range(0, random.Next(1, 12)).Select(_ => lines[random.Next(lines.Length)]));
             var (source, other) = (Any(), Any());
             var view = linked.View(Ala, source);
-            var document = MarkdownMerge.Render(view.Show(source), project.Styles);
+            var document = MarkdownMerge.Render(view.Show(source), _project.Styles);
             if (document.ToMarkdown().Length > 0)
             {
-                Assert.Equal(source, MarkdownMerge.Apply(source, document, comments, project.Styles, view));
+                Assert.Equal(source, MarkdownMerge.Apply(source, document, comments, _project.Styles, view));
             }
 
             Assert.Equal(view.Show(source), view.Show(view.Show(source)));
-            var edited = MarkdownMerge.Render(view.Show(other), project.Styles);
-            var merged = MarkdownMerge.Apply(source, edited, comments, project.Styles, view);
-            Assert.Equal(Words(edited), Words(MarkdownMerge.Render(view.Show(merged), project.Styles)));
+            var edited = MarkdownMerge.Render(view.Show(other), _project.Styles);
+            var merged = MarkdownMerge.Apply(source, edited, comments, _project.Styles, view);
+            Assert.Equal(Words(edited), Words(MarkdownMerge.Render(view.Show(merged), _project.Styles)));
         }
 
         // Fences and numbers depend on the neighbors; text and links must not be lost. An image from outside the article comes back as ![image].

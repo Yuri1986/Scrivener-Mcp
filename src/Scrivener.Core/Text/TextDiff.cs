@@ -3,15 +3,6 @@ using System.Text.RegularExpressions;
 
 namespace Scrivener.Core.Text;
 
-internal enum DiffKind
-{
-    Same,
-    Removed,
-    Added,
-}
-
-internal readonly record struct DiffPiece(DiffKind Kind, string Text);
-
 /// <summary>
 /// Difference between two texts: first paragraph by paragraph, then word by word in the changed place.
 /// A prose paragraph can be long, so pointing at the changed paragraph alone would not show the change.

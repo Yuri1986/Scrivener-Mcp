@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Text;
-using Microsoft.Extensions.DependencyInjection;
+
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol.Server;
+
 using Scrivener.Core.Configuration;
 using Scrivener.Core.Model;
 using Scrivener.Core.Project;
@@ -16,38 +18,65 @@ namespace Scrivener.Mcp.Tools;
 
 /// <summary>The project as a whole: finding, opening, structure, server status.</summary>
 [McpServerToolType]
-public sealed class ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IServiceProvider services)
+public sealed class ProjectTools
 {
+    private readonly ProjectSession _session;
+    private readonly ProjectAccess _access;
+    private readonly ProjectWriter _writer;
+    private readonly WikiSession _wiki;
+    private readonly WikiReminder _reminder;
+    private readonly IOptions<ServerOptions> _options;
+    private readonly IUpdateStatus _updates;
+
+    public ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(wiki);
+        ArgumentNullException.ThrowIfNull(reminder);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(updates);
+
+        _session = session;
+        _access = access;
+        _writer = writer;
+        _wiki = wiki;
+        _reminder = reminder;
+        _options = options;
+        _updates = updates;
+    }
+
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Finds Scrivener projects (.scriv) in the configured ProjectRoots directories.")]
-    public IReadOnlyList<string> FindProjects() => ProjectSession.Guard(access.FindProjects);
+    public IReadOnlyList<string> FindProjects() => ProjectSession.Guard(_access.FindProjects);
 
     [McpServerTool(Name = "open_project", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Selects the project to work on. Changes saved in Scrivener then show up by themselves, without opening it again.")]
     public ProjectInfo OpenProject([Description("Full path of the .scriv folder")] string path) =>
-        ProjectSession.Guard(() => Describe(session.Open(path)));
+        ProjectSession.Guard(() => Describe(_session.Open(path)));
 
     [McpServerTool(Name = "server_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Server status: the current project, whether it is open in Scrivener, whether writes are enabled, directories, version and recent changes.")]
     public ServerStatus GetServerStatus() => ProjectSession.Guard(() =>
     {
-        var o = options.Value;
+        var o = _options.Value;
         return new ServerStatus(
             typeof(ProjectTools).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?",
-            session.Current is { } project ? Describe(project) : null,
+            _session.Current is { } project ? Describe(project) : null,
             o.AllowWrites,
             [.. o.ProjectRoots],
             o.WikiRoot,
             o.WikiDialect,
-            wiki.Warnings(),
-            session.Current is { } opened ? [.. writer.History(opened).TakeLast(5).Select(ChangeSummary.From)] : [],
-            services.GetService<UpdateMonitor>()?.Status,
-            services.GetService<UpdateMonitor>()?.Failure);
+            _wiki.Warnings(),
+            _session.Current is { } opened ? [.. _writer.History(opened).TakeLast(5).Select(ChangeSummary.From)] : [],
+            _updates.Status,
+            _updates.Failure);
     });
 
     [McpServerTool(Name = "project_overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Project overview: the structure with the word count, label, status, synopsis and first sentence of each document. Without the trash.")]
-    public string ProjectOverview([Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+    public string ProjectOverview([Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var text = new StringBuilder($"# {project.Name}\n\n");
         foreach (var root in project.Roots.Where(r => r.Type != BinderItemTypes.Trash))
@@ -55,7 +84,7 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
             Append(root, 0);
         }
 
-        return Paging.Page(text.ToString(), page, options.Value.MaxResultChars);
+        return Paging.Page(text.ToString(), page, _options.Value.MaxResultChars);
 
         void Append(BinderItem item, int depth)
         {
@@ -92,7 +121,7 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
     public string GetBinder(
         [Description("UUID, title or path of a folder; empty = the whole project")] string? folder = null,
         [Description("How many levels deep; 0 = no limit")] int depth = 0,
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var text = new StringBuilder();
         foreach (var item in string.IsNullOrWhiteSpace(folder) ? project.Roots : [project.Find(folder)])
@@ -100,7 +129,7 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
             Append(item, 0);
         }
 
-        return Paging.Page(text.ToString(), page, options.Value.MaxResultChars);
+        return Paging.Page(text.ToString(), page, _options.Value.MaxResultChars);
 
         void Append(BinderItem item, int level)
         {
@@ -123,7 +152,7 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
     private ProjectInfo Describe(ScrivenerProject project) => new(
         project.Name,
         project.DirectoryPath,
-        access.GetOpenState(project.DirectoryPath) switch
+        _access.GetOpenState(project.DirectoryPath) switch
         {
             OpenState.Open => "open in Scrivener (Files/user.lock exists)",
             OpenState.Locked => "locked, although Scrivener is not running here: Files/user.lock is left over from a crash or the project is open " +
@@ -133,19 +162,5 @@ public sealed class ProjectTools(ProjectSession session, ProjectAccess access, P
         },
         project.Items().Count(),
         ProjectAccess.GetWarnings(project.DirectoryPath),
-        reminder.Pending(project));
+        _reminder.Pending(project));
 }
-
-public sealed record ProjectInfo(string Name, string Path, string State, int ItemCount, IReadOnlyList<string> Warnings, string? Reminder);
-
-public sealed record ServerStatus(
-    string Version,
-    ProjectInfo? Project,
-    bool AllowWrites,
-    IReadOnlyList<string> ProjectRoots,
-    string? WikiRoot,
-    string WikiDialect,
-    IReadOnlyList<string> WikiWarnings,
-    IReadOnlyList<ChangeSummary> RecentChanges,
-    string? Update,
-    string? UpdateCheckError);

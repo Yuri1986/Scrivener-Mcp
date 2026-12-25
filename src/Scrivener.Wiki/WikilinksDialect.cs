@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+
 using Scrivener.Core.IO;
 
 namespace Scrivener.Wiki;
@@ -6,11 +7,11 @@ namespace Scrivener.Wiki;
 /// <summary><c>[[Article]]</c> and <c>[[Article|text]]</c> links and <c>#tag</c> tags in the content. Ordinary Markdown links work too.</summary>
 public sealed partial class WikilinksDialect : IWikiDialect
 {
-    private readonly MarkdownDialect markdown = new();
+    private readonly MarkdownDialect _markdown = new();
 
     public string Name => "wikilinks";
 
-    public IReadOnlyList<WikiLink> FindLinks(string body) => [.. Matches(MarkdownCode.Mask(body)).Select(m => m.Link), .. markdown.FindLinks(body)];
+    public IReadOnlyList<WikiLink> FindLinks(string body) => [.. Matches(MarkdownCode.Mask(body)).Select(m => m.Link), .. _markdown.FindLinks(body)];
 
     public string ReplaceLinks(string body, Func<WikiLink, string, string?> replace)
     {
@@ -26,11 +27,11 @@ public sealed partial class WikilinksDialect : IWikiDialect
     }
 
     public string? ResolveImage(WikiLink image, string fromPath, IReadOnlyList<string> images) =>
-        BySuffix(image.Target.TrimStart('/'), images) ?? markdown.ResolveImage(image, fromPath, images);
+        BySuffix(image.Target.TrimStart('/'), images) ?? _markdown.ResolveImage(image, fromPath, images);
 
     public string WithText(string source, string text) => source.StartsWith("[[", StringComparison.Ordinal)
         ? $"{source[..^2].Split('|')[0].TrimEnd('\\')}|{text}]]"
-        : markdown.WithText(source, text);
+        : _markdown.WithText(source, text);
 
     /// <summary>The name alone if it leads to this article, otherwise the whole path.</summary>
     public string Write(string target, string text, string fromPath, IReadOnlyList<string> articles)
@@ -58,7 +59,7 @@ public sealed partial class WikilinksDialect : IWikiDialect
     {
         var target = link.Target.TrimStart('/');
         var suffix = target.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? target : target + ".md";
-        return BySuffix(suffix, articles) ?? markdown.Resolve(link, fromPath, articles);
+        return BySuffix(suffix, articles) ?? _markdown.Resolve(link, fromPath, articles);
     }
 
     private static string? BySuffix(string suffix, IReadOnlyList<string> files) => files

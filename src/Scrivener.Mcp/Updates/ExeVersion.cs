@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Reflection.PortableExecutable;
 using System.Text;
+
 using Scrivener.Core.IO;
 
 namespace Scrivener.Mcp.Updates;

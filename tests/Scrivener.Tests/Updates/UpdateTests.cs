@@ -1,9 +1,12 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
+
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
@@ -15,26 +18,26 @@ namespace Scrivener.Tests.Updates;
 
 public sealed class UpdateTests : IDisposable
 {
-    private readonly string directory = Directory.CreateTempSubdirectory("scrivener mcp łódź ").FullName;
-    private readonly FakeGitHub gitHub = new();
+    private readonly string _directory = Directory.CreateTempSubdirectory("scrivener mcp łódź ").FullName;
+    private readonly FakeGitHub _gitHub = new();
 
-    private string Exe => Path.Combine(directory, "ScrivenerMcp.exe");
+    private string Exe => Path.Combine(_directory, "ScrivenerMcp.exe");
 
-    private string PreviousExe => Path.Combine(directory, "ScrivenerMcp.previous.exe");
+    private string PreviousExe => Path.Combine(_directory, "ScrivenerMcp.previous.exe");
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public UpdateTests()
     {
         File.WriteAllText(Exe, "1.0.0");
-        File.WriteAllText(Path.Combine(directory, "appsettings.json"), "the author's settings");
+        File.WriteAllText(Path.Combine(_directory, "appsettings.json"), "the author's settings");
     }
 
     public void Dispose()
     {
-        gitHub.Dispose();
+        _gitHub.Dispose();
         // Windows holds the exe file for a moment after the process ends.
-        AtomicFileWriter.Retry(() => Directory.Delete(directory, recursive: true));
+        AtomicFileWriter.Retry(() => Directory.Delete(_directory, recursive: true));
     }
 
     private static ReleaseVersion Version(string text) => ReleaseVersion.Parse(text);
@@ -43,9 +46,9 @@ public sealed class UpdateTests : IDisposable
         path ?? Exe, file => ReleaseVersion.TryParse(File.ReadAllText(file)), (file, _) => Task.FromResult((run ?? File.ReadAllText)(file)));
 
     private Updater CreateUpdater(string running = "1.0.0", string? token = null) =>
-        new(new GitHubReleases(token, gitHub), () => Installer(), Version(running));
+        new(new GitHubReleases(token, _gitHub), () => Installer(), Version(running));
 
-    private string[] Files() => [.. Directory.GetFiles(directory).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
+    private string[] Files() => [.. Directory.GetFiles(_directory).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
 
     [Fact]
     public void Versions_AreOrderedLikeReleases()
@@ -69,7 +72,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task Latest_DependsOnChannelAndSkipsUnusableReleases()
     {
-        gitHub.Add("1.1.0").Add("1.2.0-rc.1").Add("1.2.0-dev.7").Add("1.3.0-dev.1").Add("1.0.0")
+        _gitHub.Add("1.1.0").Add("1.2.0-rc.1").Add("1.2.0-dev.7").Add("1.3.0-dev.1").Add("1.0.0")
             .Add("3.0.0", draft: true).Add("4.0.0", complete: false).Add("5.0.0", prerelease: true);
         var updater = CreateUpdater();
 
@@ -83,7 +86,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task Install_ReplacesOnlyExeAndKeepsPrevious()
     {
-        gitHub.Add("1.1.0");
+        _gitHub.Add("1.1.0");
         var updater = CreateUpdater();
 
         var message = await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token);
@@ -91,7 +94,7 @@ public sealed class UpdateTests : IDisposable
         Assert.Contains("Installed version 1.1.0", message, StringComparison.Ordinal);
         Assert.Equal("1.1.0", File.ReadAllText(Exe));
         Assert.Equal("1.0.0", File.ReadAllText(PreviousExe));
-        Assert.Equal("the author's settings", File.ReadAllText(Path.Combine(directory, "appsettings.json")));
+        Assert.Equal("the author's settings", File.ReadAllText(Path.Combine(_directory, "appsettings.json")));
         Assert.Equal(["ScrivenerMcp.exe", "ScrivenerMcp.previous.exe", "appsettings.json"], Files());
 
         // A second instance that does not know about it yet must not erase the previous version.
@@ -108,7 +111,7 @@ public sealed class UpdateTests : IDisposable
     public async Task Install_FailureLeavesOldVersion()
     {
         File.WriteAllText(PreviousExe, "0.9.0");
-        gitHub.Add("1.1.0", corrupted: true);
+        _gitHub.Add("1.1.0", corrupted: true);
         var updater = CreateUpdater();
         var release = await updater.FindAsync(Version("1.1.0"), Token);
         Assert.Contains("The checksum", (await Assert.ThrowsAsync<ScrivenerException>(() => updater.InstallAsync(release, Token))).Message, StringComparison.Ordinal);
@@ -235,13 +238,13 @@ public sealed class UpdateTests : IDisposable
     public async Task Token_IsSentButNeverShown()
     {
         const string secret = "github_pat_secret";
-        gitHub.Add("1.1.0");
+        _gitHub.Add("1.1.0");
         await CreateUpdater(token: $" {secret}\n").FindLatestAsync(ReleaseKind.Stable, Token);
-        Assert.Equal($"Bearer {secret}", Assert.Single(gitHub.Requests).Authorization);
+        Assert.Equal($"Bearer {secret}", Assert.Single(_gitHub.Requests).Authorization);
 
         foreach (var status in new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.BadGateway })
         {
-            gitHub.Status = status;
+            _gitHub.Status = status;
             var error = await Assert.ThrowsAsync<ScrivenerException>(() => CreateUpdater(token: secret).FindLatestAsync(ReleaseKind.Stable, Token));
             Assert.DoesNotContain(secret, error.ToString(), StringComparison.Ordinal);
         }
@@ -249,7 +252,7 @@ public sealed class UpdateTests : IDisposable
         var invalid = await Assert.ThrowsAsync<ScrivenerException>(() => CreateUpdater(token: "secret\nż").FindLatestAsync(ReleaseKind.Stable, Token));
         Assert.DoesNotContain("secret", invalid.ToString(), StringComparison.Ordinal);
 
-        gitHub.Status = HttpStatusCode.NotFound;
+        _gitHub.Status = HttpStatusCode.NotFound;
         var anonymous = await Assert.ThrowsAsync<ScrivenerException>(() => CreateUpdater().FindLatestAsync(ReleaseKind.Stable, Token));
         Assert.Contains("GitHubToken is needed", anonymous.Message, StringComparison.Ordinal);
     }
@@ -257,7 +260,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task Monitor_OffersNewVersionOncePerCheck()
     {
-        gitHub.Add("1.1.0", body: "## Changes\n\n- Something new (#1)\n\n## Installation\n\nUnpack the zip").Add("1.2.0-rc.1");
+        _gitHub.Add("1.1.0", body: "## Changes\n\n- Something new (#1)\n\n## Installation\n\nUnpack the zip").Add("1.2.0-rc.1");
         var updater = CreateUpdater();
         using var monitor = new UpdateMonitor(updater, Options.Create(new ServerOptions()), NullLogger<UpdateMonitor>.Instance);
         Assert.Null(monitor.TakeNotice());
@@ -282,16 +285,16 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task Monitor_KeepsReasonOfFailedCheckUntilNextSuccess()
     {
-        gitHub.Add("1.1.0");
+        _gitHub.Add("1.1.0");
         using var monitor = new UpdateMonitor(CreateUpdater(), Options.Create(new ServerOptions()), NullLogger<UpdateMonitor>.Instance);
         Assert.Null(monitor.Failure);
 
-        gitHub.Status = HttpStatusCode.NotFound;
+        _gitHub.Status = HttpStatusCode.NotFound;
         await Assert.ThrowsAsync<ScrivenerException>(() => monitor.CheckAsync(Token));
         Assert.Contains("GitHubToken", monitor.Failure, StringComparison.Ordinal);
         Assert.Null(monitor.Notice);
 
-        gitHub.Status = HttpStatusCode.OK;
+        _gitHub.Status = HttpStatusCode.OK;
         await monitor.CheckAsync(Token);
         Assert.Null(monitor.Failure);
         Assert.NotNull(monitor.Notice);
@@ -305,7 +308,7 @@ public sealed class UpdateTests : IDisposable
     [InlineData("7.0.0", "There is no release")]
     public async Task InstallTool_RefusesOtherVersions(string version, string expected)
     {
-        gitHub.Add("1.2.0-rc.1").Add("0.9.0").Add("1.0.0").Add("1.1.0");
+        _gitHub.Add("1.2.0-rc.1").Add("0.9.0").Add("1.0.0").Add("1.1.0");
         var tool = new UpdateTools(CreateUpdater(), Options.Create(new ServerOptions()));
 
         Assert.Contains(expected, (await Assert.ThrowsAsync<McpException>(() => tool.InstallUpdate(version, Token))).Message, StringComparison.Ordinal);
@@ -317,7 +320,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task Command_UpdatesAndRollsBackRegardlessOfSettings()
     {
-        gitHub.Add("1.1.0").Add("1.2.0-rc.1");
+        _gitHub.Add("1.1.0").Add("1.2.0-rc.1");
         var channel = "stable";
 
         Assert.Equal((0, "1.0.0"), (await Run("update", "--check"), File.ReadAllText(Exe)));

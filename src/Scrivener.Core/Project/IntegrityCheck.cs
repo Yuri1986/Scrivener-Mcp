@@ -1,4 +1,5 @@
 using System.Text;
+
 using Scrivener.Core.IO;
 using Scrivener.Core.Model;
 using Scrivener.Core.Rtf;
@@ -6,17 +7,6 @@ using Scrivener.Core.Text;
 using Scrivener.Core.Writing;
 
 namespace Scrivener.Core.Project;
-
-public enum ProblemSeverity
-{
-    /// <summary>Something is missing or unreadable.</summary>
-    Error,
-
-    /// <summary>An inconsistency that does not have to mean data loss.</summary>
-    Warning,
-}
-
-public sealed record IntegrityProblem(ProblemSeverity Severity, string Message);
 
 /// <summary>Project integrity scan. It changes and repairs nothing.</summary>
 public static class IntegrityCheck

@@ -1,12 +1,15 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
+
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
 using Scrivener.Core.Project;
@@ -50,22 +53,19 @@ builder.Logging.SetMinimumLevel(LogLevel.Information);
 builder.Services.AddOptions<ServerOptions>().Bind(builder.Configuration)
     .Validate(o => o.MaxResultChars >= 200, "MaxResultChars must be at least 200.")
     .ValidateOnStart();
+builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<ServerOptions>>().Value);
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetector>();
-builder.Services.AddSingleton(sp => new ProjectAccess(
-    sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<IScrivenerProcessDetector>()));
+builder.Services.AddSingleton<ProjectAccess>();
 builder.Services.AddSingleton<ProjectSession>();
 builder.Services.AddSingleton<WikiSession>();
 builder.Services.AddSingleton<WikiReminder>();
 builder.Services.AddSingleton<IFileWriter, AtomicFileWriter>();
-builder.Services.AddSingleton(sp => new WritePolicy(
-    sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<ProjectAccess>()));
-builder.Services.AddSingleton(sp => new ProjectWriter(
-    sp.GetRequiredService<IOptions<ServerOptions>>().Value, sp.GetRequiredService<WritePolicy>(), sp.GetRequiredService<IFileWriter>()));
-builder.Services.AddSingleton(sp => new ProjectEditor(
-    sp.GetRequiredService<ProjectWriter>(), sp.GetRequiredService<IOptions<ServerOptions>>().Value, TimeProvider.System));
-
-builder.Services.AddSingleton(sp => new WikiExchange(sp.GetRequiredService<ProjectEditor>(), TimeProvider.System));
-builder.Services.AddSingleton(sp => new WikiSync(sp.GetRequiredService<ProjectEditor>(), TimeProvider.System));
+builder.Services.AddSingleton<WritePolicy>();
+builder.Services.AddSingleton<ProjectWriter>();
+builder.Services.AddSingleton<ProjectEditor>();
+builder.Services.AddSingleton<WikiExchange>();
+builder.Services.AddSingleton<WikiSync>();
 
 // Tool results do not escape Polish characters (\u0105 etc.), so that Claude sees plain text.
 var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
@@ -84,8 +84,9 @@ var mcp = builder.Services
 if (builder.Configuration.GetValue<bool>(nameof(ServerOptions.CheckForUpdates)))
 {
     builder.Services.AddSingleton(sp => new Updater(
-        new GitHubReleases(sp.GetRequiredService<IOptions<ServerOptions>>().Value.GitHubToken), UpdateInstaller.ForCurrentProcess, ReleaseVersion.Running));
+        new GitHubReleases(sp.GetRequiredService<ServerOptions>().GitHubToken), UpdateInstaller.ForCurrentProcess, ReleaseVersion.Running));
     builder.Services.AddSingleton<UpdateMonitor>();
+    builder.Services.AddSingleton<IUpdateStatus>(sp => sp.GetRequiredService<UpdateMonitor>());
     builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateMonitor>());
     mcp.WithTools<UpdateTools>(toolJsonOptions)
         .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
@@ -98,6 +99,10 @@ if (builder.Configuration.GetValue<bool>(nameof(ServerOptions.CheckForUpdates)))
 
             return result;
         }));
+}
+else
+{
+    builder.Services.AddSingleton<IUpdateStatus, NoUpdateStatus>();
 }
 
 await builder.Build().RunAsync().ConfigureAwait(false);

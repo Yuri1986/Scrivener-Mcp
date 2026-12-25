@@ -6,19 +6,3 @@ namespace Scrivener.Core.Writing;
 /// <c>null</c> as content means that the file does not exist.
 /// </summary>
 public sealed record FileChange(string Path, byte[]? Before, byte[]? After);
-
-/// <summary>Operations that <see cref="WritePolicy"/> can allow. What is not here, the server does not do.</summary>
-public enum WriteOperation
-{
-    SetSynopsis,
-    AppendNote,
-    SetMetadata,
-    CreatePage,
-    UpdatePage,
-    ImportFromWiki,
-    PullFromWiki,
-    ExportToWiki,
-    PushToWiki,
-    SaveWikiConflict,
-    UnlinkFromWiki,
-}

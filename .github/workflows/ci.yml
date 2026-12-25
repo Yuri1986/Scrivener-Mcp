@@ -36,6 +36,21 @@ jobs:
       - name: Build
         run: dotnet build ScrivenerMcp.slnx --no-restore --configuration Release
 
+      # Every .editorconfig rule down to suggestion level, then the cleanup itself, which must leave no diff (CLAUDE.md).
+      # The build servers are stopped first, because a leftover MSBuild node can make dotnet format stall.
+      - name: Format check
+        timeout-minutes: 10
+        run: |
+          dotnet build-server shutdown
+          dotnet format ScrivenerMcp.slnx --verify-no-changes --severity info --no-restore
+
+      - name: Cleanup leaves no diff
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          dotnet format ScrivenerMcp.slnx --severity info --no-restore
+          git diff --exit-code
+
       - name: Test (all, including WindowsOnly)
         run: >
           dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release

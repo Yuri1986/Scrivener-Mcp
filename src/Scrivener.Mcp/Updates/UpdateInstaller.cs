@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
 using System.Text;
+
 using Scrivener.Core;
 using Scrivener.Core.IO;
 
@@ -18,10 +19,9 @@ internal sealed class UpdateInstaller
     private const string PackageEntry = "ScrivenerMcp.exe";
     private const long MaxExeSize = 500L * 1024 * 1024;
 
-    private readonly string target;
-    private readonly string previous;
-    private readonly Func<string, ReleaseVersion?> readVersion;
-    private readonly Func<string, CancellationToken, Task<string>> run;
+    private readonly string _target;
+    private readonly Func<string, ReleaseVersion?> _readVersion;
+    private readonly Func<string, CancellationToken, Task<string>> _run;
 
     /// <param name="exePath">The running exe; it may also be the kept previous version.</param>
     /// <param name="readVersion">Version stored in an exe file.</param>
@@ -30,10 +30,10 @@ internal sealed class UpdateInstaller
     {
         var name = Path.GetFileNameWithoutExtension(exePath);
         name = name.EndsWith(PreviousSuffix, StringComparison.OrdinalIgnoreCase) ? name[..^PreviousSuffix.Length] : name;
-        target = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exePath))!, name + Path.GetExtension(exePath));
-        previous = Sibling(PreviousSuffix);
-        this.readVersion = readVersion;
-        this.run = run;
+        _target = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exePath))!, name + Path.GetExtension(exePath));
+        PreviousPath = Sibling(PreviousSuffix);
+        this._readVersion = readVersion;
+        this._run = run;
     }
 
     public static UpdateInstaller ForCurrentProcess()
@@ -47,11 +47,11 @@ internal sealed class UpdateInstaller
     internal static UpdateInstaller ForPublishedExe(string path) => new(path, ReadFileVersion, RunVersionAsync);
 
     /// <summary>The version that will run next time.</summary>
-    public ReleaseVersion? Installed => File.Exists(target) ? readVersion(target) : null;
+    public ReleaseVersion? Installed => File.Exists(_target) ? _readVersion(_target) : null;
 
-    public ReleaseVersion? Previous => File.Exists(previous) ? readVersion(previous) : null;
+    public ReleaseVersion? Previous => File.Exists(PreviousPath) ? _readVersion(PreviousPath) : null;
 
-    public string PreviousPath => previous;
+    public string PreviousPath { get; }
 
     /// <summary>
     /// Installs the exe from the package. Runs it on trial before the swap, so a file that is damaged or blocked by Windows changes nothing.
@@ -74,7 +74,7 @@ internal sealed class UpdateInstaller
             string reported;
             try
             {
-                reported = await run(candidate, cancellationToken).ConfigureAwait(false);
+                reported = await _run(candidate, cancellationToken).ConfigureAwait(false);
             }
             catch (Win32Exception e)
             {
@@ -101,22 +101,22 @@ internal sealed class UpdateInstaller
     public void Rollback()
     {
         using var _ = Lock();
-        if (!File.Exists(previous))
+        if (!File.Exists(PreviousPath))
         {
-            throw new ScrivenerException($"There is no previous version ({previous}).");
+            throw new ScrivenerException($"There is no previous version ({PreviousPath}).");
         }
 
         var restored = Sibling(".new");
-        AtomicFileWriter.Retry(() => File.Move(previous, restored, overwrite: true));
+        AtomicFileWriter.Retry(() => File.Move(PreviousPath, restored, overwrite: true));
         try
         {
             Swap(restored);
         }
         catch
         {
-            if (!File.Exists(previous) && File.Exists(restored))
+            if (!File.Exists(PreviousPath) && File.Exists(restored))
             {
-                File.Move(restored, previous);
+                File.Move(restored, PreviousPath);
             }
 
             throw;
@@ -207,34 +207,34 @@ internal sealed class UpdateInstaller
     private void Swap(string candidate)
     {
         string? retired = null;
-        if (File.Exists(previous))
+        if (File.Exists(PreviousPath))
         {
             // It may still be running if there was no restart since the last update, and then it cannot be deleted.
             retired = DisposableName();
-            AtomicFileWriter.Retry(() => File.Move(previous, retired));
+            AtomicFileWriter.Retry(() => File.Move(PreviousPath, retired));
         }
 
         var moved = false;
         try
         {
-            if (File.Exists(target))
+            if (File.Exists(_target))
             {
-                AtomicFileWriter.Retry(() => File.Move(target, previous));
+                AtomicFileWriter.Retry(() => File.Move(_target, PreviousPath));
                 moved = true;
             }
 
-            AtomicFileWriter.Retry(() => File.Move(candidate, target));
+            AtomicFileWriter.Retry(() => File.Move(candidate, _target));
         }
         catch
         {
             if (moved)
             {
-                AtomicFileWriter.Retry(() => File.Move(previous, target));
+                AtomicFileWriter.Retry(() => File.Move(PreviousPath, _target));
             }
 
             if (retired is not null)
             {
-                AtomicFileWriter.Retry(() => File.Move(retired, previous));
+                AtomicFileWriter.Retry(() => File.Move(retired, PreviousPath));
             }
 
             throw;
@@ -245,14 +245,14 @@ internal sealed class UpdateInstaller
 
     private FileStream Lock()
     {
-        var path = Path.ChangeExtension(target, ".update.lock");
+        var path = Path.ChangeExtension(_target, ".update.lock");
         try
         {
             return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
         }
         catch (UnauthorizedAccessException e)
         {
-            throw new ScrivenerException($"No permission to write to the server directory: {Path.GetDirectoryName(target)}.", e);
+            throw new ScrivenerException($"No permission to write to the server directory: {Path.GetDirectoryName(_target)}.", e);
         }
         catch (IOException e)
         {
@@ -261,14 +261,14 @@ internal sealed class UpdateInstaller
     }
 
     private string Sibling(string suffix) =>
-        Path.Combine(Path.GetDirectoryName(target)!, Path.GetFileNameWithoutExtension(target) + suffix + Path.GetExtension(target));
+        Path.Combine(Path.GetDirectoryName(_target)!, Path.GetFileNameWithoutExtension(_target) + suffix + Path.GetExtension(_target));
 
     private string DisposableName() => Sibling($".{Guid.NewGuid():N}.old");
 
     private void RemoveRetired()
     {
-        var pattern = $"{Path.GetFileNameWithoutExtension(target)}.*.old{Path.GetExtension(target)}";
-        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(target)!, pattern))
+        var pattern = $"{Path.GetFileNameWithoutExtension(_target)}.*.old{Path.GetExtension(_target)}";
+        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(_target)!, pattern))
         {
             TryDelete(file);
         }

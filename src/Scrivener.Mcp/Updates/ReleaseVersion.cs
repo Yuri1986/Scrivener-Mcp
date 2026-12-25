@@ -1,18 +1,10 @@
 using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
+
 using Scrivener.Core;
 
 namespace Scrivener.Mcp.Updates;
-
-/// <summary>Kind of release. The order matters: with the same X.Y.Z, a higher kind is a newer version.</summary>
-internal enum ReleaseKind
-{
-    Local,
-    Dev,
-    Rc,
-    Stable,
-}
 
 /// <summary>Version number from docs/RELEASING.md: X.Y.Z, X.Y.Z-rc.N or X.Y.Z-dev.N.</summary>
 internal sealed partial record ReleaseVersion(int Major, int Minor, int Patch, ReleaseKind Kind, int Number) : IComparable<ReleaseVersion>

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+
 using Scrivener.Core;
 using Scrivener.Core.IO;
 using Scrivener.Core.Model;
@@ -9,38 +10,24 @@ using Scrivener.Core.Writing;
 
 namespace Scrivener.Wiki;
 
-public enum LinkState
-{
-    Synced,
-
-    /// <summary>Only the article has changed.</summary>
-    Pull,
-
-    /// <summary>Only the document has changed.</summary>
-    Push,
-
-    Conflict,
-
-    /// <summary>One of the sides or the exchange history is missing.</summary>
-    Broken,
-}
-
-/// <summary>State of one pair. <c>DocumentId</c> is <c>null</c> when the article points to a document that does not exist.</summary>
-public sealed record LinkStatus(LinkState State, string? DocumentId, string Document, string WikiPath, string Detail)
-{
-    /// <summary>The content matches, but a pull will show it better, e.g. with a clickable link to a recently imported article.</summary>
-    public bool IsOutdated { get; init; }
-}
-
-/// <summary>Result of an exchange. <c>Difference</c> shows the changes of the article.</summary>
-public sealed record SyncResult(string Outcome, string Document, string WikiPath, string Difference);
-
 /// <summary>
 /// Updates linked pairs. The wiki is the source of truth, so a pull is routine, and a push requires confirmation.
 /// When both sides have changed, nothing is overwritten without <c>force</c>.
 /// </summary>
-public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
+public sealed partial class WikiSync
 {
+    private readonly ProjectEditor _editor;
+    private readonly TimeProvider _clock;
+
+    public WikiSync(ProjectEditor editor, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        ArgumentNullException.ThrowIfNull(clock);
+
+        _editor = editor;
+        _clock = clock;
+    }
+
     private sealed record Pair(LinkStatus Status, BinderItem Item, WikiArticle Article, WikiState Last, ArticleView View);
 
     /// <summary>State of all pairs, or of one given by its document or article path.</summary>
@@ -118,8 +105,8 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
             throw new ScrivenerException($"Document “{item.Title}” has an image inserted in Scrivener, and replacing the content would remove it.");
         }
 
-        var linked = article.WithLink(project.Identifier, item.Id, clock.GetUtcNow());
-        editor.PullArticle(project, item, new ArticleContent(
+        var linked = article.WithLink(project.Identifier, item.Id, _clock.GetUtcNow());
+        _editor.PullArticle(project, item, new ArticleContent(
             article.Path, article.Body, view.Show(Lines(article.Body)), article.Summary, article.Tags, article.Unlinked, linked.ToBytes(), view.Image));
         if (status.State == LinkState.Synced)
         {
@@ -165,8 +152,8 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
                 item.Path, article.Path, difference);
         }
 
-        var linked = updated.WithLink(project.Identifier, item.Id, clock.GetUtcNow());
-        editor.PushArticle(project, item, article.Path, article.Unlinked, updated.Unlinked, linked.ToBytes());
+        var linked = updated.WithLink(project.Identifier, item.Id, _clock.GetUtcNow());
+        _editor.PushArticle(project, item, article.Path, article.Unlinked, updated.Unlinked, linked.ToBytes());
         return new SyncResult("written to the wiki", item.Path, article.Path, difference);
     }
 
@@ -219,7 +206,7 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
 
         var view = linked.View(path, article.Body);
         var shown = view.Show(Lines(article.Body));
-        var last = editor.LastExchange(project, item);
+        var last = _editor.LastExchange(project, item);
         if (last is null || !Same(last.Path, path))
         {
             // Without the journal, all that is known is whether the article has changed. If not, it is the reference state.
@@ -245,7 +232,7 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
             (false, true) => LinkState.Push,
             _ => LinkState.Conflict,
         };
-        var outdated = state == LinkState.Synced && editor.IsOutdated(project, item, shown);
+        var outdated = state == LinkState.Synced && _editor.IsOutdated(project, item, shown);
         var status = new LinkStatus(
             state, item.Id, item.Path, article.Path,
             outdated ? "pull_from_wiki will improve the look, e.g. links" : changes.Count > 0 ? "changed in Scrivener: " + string.Join(", ", changes) : "")
@@ -287,10 +274,10 @@ public sealed partial class WikiSync(ProjectEditor editor, TimeProvider clock)
         var mine = FromDocument(project, item, article, last, view, force: true).WithoutLink().Text;
         var name = article.Path[..^WikiPaths.Extension.Length] + WritePolicy.ConflictMark;
         var existing = store.List().FirstOrDefault(p => p.StartsWith(name, StringComparison.OrdinalIgnoreCase) && store.Read(p).Text == mine);
-        var path = existing ?? $"{name}{clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}{WikiPaths.Extension}";
+        var path = existing ?? $"{name}{_clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}{WikiPaths.Extension}";
         if (existing is null)
         {
-            editor.SaveConflict(project, item, tool, path, mine);
+            _editor.SaveConflict(project, item, tool, path, mine);
         }
 
         return new SyncResult(

@@ -1,4 +1,5 @@
 using System.Text;
+
 using Scrivener.Core;
 using Scrivener.Core.IO;
 using Scrivener.Core.Model;
@@ -8,11 +9,21 @@ using Scrivener.Core.Writing;
 
 namespace Scrivener.Wiki;
 
-public sealed record ExportResult(string Document, string WikiPath);
-
 /// <summary>Exchange of articles between the wiki and the project. Each operation changes both sides in a single write that can be undone.</summary>
-public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider clock)
+public sealed partial class WikiExchange
 {
+    private readonly ProjectEditor _editor;
+    private readonly TimeProvider _clock;
+
+    public WikiExchange(ProjectEditor editor, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        ArgumentNullException.ThrowIfNull(clock);
+
+        _editor = editor;
+        _clock = clock;
+    }
+
     /// <summary>Creates a document from an article and links the two.</summary>
     public PageResult Import(ScrivenerProject project, IWikiStore store, string path, string? parent)
     {
@@ -29,9 +40,9 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
         }
 
         var id = Guid.NewGuid().ToString("D").ToUpperInvariant();
-        var linked = article.WithLink(project.Identifier, id, clock.GetUtcNow());
+        var linked = article.WithLink(project.Identifier, id, _clock.GetUtcNow());
         var view = new LinkedArticles(project, store).View(article.Path, article.Body);
-        return editor.ImportArticle(project, new ArticleImport(
+        return _editor.ImportArticle(project, new ArticleImport(
             id, article.Path, article.Title, article.Body, view.Show(article.Body.ReplaceLineEndings("\n")), article.Summary, article.Tags, parent, article.Unlinked, linked.ToBytes(), view.Image));
     }
 
@@ -61,8 +72,8 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
         }
 
         var article = WikiArticle.Parse(target, Encoding.UTF8.GetBytes(NewArticle(project, item, new LinkedArticles(project, store).View(target, ""))));
-        var linked = article.WithLink(project.Identifier, item.Id, clock.GetUtcNow());
-        editor.ExportArticle(project, item, target, linked.ToBytes(), article.Unlinked);
+        var linked = article.WithLink(project.Identifier, item.Id, _clock.GetUtcNow());
+        _editor.ExportArticle(project, item, target, linked.ToBytes(), article.Unlinked);
         return new ExportResult(item.Path, target);
     }
 
@@ -74,7 +85,7 @@ public sealed partial class WikiExchange(ProjectEditor editor, TimeProvider cloc
         // The link in the article may already point to another document; it is then left alone.
         var article = store.Exists(path) ? store.Read(path) : null;
         var isMine = article?.Link is { } link && Same(link.DocumentId, item.Id) && Same(link.Project, project.Identifier);
-        editor.Unlink(project, item, path, isMine ? article!.WithoutLink().ToBytes() : null);
+        _editor.Unlink(project, item, path, isMine ? article!.WithoutLink().ToBytes() : null);
         return new ExportResult(item.Path, path);
     }
 

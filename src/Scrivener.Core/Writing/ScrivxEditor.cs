@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+
 using Scrivener.Core.Model;
 
 namespace Scrivener.Core.Writing;
@@ -15,11 +16,11 @@ internal sealed class ScrivxEditor
         "0.709804 0.949020 0.760784", "0.949020 0.929412 0.690196", "1.000000 0.831373 0.709804", "1.000000 0.760784 0.780392",
     ];
 
-    private readonly XDocument xml;
+    private readonly XDocument _xml;
 
-    public ScrivxEditor(byte[] content) => xml = ScrivenerXml.Load(content);
+    public ScrivxEditor(byte[] content) => _xml = ScrivenerXml.Load(content);
 
-    private XElement Project => xml.Root!;
+    private XElement Project => _xml.Root!;
 
     /// <summary>Date in Scrivener's format: <c>2026-12-22 12:10:58 +0100</c>.</summary>
     public static string FormatDate(DateTimeOffset time) =>
@@ -178,7 +179,7 @@ internal sealed class ScrivxEditor
         Project.SetAttributeValue("ModID", Guid.NewGuid().ToString("D").ToUpperInvariant());
     }
 
-    public byte[] ToBytes() => ScrivenerXml.ToBytes(xml);
+    public byte[] ToBytes() => ScrivenerXml.ToBytes(_xml);
 
     private XElement Item(string id) => Project.Element("Binder")!.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == id);
 

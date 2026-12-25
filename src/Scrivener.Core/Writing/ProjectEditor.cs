@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Xml;
+
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
 using Scrivener.Core.Model;
@@ -10,50 +11,28 @@ using Scrivener.Core.Text;
 
 namespace Scrivener.Core.Writing;
 
-/// <summary>Result of an operation. <see cref="Entry"/> is <c>null</c> when the project was already in the requested state.</summary>
-public sealed record EditResult(string Document, string Field, string Before, string After, ChangeEntry? Entry, IReadOnlyList<string> CreatedKeywords);
-
-/// <summary>Result of writing a page. <see cref="Entry"/> is <c>null</c> when the page already had this content.</summary>
-public sealed record PageResult(string Id, string Document, ChangeEntry? Entry, IReadOnlyList<string> CreatedFolders)
-{
-    public IReadOnlyList<string> CreatedKeywords { get; init; } = [];
-}
-
-/// <summary>Wiki article to be written to its linked document.</summary>
-/// <param name="WikiPath">Article path relative to the wiki directory.</param>
-/// <param name="Body">Content in Markdown.</param>
-/// <param name="Shown">Content in the form the document should show.</param>
-/// <param name="Summary">Synopsis.</param>
-/// <param name="Tags">Keywords; unknown ones are created in the project.</param>
-/// <param name="Base">Article without the <c>scrivener:</c> block.</param>
-/// <param name="Content">Article file with the link written in it.</param>
-/// <param name="Images">Images that <paramref name="Shown"/> refers to.</param>
-public sealed record ArticleContent(string WikiPath, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string Base, byte[] Content,
-    Func<string, RtfImage?>? Images = null);
-
-/// <summary>Wiki article to be created in the project.</summary>
-/// <param name="DocumentId">UUID of the new document, already written in <paramref name="Content"/>.</param>
-/// <param name="WikiPath">Article path relative to the wiki directory.</param>
-/// <param name="Title">Document title.</param>
-/// <param name="Body">Content in Markdown.</param>
-/// <param name="Shown">Content in the form the document should show.</param>
-/// <param name="Summary">Synopsis.</param>
-/// <param name="Tags">Keywords; unknown ones are created in the project.</param>
-/// <param name="Parent">Subfolder in the wiki folder.</param>
-/// <param name="Base">Article without the <c>scrivener:</c> block.</param>
-/// <param name="Content">Article file with the link written in it.</param>
-/// <param name="Images">Images that <paramref name="Shown"/> refers to.</param>
-public sealed record ArticleImport(
-    string DocumentId, string WikiPath, string Title, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string? Parent, string Base, byte[] Content,
-    Func<string, RtfImage?>? Images = null);
-
 /// <summary>Changes to synopses, notes, metadata and the server's pages. Each goes through <see cref="ProjectWriter"/>.</summary>
-public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock)
+public sealed class ProjectEditor
 {
     private static readonly string[] NoteTemplates = ["notes.rtf", "content.rtf"];
     private static readonly string[] PageTemplates = ["content.rtf"];
     private static readonly string[] Yes = ["yes", "true", "1", "tak"]; // The author's prompts may be in Polish.
     private static readonly string[] No = ["no", "false", "0", "nie"];
+
+    private readonly ProjectWriter _writer;
+    private readonly ServerOptions _options;
+    private readonly TimeProvider _clock;
+
+    public ProjectEditor(ProjectWriter writer, ServerOptions options, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(clock);
+
+        _writer = writer;
+        _options = options;
+        _clock = clock;
+    }
 
     public EditResult SetSynopsis(ScrivenerProject project, string document, string text)
     {
@@ -73,7 +52,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
             throw new ScrivenerException("The note must not be empty.");
         }
 
-        var title = $"[{clock.GetLocalNow().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}] {(heading is null ? "" : SingleLine(heading, "heading"))}".TrimEnd();
+        var title = $"[{_clock.GetLocalNow().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}] {(heading is null ? "" : SingleLine(heading, "heading"))}".TrimEnd();
         return Apply(project, item, "append_note", WriteOperation.AppendNote, "appended notes section", "", $"{title}\n{body}", plan =>
         {
             var path = DataFile(item, "notes.rtf");
@@ -173,12 +152,12 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     {
         var name = Title(title, "title");
         var body = Content(content);
-        var (folder, newFolder) = Parent(project, options.InboxFolderTitle, parent, name);
+        var (folder, newFolder) = Parent(project, _options.InboxFolderTitle, parent, name);
         var id = NewId();
-        var path = PathOf(options.InboxFolderTitle, folder, newFolder, name);
+        var path = PathOf(_options.InboxFolderTitle, folder, newFolder, name);
         List<string> created = [];
         var entry = Write(project, new ChangeRequest("create_page", WriteOperation.CreatePage, id, path, "content", "", body), plan =>
-            created = AddPage(project, plan, options.InboxFolderTitle, folder, newFolder, id, name, body, _ => { }));
+            created = AddPage(project, plan, _options.InboxFolderTitle, folder, newFolder, id, name, body, _ => { }));
         return new PageResult(id, path, entry, created);
     }
 
@@ -192,8 +171,8 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         var names = article.Tags.Count == 0 ? [] : Names(article.Tags);
         VerifyCharacters(synopsis);
         names.ForEach(n => VerifyCharacters(n));
-        var (folder, newFolder) = Parent(project, options.WikiFolderTitle, article.Parent, name);
-        var path = PathOf(options.WikiFolderTitle, folder, newFolder, name);
+        var (folder, newFolder) = Parent(project, _options.WikiFolderTitle, article.Parent, name);
+        var path = PathOf(_options.WikiFolderTitle, folder, newFolder, name);
         var known = project.Definitions.Keywords;
         List<string> keywords = [.. names.Select(n => known.FirstOrDefault(k => Same(k.Title, n))?.Title ?? n)];
         List<string> created = [];
@@ -201,7 +180,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         var request = new ChangeRequest("import_from_wiki", WriteOperation.ImportFromWiki, article.DocumentId, path, "wiki article", "", body, state);
         var entry = Write(project, request, plan =>
         {
-            created = AddPage(project, plan, options.WikiFolderTitle, folder, newFolder, article.DocumentId, name, shown, editor =>
+            created = AddPage(project, plan, _options.WikiFolderTitle, folder, newFolder, article.DocumentId, name, shown, editor =>
             {
                 editor.SetKeywords(article.DocumentId, [.. keywords.Select(k => known.FirstOrDefault(d => d.Title == k)?.Id ?? editor.AddKeywordDefinition(k))]);
                 SetWikiPath(project, editor, article.DocumentId, article.WikiPath);
@@ -255,7 +234,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         }
 
         // There is no point in offering a pull that would be refused anyway.
-        return root.Type == BinderItemTypes.Folder && root.Title == options.WikiFolderTitle && project.ReadComments(item).Count == 0
+        return root.Type == BinderItemTypes.Folder && root.Title == _options.WikiFolderTitle && project.ReadComments(item).Count == 0
             && project.ReadContent(item) is var now && MarkdownMerge.Render(Lines(shown).Trim('\n'), project.Styles) is var better
             // Fewer images mean that their files are gone from the wiki, and a refresh would remove them from the document too.
             && better.ImageCount >= now.ImageCount && Look(now) != Look(better);
@@ -263,7 +242,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         static (string, int) Look(RtfDocument document) => (PolishMarkers.ToEnglish(document.ToMarkdown()), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code))));
     }
 
-    public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => writer.LastExchange(project, item.Id);
+    public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => _writer.LastExchange(project, item.Id);
 
     /// <summary>Replaces the content, synopsis and keywords of a document with those of the article. The server does not change the title.</summary>
     public PageResult PullArticle(ScrivenerProject project, BinderItem item, ArticleContent article)
@@ -287,7 +266,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
             var scrivx = Path.GetFileName(project.ScrivxPath);
             var editor = new ScrivxEditor(plan.Read(scrivx)!);
             editor.SetKeywords(item.Id, [.. state.Keywords.Select(k => known.FirstOrDefault(d => d.Title == k)?.Id ?? editor.AddKeywordDefinition(k))]);
-            editor.Touch(item.Id, clock.GetLocalNow());
+            editor.Touch(item.Id, _clock.GetLocalNow());
             plan.Write(scrivx, editor.ToBytes());
             var content = plan.Read(DataFile(item, "content.rtf"));
             if (body.Length > 0 || content is not null)
@@ -326,7 +305,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
             var scrivx = Path.GetFileName(project.ScrivxPath);
             var editor = new ScrivxEditor(plan.Read(scrivx)!);
             SetWikiPath(project, editor, item.Id, link);
-            editor.Touch(item.Id, clock.GetLocalNow());
+            editor.Touch(item.Id, _clock.GetLocalNow());
             plan.Write(scrivx, editor.ToBytes());
             if (content is not null)
             {
@@ -354,7 +333,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         var comments = project.ReadComments(item);
         var before = project.ReadContent(item).ToMarkdown(comments);
         // WritePolicy recognizes a server page by this entry; here it serves to detect later changes by the author.
-        if (writer.LastPageContent(project, item.Id) is { } last)
+        if (_writer.LastPageContent(project, item.Id) is { } last)
         {
             if (comments.Count > 0)
             {
@@ -383,7 +362,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
         {
             var scrivx = Path.GetFileName(project.ScrivxPath);
             var editor = new ScrivxEditor(plan.Read(scrivx)!);
-            editor.Touch(item.Id, clock.GetLocalNow());
+            editor.Touch(item.Id, _clock.GetLocalNow());
             plan.Write(scrivx, editor.ToBytes());
             WritePage(project, plan, item.Id, body, plan.Read(DataFile(item, "content.rtf")) ?? Template(project, plan, null, PageTemplates));
         });
@@ -400,7 +379,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     {
         var scrivx = Path.GetFileName(project.ScrivxPath);
         var editor = new ScrivxEditor(plan.Read(scrivx)!);
-        var now = clock.GetLocalNow();
+        var now = _clock.GetLocalNow();
         List<string> created = [];
         var parentId = folder?.Id ?? AddFolder(null, rootTitle);
         if (newFolder is not null)
@@ -485,31 +464,20 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
 
     private static string? Raw(CustomFieldDefinition field, string value)
     {
-        if (value.Length == 0)
-        {
-            return null;
-        }
-
-        switch (field.Type)
-        {
-            case "Text":
-                return SingleLine(value, field.Title);
-            case "Checkbox" when Yes.Contains(value, StringComparer.OrdinalIgnoreCase):
-                return "Yes";
-            case "Checkbox" when No.Contains(value, StringComparer.OrdinalIgnoreCase):
-                return null;
-            case "Checkbox":
-                throw new ScrivenerException($"The field “{field.Title}” accepts only “yes” or “no”.");
-            case "List":
-                return field.Options.FirstOrDefault(o => Same(o.Title, value))?.Id ?? throw new ScrivenerException(
-                    $"The field “{field.Title}” has no option “{value}”. Available: {string.Join(", ", field.Options.Select(o => o.Title))}.");
-            case "Date" when DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var date):
-                return ScrivxEditor.FormatDate(new DateTimeOffset(date));
-            case "Date":
-                throw new ScrivenerException($"The field “{field.Title}” is a date. Give it as yyyy-mm-dd.");
-            default:
-                throw new ScrivenerException($"The field “{field.Title}” has the unknown type {field.Type}, so the server does not change it.");
-        }
+        return value.Length == 0
+            ? null
+            : field.Type switch
+            {
+                "Text" => SingleLine(value, field.Title),
+                "Checkbox" when Yes.Contains(value, StringComparer.OrdinalIgnoreCase) => "Yes",
+                "Checkbox" when No.Contains(value, StringComparer.OrdinalIgnoreCase) => null,
+                "Checkbox" => throw new ScrivenerException($"The field “{field.Title}” accepts only “yes” or “no”."),
+                "List" => field.Options.FirstOrDefault(o => Same(o.Title, value))?.Id ?? throw new ScrivenerException(
+                                    $"The field “{field.Title}” has no option “{value}”. Available: {string.Join(", ", field.Options.Select(o => o.Title))}."),
+                "Date" when DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var date) => ScrivxEditor.FormatDate(new DateTimeOffset(date)),
+                "Date" => throw new ScrivenerException($"The field “{field.Title}” is a date. Give it as yyyy-mm-dd."),
+                _ => throw new ScrivenerException($"The field “{field.Title}” has the unknown type {field.Type}, so the server does not change it."),
+            };
     }
 
     private EditResult EditBinder(
@@ -523,7 +491,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
                 var path = Path.GetFileName(project.ScrivxPath);
                 var editor = new ScrivxEditor(plan.Read(path)!);
                 edit(editor);
-                editor.Touch(item.Id, clock.GetLocalNow());
+                editor.Touch(item.Id, _clock.GetLocalNow());
                 plan.Write(path, editor.ToBytes());
             });
     }
@@ -538,7 +506,7 @@ public sealed class ProjectEditor(ProjectWriter writer, ServerOptions options, T
     private ChangeEntry? Write(ScrivenerProject project, ChangeRequest request, Action<ChangePlan> plan)
     {
         VerifyCharacters(request.After ?? "");
-        return writer.Apply(project, request, plan);
+        return _writer.Apply(project, request, plan);
     }
 
     private static string VerifyCharacters(string text)

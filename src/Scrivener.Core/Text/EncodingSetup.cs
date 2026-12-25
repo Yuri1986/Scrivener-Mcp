@@ -8,11 +8,11 @@ namespace Scrivener.Core.Text;
 /// </summary>
 public static class EncodingSetup
 {
-    private static int registered;
+    private static int s_registered;
 
     public static void EnsureRegistered()
     {
-        if (Interlocked.Exchange(ref registered, 1) == 0)
+        if (Interlocked.Exchange(ref s_registered, 1) == 0)
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         }

@@ -1,22 +1,31 @@
 using ModelContextProtocol;
+
 using Scrivener.Core;
 using Scrivener.Core.Project;
 
 namespace Scrivener.Mcp.Hosting;
 
 /// <summary>The current project. One per server process.</summary>
-public sealed class ProjectSession(ProjectAccess access)
+public sealed class ProjectSession
 {
-    private volatile ScrivenerProject? current;
+    private readonly ProjectAccess _access;
+    private volatile ScrivenerProject? _current;
 
-    public ScrivenerProject? Current => current;
+    public ProjectSession(ProjectAccess access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
 
-    public ScrivenerProject Open(string path) => current = ScrivenerProject.Open(access.Authorize(path));
+        _access = access;
+    }
+
+    public ScrivenerProject? Current => _current;
+
+    public ScrivenerProject Open(string path) => _current = ScrivenerProject.Open(_access.Authorize(path));
 
     /// <summary>
     /// Runs an operation on the current project. When none is open and ProjectRoots contains exactly one, opens it.
     /// </summary>
-    public T Use<T>(Func<ScrivenerProject, T> operation) => Guard(() => operation(current ?? OpenOnly()));
+    public T Use<T>(Func<ScrivenerProject, T> operation) => Guard(() => operation(_current ?? OpenOnly()));
 
     /// <summary>Turns known errors into messages visible to Claude. The SDK hides the text of other exceptions.</summary>
     public static T Guard<T>(Func<T> operation)
@@ -33,7 +42,7 @@ public sealed class ProjectSession(ProjectAccess access)
 
     private ScrivenerProject OpenOnly()
     {
-        var projects = access.FindProjects();
+        var projects = _access.FindProjects();
         return projects.Count == 1
             ? Open(projects[0])
             : throw new ScrivenerException($"No project is open (found: {projects.Count}). Use find_projects, then open_project.");

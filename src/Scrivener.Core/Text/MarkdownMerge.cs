@@ -1,23 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Scrivener.Core.Model;
+
 using Scrivener.Core.Rtf;
 
 namespace Scrivener.Core.Text;
-
-/// <summary>
-/// The difference between the text in the file and what the document shows, e.g. a wiki link shown as an internal link.
-/// </summary>
-public interface IMarkdownView
-{
-    /// <summary>Markdown to show. Keeps the number and order of lines; applying it a second time changes nothing.</summary>
-    string Show(string markdown);
-
-    /// <summary>The form in which a changed paragraph is written to the file.</summary>
-    /// <param name="shown">Paragraph from the document.</param>
-    /// <param name="original">The paragraph as it was in the file before the change; <c>null</c> for a new paragraph.</param>
-    string Restore(string shown, string? original);
-}
 
 /// <summary>
 /// Transfers document content to existing Markdown. Paragraphs that did not change in the document stay in the file character
@@ -68,15 +54,11 @@ public static partial class MarkdownMerge
             index += block.Count;
         }
 
-        if (previous is null)
-        {
-            return "";
-        }
-
-        return previousSource == source.Count - 1 && previousSource >= 0
+        return previous is null
+            ? ""
+            : previousSource == source.Count - 1 && previousSource >= 0
             ? output.Append(markdown, source[^1].End, markdown.Length - source[^1].End).ToString()
             : output.Append(newLine).ToString();
-
         void Emit(MarkdownLine line, int sourceIndex, string text, bool isChanged)
         {
             if (previous is { } last)

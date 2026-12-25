@@ -6,21 +6,6 @@ using System.Xml.Linq;
 
 namespace Scrivener.Core.Rtf;
 
-/// <summary>
-/// A project style from <c>Files/styles.xml</c> with what is needed to write a paragraph: the paragraph's RTF codes and the font size
-/// in half-points (<c>null</c> when the style does not change the font). <c>Font</c> is the typeface, if the style sets one.
-/// </summary>
-public sealed record TextStyle(string Id, string Name, string ParagraphCodes, int? FontSize, bool Bold, bool Italic, int HeadingLevel, string? Font);
-
-/// <summary>Meaning of a style that has a counterpart in Markdown.</summary>
-public enum StyleRole
-{
-    Other,
-    Quote,
-    Code,
-    CodeSpan,
-}
-
 /// <summary>Project styles. The default styles have English names in localized Scrivener too (docs/FORMAT.md, 3.2).</summary>
 public sealed partial class StyleSheet
 {
@@ -28,24 +13,24 @@ public sealed partial class StyleSheet
     private const string CodeBlockName = "Code Block";
     private const string CodeSpanName = "Code Span";
 
-    private readonly Dictionary<string, TextStyle> styles;
+    private readonly Dictionary<string, TextStyle> _styles;
 
-    private StyleSheet(Dictionary<string, TextStyle> styles) => this.styles = styles;
+    private StyleSheet(Dictionary<string, TextStyle> styles) => this._styles = styles;
 
     public static StyleSheet Empty { get; } = new([]);
 
-    public TextStyle? BlockQuote => styles.Values.FirstOrDefault(s => s.Name == BlockQuoteName);
+    public TextStyle? BlockQuote => _styles.Values.FirstOrDefault(s => s.Name == BlockQuoteName);
 
-    public TextStyle? CodeBlock => styles.Values.FirstOrDefault(s => s.Name == CodeBlockName);
+    public TextStyle? CodeBlock => _styles.Values.FirstOrDefault(s => s.Name == CodeBlockName);
 
     /// <summary>Character style; its paragraph codes do not matter.</summary>
-    public TextStyle? CodeSpan => styles.Values.FirstOrDefault(s => s.Name == CodeSpanName);
+    public TextStyle? CodeSpan => _styles.Values.FirstOrDefault(s => s.Name == CodeSpanName);
 
-    public TextStyle? Heading(int level) => styles.Values.FirstOrDefault(s => s.HeadingLevel == level);
+    public TextStyle? Heading(int level) => _styles.Values.FirstOrDefault(s => s.HeadingLevel == level);
 
     /// <summary>Meaning of the document's styles by their numbers in <c>content.styles</c>.</summary>
     public Func<int, StyleRole> Resolver(IReadOnlyList<string> ids) => n =>
-        n >= ids.Count ? StyleRole.Other : styles.GetValueOrDefault(ids[n])?.Name switch
+        n >= ids.Count ? StyleRole.Other : _styles.GetValueOrDefault(ids[n])?.Name switch
         {
             BlockQuoteName => StyleRole.Quote,
             CodeBlockName => StyleRole.Code,

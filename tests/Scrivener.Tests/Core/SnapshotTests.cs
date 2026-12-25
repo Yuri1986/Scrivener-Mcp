@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+
 using Scrivener.Core;
 using Scrivener.Tests.Infrastructure;
 
@@ -6,16 +7,16 @@ namespace Scrivener.Tests.Core;
 
 public sealed class SnapshotTests : IDisposable
 {
-    private readonly TestProject files = new();
+    private readonly TestProject _files = new();
 
-    public void Dispose() => files.Dispose();
+    public void Dispose() => _files.Dispose();
 
-    private string Folder(string id) => Path.Combine(files.DirectoryPath, "Snapshots", id + ".snapshots");
+    private string Folder(string id) => Path.Combine(_files.DirectoryPath, "Snapshots", id + ".snapshots");
 
     [Fact]
     public void Snapshots_AreListedFromOldest()
     {
-        var project = files.Open();
+        var project = _files.Open();
 
         Assert.Equal([TestProject.Scene1, TestProject.Scene2], project.SnapshotDocumentIds());
         Assert.Equal(
@@ -28,7 +29,7 @@ public sealed class SnapshotTests : IDisposable
     [Fact]
     public void SnapshotContent_MatchesScrivenersOwnIndex()
     {
-        var project = files.Open();
+        var project = _files.Open();
         var compared = 0;
         foreach (var id in project.SnapshotDocumentIds())
         {
@@ -52,14 +53,14 @@ public sealed class SnapshotTests : IDisposable
     [InlineData("../../Files/2026-12-21-22-22-05+0100")]
     [InlineData("")]
     public void FindSnapshot_RejectsUnknownId(string id) =>
-        Assert.Contains("list_snapshots", Assert.Throws<ScrivenerException>(() => files.Open().FindSnapshot(id)).Message, StringComparison.Ordinal);
+        Assert.Contains("list_snapshots", Assert.Throws<ScrivenerException>(() => _files.Open().FindSnapshot(id)).Message, StringComparison.Ordinal);
 
     [Fact]
     public void Snapshot_WithoutIndexOrFile_IsStillListed()
     {
         File.Delete(Path.Combine(Folder(TestProject.Scene2), "index.xml"));
         File.Delete(Path.Combine(Folder(TestProject.Scene1), "2026-12-21-22-22-05+0100.rtf"));
-        var project = files.Open();
+        var project = _files.Open();
 
         var unindexed = Assert.Single(project.Snapshots(TestProject.Scene2));
         Assert.Null(unindexed.Title);

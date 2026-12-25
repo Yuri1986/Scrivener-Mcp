@@ -1,86 +1,40 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Scrivener.Core.Project;
+
 using Scrivener.Core.Rtf;
 using Scrivener.Core.Text;
 
 namespace Scrivener.Wiki;
 
-/// <summary>Articles linked to documents of the project: the targets that Scrivener's internal links can lead to.</summary>
-public sealed class LinkedArticles
-{
-    // In RTF an image takes twice the space of its file, and every change of the document makes a backup.
-    private const long MaxImageBytes = 10 * 1024 * 1024;
-
-    private readonly ScrivenerProject project;
-    private readonly IWikiStore store;
-    private readonly Lazy<IReadOnlyList<string>> articles;
-    private readonly Lazy<IReadOnlyList<string>> images;
-    private readonly Dictionary<string, bool> readable = [];
-    private readonly Dictionary<string, string> documents = new(StringComparer.OrdinalIgnoreCase);
-
-    public LinkedArticles(ScrivenerProject project, IWikiStore store)
-    {
-        this.project = project;
-        this.store = store;
-        articles = new(store.List);
-        images = new(store.Images);
-        foreach (var item in project.Items())
-        {
-            if (project.Definitions.WikiPath(item) is { } path)
-            {
-                documents.TryAdd(path, item.Id);
-            }
-        }
-    }
-
-    public ArticleView View(string path, string body) => new(this, path, body);
-
-    /// <summary>UUID of the document the link leads to; <c>null</c> when the article is not in the project.</summary>
-    internal string? Document(WikiLink link, string from) =>
-        documents.Count > 0 && store.Dialect.Resolve(link, from, articles.Value) is { } path ? documents.GetValueOrDefault(path) : null;
-
-    /// <summary>Path of an image that can be embedded; <c>null</c> when it does not exist, is too large or is damaged.</summary>
-    internal string? ImagePath(WikiLink image, string from)
-    {
-        if (store.Dialect.ResolveImage(image, from, images.Value) is not { } path)
-        {
-            return null;
-        }
-
-        if (!readable.TryGetValue(path, out var isReadable))
-        {
-            readable[path] = isReadable = Image(path) is not null;
-        }
-
-        return isReadable ? path : null;
-    }
-
-    internal RtfImage? Image(string path) => store.ReadImage(path, MaxImageBytes) is { } content ? RtfImage.Read(content) : null;
-
-    internal string? Path(string documentId) => documents.FirstOrDefault(d => string.Equals(d.Value, documentId, StringComparison.OrdinalIgnoreCase)).Key;
-
-    internal IReadOnlyList<string> Paths => articles.Value;
-
-    internal IWikiDialect Dialect => store.Dialect;
-
-    internal StyleSheet Styles => project.Styles;
-}
-
 /// <summary>
 /// An article in a form convenient to read in Scrivener: internal links instead of wiki syntax, callout titles, ☐ and ☑, and bold
 /// headings for which the project has no style. Syntax that the document does not show is restored from the article file.
 /// </summary>
-public sealed partial class ArticleView(LinkedArticles linked, string path, string body) : IMarkdownView
+public sealed partial class ArticleView : IMarkdownView
 {
+    private readonly LinkedArticles _linked;
+    private readonly string _path;
+    private readonly string _body;
+
+    public ArticleView(LinkedArticles linked, string path, string body)
+    {
+        ArgumentNullException.ThrowIfNull(linked);
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(body);
+
+        _linked = linked;
+        _path = path;
+        _body = body;
+    }
+
     private sealed record Shown(string Source, string Text, string DocumentId);
 
     public string Show(string markdown)
     {
         // Links first, because code and comments must be recognized in the whole text. Lines stay in their places.
         var original = markdown.Split('\n');
-        var lines = linked.Dialect.ReplaceLinks(markdown, (link, source) => ShownLink(link, source)?.Text).Split('\n');
-        lines = linked.Dialect.ReplaceImages(string.Join('\n', lines), (image, _) => ShownImage(image)).Split('\n');
+        var lines = _linked.Dialect.ReplaceLinks(markdown, (link, source) => ShownLink(link, source)?.Text).Split('\n');
+        lines = _linked.Dialect.ReplaceImages(string.Join('\n', lines), (image, _) => ShownImage(image)).Split('\n');
         string? fence = null;
         var table = 0; // First line after the current table.
         for (var i = 0; i < lines.Length; i++)
@@ -105,7 +59,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
     public RtfImage? Image(string key)
     {
         var parts = key.Split('?');
-        return linked.Image(Uri.UnescapeDataString(parts[0])) is { } image
+        return _linked.Image(Uri.UnescapeDataString(parts[0])) is { } image
             ? image with { DisplayWidth = parts.Length > 1 && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var width) ? width : 0 }
             : null;
     }
@@ -119,7 +73,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
     /// </summary>
     public string RestoreMovedImages(string markdown)
     {
-        var missing = Images(body);
+        var missing = Images(_body);
         foreach (var present in Images(markdown))
         {
             missing.Remove(present);
@@ -151,7 +105,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
     private List<string> Images(string markdown)
     {
         var result = new List<string>();
-        linked.Dialect.ReplaceImages(markdown, (_, source) =>
+        _linked.Dialect.ReplaceImages(markdown, (_, source) =>
         {
             result.Add(source);
             return null;
@@ -167,7 +121,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
 
     private string? ShownImage(WikiLink image)
     {
-        if (linked.ImagePath(image, path) is not { } file)
+        if (_linked.ImagePath(image, _path) is not { } file)
         {
             return null;
         }
@@ -185,12 +139,9 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
             return $"> {Bold(title.Length > 0 ? title : DefaultTitle(callout))}";
         }
 
-        if (Heading().Match(line) is { Success: true } heading && !HasStyle(heading))
-        {
-            return $"{heading.Groups["indent"].Value}{Bold(heading.Groups["text"].Value)}";
-        }
-
-        return Task().Replace(line, m => $"{m.Groups["marker"].Value}{(m.Groups["box"].Value == " " ? "☐" : "☑")}");
+        return Heading().Match(line) is { Success: true } heading && !HasStyle(heading)
+            ? $"{heading.Groups["indent"].Value}{Bold(heading.Groups["text"].Value)}"
+            : Task().Replace(line, m => $"{m.Groups["marker"].Value}{(m.Groups["box"].Value == " " ? "☐" : "☑")}");
     }
 
     /// <summary>Italics at the edge would merge with the bold markers, so they are dropped then.</summary>
@@ -200,7 +151,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         return $"**{(plain is ['*', ..] or [.., '*'] ? plain.Replace("*", "", StringComparison.Ordinal) : plain)}**";
     }
 
-    private bool HasStyle(Match heading) => linked.Styles.Heading(heading.Groups["marks"].Length) is not null;
+    private bool HasStyle(Match heading) => _linked.Styles.Heading(heading.Groups["marks"].Length) is not null;
 
     /// <summary>Title that wiki tools show when the author did not give one: the name of the kind, capitalized.</summary>
     private static string DefaultTitle(Match callout)
@@ -213,7 +164,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
     {
         // The article name alone, without the folder, is more readable than the link target.
         var text = link.Text == link.Target ? Escape(NameOf(link.Target)) : link.Text;
-        return text.Trim().Length > 0 && linked.Document(link, path) is { } id ? new Shown(source, $"[{text}](scrivlnk://{id})", id) : null;
+        return text.Trim().Length > 0 && _linked.Document(link, _path) is { } id ? new Shown(source, $"[{text}](scrivlnk://{id})", id) : null;
     }
 
     private List<Shown> Links(string? markdown)
@@ -221,7 +172,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         var result = new List<Shown>();
         if (markdown is not null)
         {
-            linked.Dialect.ReplaceLinks(markdown, (link, source) =>
+            _linked.Dialect.ReplaceLinks(markdown, (link, source) =>
             {
                 if (ShownLink(link, source) is { } shown)
                 {
@@ -247,7 +198,7 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
         }
 
         var near = Links(original);
-        var all = Links(body);
+        var all = Links(_body);
         // In a table cell the | between the target and the text of a link needs a backslash.
         var isRow = text.StartsWith('|');
         return InternalLink().Replace(text, match => isRow ? Pipe().Replace(Source(match), @"\|") : Source(match));
@@ -270,10 +221,10 @@ public sealed partial class ArticleView(LinkedArticles linked, string path, stri
             if (Find(near, false) is { } relabeled)
             {
                 near.Remove(relabeled);
-                return linked.Dialect.WithText(relabeled.Source, Plain(label));
+                return _linked.Dialect.WithText(relabeled.Source, Plain(label));
             }
 
-            return linked.Path(id) is { } target ? linked.Dialect.Write(target, Plain(label), path, linked.Paths) : match.Value;
+            return _linked.Path(id) is { } target ? _linked.Dialect.Write(target, Plain(label), _path, _linked.Paths) : match.Value;
 
             Shown? Find(List<Shown> links, bool sameText) => links.Find(l =>
                 string.Equals(l.DocumentId, id, StringComparison.OrdinalIgnoreCase) && (!sameText || Plain(TextOf(l)) == Plain(label)));

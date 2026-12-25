@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+
 using Scrivener.Core.Configuration;
 
 namespace Scrivener.Tests.Mcp;

@@ -1,7 +1,10 @@
 using System.ComponentModel;
 using System.Text;
+
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol.Server;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
 using Scrivener.Core.Model;
@@ -12,16 +15,28 @@ namespace Scrivener.Mcp.Tools;
 
 /// <summary>Labels, statuses, keywords, custom fields and the outline.</summary>
 [McpServerToolType]
-public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions> options)
+public sealed class MetadataTools
 {
+    private readonly ProjectSession _session;
+    private readonly IOptions<ServerOptions> _options;
+
+    public MetadataTools(ProjectSession session, IOptions<ServerOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _session = session;
+        _options = options;
+    }
+
     [McpServerTool(Name = "get_metadata", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Document metadata: label, status, keywords, custom fields, inclusion in compile, dates, synopsis.")]
     public DocumentMetadata GetMetadata([Description("UUID, title or path")] string document) =>
-        session.Use(project => Describe(project, project.Find(document)));
+        _session.Use(project => Describe(project, project.Find(document)));
 
     [McpServerTool(Name = "list_metadata_definitions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Labels, statuses, keywords and custom fields defined in the project.")]
-    public MetadataDefinitions ListMetadataDefinitions() => session.Use(project =>
+    public MetadataDefinitions ListMetadataDefinitions() => _session.Use(project =>
     {
         var d = project.Definitions;
         return new MetadataDefinitions(
@@ -38,7 +53,7 @@ public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions
         [Description("Status name")] string? status = null,
         [Description("Keyword")] string? keyword = null,
         [Description("Name of a custom field; without customValue = the field has any value")] string? customField = null,
-        [Description("Value of the custom field")] string? customValue = null) => session.Use<IReadOnlyList<DocumentMetadata>>(project =>
+        [Description("Value of the custom field")] string? customValue = null) => _session.Use<IReadOnlyList<DocumentMetadata>>(project =>
     {
         if (label is null && status is null && keyword is null && customField is null)
         {
@@ -66,7 +81,7 @@ public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions
     public string ExportOutline(
         [Description("markdown or csv")] string format = "markdown",
         [Description("draft (default), research, all, or the UUID, title or path of a folder")] string scope = "draft",
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var csv = format.Trim().ToUpperInvariant() switch
         {
@@ -101,7 +116,7 @@ public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions
             }
         }
 
-        return Paging.Page(text.ToString().TrimEnd(), page, options.Value.MaxResultChars);
+        return Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
     });
 
     private static DocumentMetadata Describe(ScrivenerProject project, BinderItem item) => new(
@@ -120,21 +135,3 @@ public sealed class MetadataTools(ProjectSession session, IOptions<ServerOptions
 
     private static bool Same(string? a, string b) => string.Equals(a?.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 }
-
-public sealed record DocumentMetadata(
-    string Id,
-    string Path,
-    string Type,
-    string? Label,
-    string? Status,
-    IReadOnlyList<string> Keywords,
-    IReadOnlyDictionary<string, string> CustomMetadata,
-    bool IncludeInCompile,
-    string? Created,
-    string? Modified,
-    string Synopsis);
-
-public sealed record CustomField(string Title, string Type, IReadOnlyList<string> Options);
-
-public sealed record MetadataDefinitions(
-    IReadOnlyList<string> Labels, IReadOnlyList<string> Statuses, IReadOnlyList<string> Keywords, IReadOnlyList<CustomField> CustomFields);

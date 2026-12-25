@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Text;
+
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol.Server;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
-using Scrivener.Core.Writing;
 using Scrivener.Mcp.Hosting;
 using Scrivener.Wiki;
 
@@ -12,10 +14,34 @@ namespace Scrivener.Mcp.Tools;
 
 /// <summary>Exchange of articles between the wiki and the project.</summary>
 [McpServerToolType]
-public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiReminder reminder, IOptions<ServerOptions> options)
+public sealed class WikiExchangeTools
 {
     private const string Requirements = " Requires AllowWrites=true and the project closed in Scrivener. Can be undone with undo_last_change.";
     private const string DocumentDescription = "UUID, title or path in the binder";
+
+    private readonly ProjectSession _session;
+    private readonly WikiSession _wiki;
+    private readonly WikiExchange _exchange;
+    private readonly WikiSync _sync;
+    private readonly WikiReminder _reminder;
+    private readonly IOptions<ServerOptions> _options;
+
+    public WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiReminder reminder, IOptions<ServerOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(wiki);
+        ArgumentNullException.ThrowIfNull(exchange);
+        ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(reminder);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _session = session;
+        _wiki = wiki;
+        _exchange = exchange;
+        _sync = sync;
+        _reminder = reminder;
+        _options = options;
+    }
 
     [McpServerTool(Name = "import_from_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a document in the project from a wiki article (in the WikiFolderTitle folder) and links it to the article. " +
@@ -25,9 +51,9 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
         [Description("Subfolder in the wiki folder of the binder: UUID, title or path. An unknown title creates a subfolder")] string? parent = null) =>
         Use((project, store) =>
         {
-            var result = ImportSummary.From(exchange.Import(project, store, wikiPath, parent));
+            var result = ImportSummary.From(_exchange.Import(project, store, wikiPath, parent));
             // The new article may be a link target in documents imported earlier.
-            return result with { Reminder = reminder.Pending(project) };
+            return result with { Reminder = _reminder.Pending(project) };
         });
 
     [McpServerTool(Name = "export_to_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
@@ -35,12 +61,12 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
     public ExportResult Export(
         [Description(DocumentDescription)] string document,
         [Description("Path of the new article; empty = the document title in the main wiki directory")] string? wikiPath = null) =>
-        Use((project, store) => exchange.Export(project, store, document, wikiPath));
+        Use((project, store) => _exchange.Export(project, store, document, wikiPath));
 
     [McpServerTool(Name = "unlink", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes the link between a document and its wiki article. The content stays on both sides." + Requirements)]
     public ExportResult Unlink([Description(DocumentDescription)] string document) =>
-        Use((project, store) => exchange.Unlink(project, store, document));
+        Use((project, store) => _exchange.Unlink(project, store, document));
 
     [McpServerTool(Name = "link_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("State of the links to the wiki: in sync, to pull (the wiki changed), to push deliberately (Scrivener changed), conflict, broken.")]
@@ -49,7 +75,7 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
         [Description("Article path, instead of a document")] string? wikiPath = null,
         [Description("Page number of the result, from 1")] int page = 1) => Use((project, store) =>
     {
-        var pairs = sync.Status(project, store, document, wikiPath);
+        var pairs = _sync.Status(project, store, document, wikiPath);
         var text = new StringBuilder($"Links: {pairs.Count}\n");
         foreach (var group in pairs.GroupBy(p => p.State).OrderByDescending(g => g.Key))
         {
@@ -63,7 +89,7 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
             }).Append('\n').AppendJoin("", group.Select(p => $"- {p.Document} ↔ {p.WikiPath}{(p.Detail.Length > 0 ? $" — {p.Detail}" : "")}\n"));
         }
 
-        return Paging.Page(text.ToString().TrimEnd(), page, options.Value.MaxResultChars);
+        return Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
     });
 
     [McpServerTool(Name = "pull_from_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -81,16 +107,16 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
 
         if (!all)
         {
-            return Describe(sync.Pull(project, store, document!, force));
+            return Describe(_sync.Pull(project, store, document!, force));
         }
 
         var text = new StringBuilder();
-        foreach (var pair in sync.Status(project, store, null, null).Where(p => p.State is LinkState.Pull or LinkState.Conflict || p.IsOutdated))
+        foreach (var pair in _sync.Status(project, store, null, null).Where(p => p.State is LinkState.Pull or LinkState.Conflict || p.IsOutdated))
         {
             string outcome;
             try
             {
-                outcome = sync.Pull(project, store, pair.DocumentId!, false).Outcome;
+                outcome = _sync.Pull(project, store, pair.DocumentId!, false).Outcome;
             }
             catch (ScrivenerException e)
             {
@@ -114,25 +140,20 @@ public sealed class WikiExchangeTools(ProjectSession session, WikiSession wiki, 
         [Description("Page number of the preview, from 1")] int page = 1) =>
         Use((project, store) =>
         {
-            var result = sync.Push(project, store, document, confirm, force);
-            return confirm ? Describe(result) : Paging.Page(Text(result), page, options.Value.MaxResultChars);
+            var result = _sync.Push(project, store, document, confirm, force);
+            return confirm ? Describe(result) : Paging.Page(Text(result), page, _options.Value.MaxResultChars);
         });
 
     private string Describe(SyncResult result) => Shortened(Text(result));
 
     /// <summary>The result of a write has no pages: asking for the next one would repeat the write.</summary>
-    private string Shortened(string text) => text.Length <= options.Value.MaxResultChars
+    private string Shortened(string text) => text.Length <= _options.Value.MaxResultChars
         ? text
-        : text[..options.Value.MaxResultChars] + "\n… (shortened; the whole text is in the change journal)";
+        : text[.._options.Value.MaxResultChars] + "\n… (shortened; the whole text is in the change journal)";
 
     private static string Text(SyncResult result) =>
         $"{result.Document} ↔ {result.WikiPath}\n{result.Outcome}" + (result.Difference.Length > 0 ? $"\n\nChanges in the article:\n{result.Difference}" : "");
 
     private T Use<T>(Func<Core.Project.ScrivenerProject, IWikiStore, T> operation) =>
-        wiki.Use(store => session.Use(project => operation(project, store)));
-}
-
-public sealed record ImportSummary(string Id, string Document, IReadOnlyList<string> CreatedFolders, IReadOnlyList<string> CreatedKeywords, string? Reminder = null)
-{
-    public static ImportSummary From(PageResult r) => new(r.Id, r.Document, r.CreatedFolders, r.CreatedKeywords);
+        _wiki.Use(store => _session.Use(project => operation(project, store)));
 }

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
 using Scrivener.Core.Model;
@@ -13,21 +14,33 @@ namespace Scrivener.Core.Writing;
 /// The only place that decides whether a write is allowed. It judges the finished set of file changes, not what a tool declares,
 /// so a bug in a tool is not enough to violate the manuscript. The default answer is a refusal.
 /// </summary>
-public sealed partial class WritePolicy(ServerOptions options, ProjectAccess access)
+public sealed partial class WritePolicy
 {
+    private readonly ServerOptions _options;
+    private readonly ProjectAccess _access;
+
+    public WritePolicy(ServerOptions options, ProjectAccess access)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(access);
+
+        _options = options;
+        _access = access;
+    }
+
     /// <summary>Part of a file name that identifies a conflict copy.</summary>
     public const string ConflictMark = ".conflict-";
 
     /// <summary>Preconditions of every write: writes enabled, a known format, a closed project in an allowed directory.</summary>
     public void DemandWritable(string projectDirectory)
     {
-        if (!options.AllowWrites)
+        if (!_options.AllowWrites)
         {
             throw Denied("writes are disabled (AllowWrites=false in the server configuration)");
         }
 
-        access.Authorize(projectDirectory);
-        switch (access.GetOpenState(projectDirectory))
+        _access.Authorize(projectDirectory);
+        switch (_access.GetOpenState(projectDirectory))
         {
             case OpenState.Open:
                 throw Denied("the project is open in Scrivener. Close it and try again");
@@ -72,12 +85,12 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
     /// <summary>Only exchange operations change articles, and the manuscript never goes to the wiki.</summary>
     private void DemandArticle(WriteOperation operation, string documentId, FileChange change, ScrivxContent after)
     {
-        if (string.IsNullOrWhiteSpace(options.WikiRoot))
+        if (string.IsNullOrWhiteSpace(_options.WikiRoot))
         {
             throw Denied("WikiRoot is not configured");
         }
 
-        WikiPaths.Locate(options.WikiRoot, change.Path[WikiPaths.Prefix.Length..]);
+        WikiPaths.Locate(_options.WikiRoot, change.Path[WikiPaths.Prefix.Length..]);
         if (change.After is null)
         {
             throw Denied("the server does not delete wiki articles");
@@ -214,7 +227,7 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
                 && item.Children.All(c => !known.Contains(c.Id));
             if (!allowed)
             {
-                throw Denied($"new items may be created only in the folder “{TargetFolder(operation) ?? options.InboxFolderTitle}” (“{item.Title}”)");
+                throw Denied($"new items may be created only in the folder “{TargetFolder(operation) ?? _options.InboxFolderTitle}” (“{item.Title}”)");
             }
 
             foreach (var child in item.Children)
@@ -252,8 +265,8 @@ public sealed partial class WritePolicy(ServerOptions options, ProjectAccess acc
 
     private string? TargetFolder(WriteOperation operation) => operation switch
     {
-        WriteOperation.CreatePage or WriteOperation.UpdatePage => options.InboxFolderTitle,
-        WriteOperation.ImportFromWiki or WriteOperation.PullFromWiki => options.WikiFolderTitle,
+        WriteOperation.CreatePage or WriteOperation.UpdatePage => _options.InboxFolderTitle,
+        WriteOperation.ImportFromWiki or WriteOperation.PullFromWiki => _options.WikiFolderTitle,
         _ => null,
     };
 
