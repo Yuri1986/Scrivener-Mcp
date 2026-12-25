@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 
 using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
@@ -20,12 +19,21 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
     private sealed record Source(string Rendered, int Start, int End, MarkdownLineKind Kind);
 
     private readonly IRtfDocumentReader _rtf;
+    private readonly IMarkdownParser _markdown;
+    private readonly ITextDiff _diff;
+    private readonly IRtfWriter _writer;
 
-    public MarkdownMerge(IRtfDocumentReader rtf)
+    public MarkdownMerge(IRtfDocumentReader rtf, IMarkdownParser markdown, ITextDiff diff, IRtfWriter writer)
     {
         ArgumentNullException.ThrowIfNull(rtf);
+        ArgumentNullException.ThrowIfNull(markdown);
+        ArgumentNullException.ThrowIfNull(diff);
+        ArgumentNullException.ThrowIfNull(writer);
 
         _rtf = rtf;
+        _markdown = markdown;
+        _diff = diff;
+        _writer = writer;
     }
 
     public string Apply(
@@ -36,7 +44,7 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
         var shown = Shown(target, view, styles);
         var source = Paragraphs(markdown, view, styles);
         var newLine = markdown.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var pieces = TextDiff.Compare([.. source.Select(s => PolishMarkers.ToEnglish(s.Rendered))], [.. shown.Select(PolishMarkers.ToEnglish)]);
+        var pieces = _diff.Compare([.. source.Select(s => PolishMarkers.ToEnglish(s.Rendered))], [.. shown.Select(PolishMarkers.ToEnglish)]);
 
         var output = new StringBuilder(source.Count > 0 ? markdown[..source[0].Start] : "");
         MarkdownLine? previous = null;
@@ -133,17 +141,17 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
         }
     }
 
-    public string? FenceOf(string line) => MarkdownParser.FenceOf(line);
+    public string? FenceOf(string line) => CodeFence.Parse(line)?.Marker;
 
     public int TableLength(IReadOnlyList<string> lines, int start) =>
-        MarkdownParser.TableLength(i => start + i < lines.Count ? lines[start + i] : null);
+        _markdown.TableLength(i => start + i < lines.Count ? lines[start + i] : null);
 
     /// <summary>Code block with the language and fence from the file, unless the new code would close it.</summary>
     private static string WithFence(string original, string text)
     {
         var old = original.ReplaceLineEndings("\n").Split('\n');
         var lines = text.Split('\n');
-        return MarkdownParser.FenceOf(old[0]) is { } fence && !lines[1..^1].Any(l => l.Trim() == fence)
+        return CodeFence.Parse(old[0]) is { Marker: var fence } && !lines[1..^1].Any(l => l.Trim() == fence)
             ? string.Join('\n', [old[0], .. lines[1..^1], fence])
             : text;
     }
@@ -182,16 +190,16 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
 
     public RtfDocument Render(string markdown, StyleSheet styles)
     {
-        var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, styles, _ => RtfImage.Placeholder);
-        var ids = used is null ? [] : StyleSheet.ParseIds(used);
-        return _rtf.Read(rtf, styles.Resolver(ids));
+        var written = _writer.FromMarkdown(markdown, null, styles, _ => RtfImage.Placeholder);
+        var ids = written.Styles is null ? [] : StyleSheet.ParseIds(written.Styles);
+        return _rtf.Read(written.Rtf, styles.Resolver(ids));
     }
 
     /// <summary>Non-empty source paragraphs. What lies between them (empty lines, a lone <c>&gt;</c>) is spacing.</summary>
     private List<Source> Paragraphs(string markdown, IMarkdownView? view, StyleSheet styles)
     {
         var visible = view?.Show(markdown.ReplaceLineEndings("\n")) ?? markdown;
-        var blocks = MarkdownParser.Parse(visible, styles);
+        var blocks = _markdown.Parse(visible, styles);
         var lines = LineRanges(markdown);
         var result = new List<Source>();
         var rendered = Render(visible, styles).MarkdownLines();

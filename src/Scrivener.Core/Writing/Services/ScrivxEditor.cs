@@ -2,12 +2,13 @@ using System.Globalization;
 using System.Xml.Linq;
 
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Writing.Abstractions;
 
 
 namespace Scrivener.Core.Writing.Services;
 
 /// <summary>
-/// Edits <c>.scrivx</c>. Because it is written by <see cref="ScrivenerXml"/>, only the lines concerned by the operation change in the file.
+/// Edits <c>.scrivx</c>. Because it is written by <see cref="IScrivenerXml"/>, only the lines concerned by the operation change in the file.
 /// </summary>
 internal sealed class ScrivxEditor
 {
@@ -17,9 +18,14 @@ internal sealed class ScrivxEditor
         "0.709804 0.949020 0.760784", "0.949020 0.929412 0.690196", "1.000000 0.831373 0.709804", "1.000000 0.760784 0.780392",
     ];
 
+    private readonly IScrivenerXml _format;
     private readonly XDocument _xml;
 
-    public ScrivxEditor(byte[] content) => _xml = ScrivenerXml.Load(content);
+    public ScrivxEditor(byte[] content, IScrivenerXml format)
+    {
+        _format = format;
+        _xml = format.Load(content);
+    }
 
     private XElement Project => _xml.Root!;
 
@@ -180,7 +186,7 @@ internal sealed class ScrivxEditor
         Project.SetAttributeValue("ModID", Guid.NewGuid().ToString("D").ToUpperInvariant());
     }
 
-    public byte[] ToBytes() => ScrivenerXml.ToBytes(_xml);
+    public byte[] ToBytes() => _format.ToBytes(_xml);
 
     private XElement Item(string id) => Project.Element("Binder")!.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == id);
 

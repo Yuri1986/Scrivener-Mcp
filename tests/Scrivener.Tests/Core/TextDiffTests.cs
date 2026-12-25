@@ -1,4 +1,4 @@
-using Scrivener.Core.Text.Services;
+using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
 
@@ -15,7 +15,7 @@ public sealed class TextDiffTests
     [InlineData("a\nb\nc\nd\ne\nf", "a\nb\nc\nd\ne\nnew", "  … unchanged paragraphs: 4\n  e\n- f\n+ new")]
     [InlineData("x\nb\nc\nd\nx", "b\nc\nd\ny", "- x\n  b\n  … unchanged paragraphs: 1\n  d\n- x\n+ y")]
     public void Render_ShowsWhatChanged(string before, string after, string expected) =>
-        Assert.Equal(expected, TextDiff.Render(before, after));
+        Assert.Equal(expected, TestParts.Diff.Render(before, after));
 
     /// <summary>Both versions can be recreated from a result without hidden paragraphs, so no change is lost.</summary>
     [Fact]
@@ -27,7 +27,7 @@ public sealed class TextDiffTests
         {
             string Text() => string.Join(' ', Enumerable.Range(0, random.Next(12)).Select(_ => words[random.Next(words.Length)]));
             var (before, after) = (Text(), Text());
-            var diff = TextDiff.Render(before, after);
+            var diff = TestParts.Diff.Render(before, after);
             if (diff.Contains("… unchanged", StringComparison.Ordinal) || before == after)
             {
                 continue;
@@ -49,7 +49,7 @@ public sealed class TextDiffTests
         var before = string.Join('\n', Enumerable.Range(0, 5000).Select(i => $"old {i}"));
         var after = string.Join('\n', Enumerable.Range(0, 5000).Select(i => $"new {i}"));
 
-        var lines = TextDiff.Render(before, after).Split('\n');
+        var lines = TestParts.Diff.Render(before, after).Split('\n');
 
         Assert.Equal(10_000, lines.Length);
         Assert.Equal("- old 0", lines[0]);

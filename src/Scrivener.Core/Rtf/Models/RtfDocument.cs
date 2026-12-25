@@ -1,7 +1,7 @@
 using System.Text;
 
 using Scrivener.Core.Rtf.Services;
-using Scrivener.Core.Text.Services;
+using Scrivener.Core.Text.Models;
 
 
 namespace Scrivener.Core.Rtf.Models;
@@ -166,7 +166,7 @@ public sealed partial class RtfDocument
             return Paragraphs.Skip(start).Take(end - start).Any(p => p.Text.Length > 0) ? end : start;
         }
 
-        if (Paragraphs[start] is { ListMarker: null, IsQuote: false, HeadingLevel: 0 } && MarkdownParser.FenceOf(Paragraphs[start].Text) is { } fence)
+        if (Paragraphs[start] is { ListMarker: null, IsQuote: false, HeadingLevel: 0 } && CodeFence.Parse(Paragraphs[start].Text) is { Marker: var fence })
         {
             for (var i = start + 1; i < Paragraphs.Count; i++)
             {

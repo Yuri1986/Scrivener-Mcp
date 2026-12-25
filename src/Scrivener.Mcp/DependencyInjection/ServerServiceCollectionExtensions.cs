@@ -31,6 +31,11 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ICodePages, CodePages>();
         services.AddSingleton<IRtfDocumentReader, RtfDocumentReader>();
         services.AddSingleton<ITextStatistics, TextStatistics>();
+        services.AddSingleton<IMarkdownParser, MarkdownParser>();
+        services.AddSingleton<ITextDiff, TextDiff>();
+        services.AddSingleton<IRtfWriter, RtfWriter>();
+        services.AddSingleton<IScrivenerXml, ScrivenerXml>();
+        services.AddSingleton<IDocsChecksum, DocsChecksum>();
         services.AddSingleton<IMarkdownMerge, MarkdownMerge>();
         services.AddSingleton<IXmlLoader, XmlLoader>();
         services.AddSingleton<ICommentsParser, CommentsParser>();

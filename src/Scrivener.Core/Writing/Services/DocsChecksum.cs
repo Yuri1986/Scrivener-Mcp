@@ -3,17 +3,18 @@ using System.Security.Cryptography;
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
 
 /// <summary>The <c>Files/Data/docs.checksum</c> file: sorted <c>UUID/file=sha1</c> lines (docs/FORMAT.md, 6).</summary>
-internal static class DocsChecksum
+public sealed class DocsChecksum : IDocsChecksum
 {
     public const string Path = "Files/Data/docs.checksum";
     private const string DataPrefix = "Files/Data/";
 
-    public static byte[] Update(byte[] current, IEnumerable<FileChange> changes)
+    public byte[] Update(byte[] current, IEnumerable<FileChange> changes)
     {
         var entries = Parse(current) ?? throw new ScrivenerException("The docs.checksum file has an unknown format, so writing is on hold.");
         foreach (var change in changes.Where(c => c.Path.StartsWith(DataPrefix, StringComparison.Ordinal)
@@ -35,7 +36,7 @@ internal static class DocsChecksum
     }
 
     /// <summary><c>UUID/file</c> → SHA-1 entries; <c>null</c> when the format is unknown.</summary>
-    public static SortedDictionary<string, string>? Parse(byte[] content)
+    public SortedDictionary<string, string>? Parse(byte[] content)
     {
         var entries = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var line in Encoding.UTF8.GetString(content).Split('\n', StringSplitOptions.RemoveEmptyEntries))
@@ -53,5 +54,5 @@ internal static class DocsChecksum
     }
 
     [SuppressMessage("Security", "CA5350", Justification = "Scrivener's format requires SHA-1; it is a checksum, not a security measure.")]
-    public static string Sha1(byte[] content) => Convert.ToHexStringLower(SHA1.HashData(content));
+    public string Sha1(byte[] content) => Convert.ToHexStringLower(SHA1.HashData(content));
 }

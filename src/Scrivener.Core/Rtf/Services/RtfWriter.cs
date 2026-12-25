@@ -2,28 +2,36 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
-using Scrivener.Core.Text.Services;
 
 
 namespace Scrivener.Core.Rtf.Services;
 
 /// <summary>Creates RTF laid out like Scrivener's (docs/FORMAT.md, 3.2) and appends to existing RTF, keeping its content byte for byte.</summary>
-internal static partial class RtfWriter
+public sealed partial class RtfWriter : IRtfWriter
 {
+    private readonly IMarkdownParser _markdown;
+
+    public RtfWriter(IMarkdownParser markdown)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+
+        _markdown = markdown;
+    }
+
     private const string DefaultHeader =
         "{\\rtf1\\ansi\\ansicpg1252\\uc1\\deff0\n{\\fonttbl{\\f0\\fnil\\fcharset238\\fprq2 Calibri;}}\n" +
         "{\\colortbl;\\red0\\green0\\blue0;\\red255\\green255\\blue255;}\n\\paperw12240\\paperh15840\\margl1800\\margr1800\\margt1440\\margb1440\\f0\\fs24\\cf0\n";
 
-    /// <summary>Paragraph to append.</summary>
-    public readonly record struct Paragraph(string Text, bool Bold = false);
 
     /// <summary>
     /// Appends paragraphs at the end of a document. When there is no document, creates one with the header (fonts, colors, page)
-    /// copied from <paramref name="template"/>.
+    /// copied from <paramref name="headerSource"/>.
     /// </summary>
-    public static byte[] Append(byte[]? document, byte[]? template, IEnumerable<Paragraph> paragraphs)
+    public byte[] Append(byte[]? document, byte[]? headerSource, IEnumerable<PlainParagraph> paragraphs)
     {
         // Latin1 maps bytes to characters one to one, so it does not change the existing content.
         var existing = document is null ? null : Encoding.Latin1.GetString(document).TrimEnd();
@@ -32,7 +40,7 @@ internal static partial class RtfWriter
             throw new InvalidDataException("The RTF does not end with a closed group.");
         }
 
-        var header = Header(existing) ?? Header(template is null ? null : Encoding.Latin1.GetString(template)) ?? DefaultHeader;
+        var header = Header(existing) ?? Header(headerSource is null ? null : Encoding.Latin1.GetString(headerSource)) ?? DefaultHeader;
         var size = FontSize().Match(header) is { Success: true } match ? match.Value : "";
         var text = new StringBuilder(existing is null ? header : existing[..^1]);
         var first = existing is null;
@@ -47,14 +55,14 @@ internal static partial class RtfWriter
     }
 
     /// <summary>
-    /// Turns Markdown into a new document with the header copied from <paramref name="template"/>.
+    /// Turns Markdown into a new document with the header copied from <paramref name="headerSource"/>.
     /// <c>Styles</c> is the content of <c>content.styles</c>, or <c>null</c> when the document uses no styles.
     /// </summary>
-    public static (byte[] Rtf, byte[]? Styles) FromMarkdown(string markdown, byte[]? template, StyleSheet sheet, Func<string, RtfImage?>? images = null)
+    public MarkdownRtf FromMarkdown(string markdown, byte[]? headerSource, StyleSheet sheet, Func<string, RtfImage?>? images = null)
     {
-        var blocks = MarkdownParser.Parse(markdown, sheet);
+        var blocks = _markdown.Parse(markdown, sheet);
         var header = WithoutGroup(WithoutGroup(
-            Header(template is null ? null : Encoding.Latin1.GetString(template)) ?? DefaultHeader, "{\\*\\listtable"), "{\\*\\listoverridetable");
+            Header(headerSource is null ? null : Encoding.Latin1.GetString(headerSource)) ?? DefaultHeader, "{\\*\\listtable"), "{\\*\\listoverridetable");
         var size = FontSize().Match(header) is { Success: true } match ? int.Parse(match.ValueSpan[3..], CultureInfo.InvariantCulture) : 24;
         var tables = ListTables(blocks, size);
         var spans = blocks.SelectMany(b => b.Runs.Concat(b.Cells.SelectMany(c => c))).Any(r => r.Style.Code);
@@ -104,7 +112,7 @@ internal static partial class RtfWriter
             else
             {
                 // When the project lacks the style, headings and quotes stay literal, with their markers.
-                var runs = block.Kind == BlockKind.Paragraph ? block.Runs : MarkdownParser.Inline(block.Source, sheet.CodeSpan is not null);
+                var runs = block.Kind == BlockKind.Paragraph ? block.Runs : _markdown.Inline(block.Source, sheet.CodeSpan is not null);
                 text.Append("\\pard\\plain \\sa120\\ltrch\\loch ");
                 AppendRuns(runs, size);
             }
@@ -117,7 +125,7 @@ internal static partial class RtfWriter
             text.Append("\n\\pard\\plain \\ltrch\\loch ");
         }
 
-        return (Encoding.Latin1.GetBytes(text.Append('}').ToString()), used.Count == 0 ? null : Encoding.ASCII.GetBytes(string.Join(',', used)));
+        return new MarkdownRtf(Encoding.Latin1.GetBytes(text.Append('}').ToString()), used.Count == 0 ? null : Encoding.ASCII.GetBytes(string.Join(',', used)));
 
         int StyleIndex(TextStyle style)
         {

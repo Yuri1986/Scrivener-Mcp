@@ -33,7 +33,7 @@ public sealed class SearchIndexTests : IDisposable
     public void ScrivenerFile_SurvivesReadAndWriteByteForByte()
     {
         var original = File.ReadAllBytes(IndexPath);
-        Assert.Equal(original, ScrivenerXml.ToBytes(ScrivenerXml.Load(original)));
+        Assert.Equal(original, TestParts.Xml.ToBytes(TestParts.Xml.Load(original)));
     }
 
     [Fact]

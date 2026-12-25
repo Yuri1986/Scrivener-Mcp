@@ -1,7 +1,6 @@
 using System.Text;
 
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Rtf.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
@@ -17,7 +16,7 @@ public sealed class MarkdownTests : IDisposable
 
     private string RoundTrip(string markdown, StyleSheet? sheet = null)
     {
-        var (rtf, used) = RtfWriter.FromMarkdown(markdown, null, sheet ?? _styles);
+        var (rtf, used) = TestParts.Writer.FromMarkdown(markdown, null, sheet ?? _styles);
         var ids = used is null ? [] : StyleSheet.ParseIds(used);
         return TestParts.Rtf.Read(rtf, _styles.Resolver(ids)).ToMarkdown();
     }
@@ -71,7 +70,7 @@ public sealed class MarkdownTests : IDisposable
         var scrivener = Encoding.Latin1.GetString(original);
 
         // The template already has its own lists, which must not be duplicated.
-        var (bytes, used) = RtfWriter.FromMarkdown("# Dawn Ś\n- a\n- b\n\nx\n1. c\n2. d\n\n> quote", original, _styles);
+        var (bytes, used) = TestParts.Writer.FromMarkdown("# Dawn Ś\n- a\n- b\n\nx\n1. c\n2. d\n\n> quote", original, _styles);
         var rtf = Encoding.Latin1.GetString(bytes);
 
         Assert.Equal(File.ReadAllText(Path.Combine(directory, "content.styles")), Encoding.ASCII.GetString(used!));

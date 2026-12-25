@@ -1,6 +1,6 @@
 namespace Scrivener.Core.Text.Models;
 
-internal enum DiffKind
+public enum DiffKind
 {
     Same,
     Removed,

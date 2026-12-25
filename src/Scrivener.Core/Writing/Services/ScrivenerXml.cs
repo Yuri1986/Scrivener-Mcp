@@ -2,19 +2,21 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 
+using Scrivener.Core.Writing.Abstractions;
+
 namespace Scrivener.Core.Writing.Services;
 
 /// <summary>XML laid out like Scrivener's: 4 spaces, LF, no BOM, <c>&amp;quot;</c> in text. Reading and writing without changes gives the same bytes.</summary>
-internal static class ScrivenerXml
+public sealed class ScrivenerXml : IScrivenerXml
 {
-    public static XDocument Load(byte[] content)
+    public XDocument Load(byte[] content)
     {
         using var stream = new MemoryStream(content);
         using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
         return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
     }
 
-    public static byte[] ToBytes(XDocument xml)
+    public byte[] ToBytes(XDocument xml)
     {
         var text = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         Write(text, xml.Root!, 0);

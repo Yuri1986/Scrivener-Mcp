@@ -4,6 +4,8 @@ using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Services;
+using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Writing.Services;
 
 namespace Scrivener.Tests.Infrastructure;
 
@@ -14,9 +16,19 @@ internal static class TestParts
 
     public static ITextStatistics Statistics { get; } = new TextStatistics();
 
-    public static IMarkdownMerge Merge { get; } = new MarkdownMerge(Rtf);
+    public static IMarkdownParser Markdown { get; } = new MarkdownParser();
 
-    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics);
+    public static ITextDiff Diff { get; } = new TextDiff();
+
+    public static IRtfWriter Writer { get; } = new RtfWriter(Markdown);
+
+    public static IScrivenerXml Xml { get; } = new ScrivenerXml();
+
+    public static IDocsChecksum Checksum { get; } = new DocsChecksum();
+
+    public static IMarkdownMerge Merge { get; } = new MarkdownMerge(Rtf, Markdown, Diff, Writer);
+
+    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum);
 
     public static IProjectLoader Loader { get; } = CreateLoader();
 
