@@ -1,0 +1,25 @@
+using Scrivener.Mcp.Hosting.Services;
+
+namespace Scrivener.Tests.Unit.Hosting.WhenPagingText;
+
+public sealed class ShouldReturnTheWholeText
+{
+    [Fact]
+    public void InParts()
+    {
+        var source = string.Concat(Enumerable.Range(0, 100).Select(i => $"line {i} 🙂🙂🙂\n"));
+        var pages = new List<string>();
+        for (var page = 1; ; page++)
+        {
+            var text = new Pager().Page(source, page, 300);
+            pages.Add(text[..text.IndexOf("\n\n---", StringComparison.Ordinal)] + "\n");
+            if (!text.Contains("Continued", StringComparison.Ordinal))
+            {
+                break;
+            }
+        }
+
+        Assert.Equal(source, string.Concat(pages));
+        Assert.Throws<ArgumentException>(() => new Pager().Page(source, 999, 300));
+    }
+}

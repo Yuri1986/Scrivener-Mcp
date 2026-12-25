@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- No tests here: the fixture copy, fakes and ready-made services shared by the test projects. -->
+  <PropertyGroup>
+    <RootNamespace>Scrivener.Tests.Common</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.extensibility.core" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Scrivener.Core\Scrivener.Core.csproj" />
+    <ProjectReference Include="..\..\src\Scrivener.Wiki\Scrivener.Wiki.csproj" />
+    <ProjectReference Include="..\..\src\Scrivener.Mcp\Scrivener.Mcp.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Fakes of the server's internal types stay internal. -->
+    <InternalsVisibleTo Include="Scrivener.Tests.Unit" />
+    <InternalsVisibleTo Include="Scrivener.Tests.Integration" />
+    <InternalsVisibleTo Include="Scrivener.Tests.E2E" />
+  </ItemGroup>
+</Project>

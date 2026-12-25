@@ -10,6 +10,9 @@
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Scrivener.Tests" />
+    <InternalsVisibleTo Include="Scrivener.Tests.Common" />
+    <InternalsVisibleTo Include="Scrivener.Tests.Unit" />
+    <InternalsVisibleTo Include="Scrivener.Tests.Integration" />
+    <InternalsVisibleTo Include="Scrivener.Tests.E2E" />
   </ItemGroup>
 </Project>
