@@ -4,16 +4,16 @@ namespace Scrivener.Tests.Core;
 
 public sealed class SharedFileTests : IDisposable
 {
-    private readonly string directory = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Zażółć gęślą " + Guid.NewGuid().ToString("N"));
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Zażółć gęślą " + Guid.NewGuid().ToString("N"));
 
-    public SharedFileTests() => Directory.CreateDirectory(directory);
+    public SharedFileTests() => Directory.CreateDirectory(_directory);
 
-    public void Dispose() => Directory.Delete(directory, recursive: true);
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
     public void ReadAllBytes_WhileAnotherWriterHoldsTheFile_Succeeds()
     {
-        var path = Path.Combine(directory, "Scene ą.rtf");
+        var path = Path.Combine(_directory, "Scene ą.rtf");
         File.WriteAllText(path, "{\\rtf1 test}");
 
         // Simulates Scrivener holding the file open for writing.

@@ -1,5 +1,7 @@
 using System.Text;
+
 using Microsoft.Extensions.Configuration;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
 

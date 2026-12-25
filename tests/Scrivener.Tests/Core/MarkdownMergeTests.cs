@@ -10,16 +10,16 @@ public sealed class MarkdownMergeTests : IDisposable
     private const string Source =
         "\n# Title ł #\nFirst paragraph.\nSecond line _in italics_.\n\n\n* star\n* second\n  continuation\n  * deep ę\n\n> quote\n>\n> second\n\n```\ncode\n\n  code 2\n```\n1) one\n1) two\n\nThe end.";
 
-    private readonly TestProject files = new();
-    private readonly StyleSheet styles;
+    private readonly TestProject _files = new();
+    private readonly StyleSheet _styles;
 
-    public MarkdownMergeTests() => styles = files.Open().Styles;
+    public MarkdownMergeTests() => _styles = _files.Open().Styles;
 
-    public void Dispose() => files.Dispose();
+    public void Dispose() => _files.Dispose();
 
     /// <summary>A document with the content <paramref name="edited"/> merged into <paramref name="source"/>.</summary>
     private string Merge(string source, string edited) =>
-        MarkdownMerge.Apply(source, MarkdownMerge.Render(edited, styles), new Dictionary<string, DocumentComment>(), styles);
+        MarkdownMerge.Apply(source, MarkdownMerge.Render(edited, _styles), new Dictionary<string, DocumentComment>(), _styles);
 
     [Theory]
     [InlineData("markdown")]
@@ -44,7 +44,7 @@ public sealed class MarkdownMergeTests : IDisposable
             var end = random.Next(3) == 0 ? "\r\n" : "\n";
             var source = string.Join(end, Enumerable.Range(0, random.Next(1, 14)).Select(_ => lines[random.Next(lines.Length)]));
             // An empty document has no paragraphs, so there is nothing to keep.
-            if (MarkdownMerge.Render(source, styles).ToMarkdown().Length > 0)
+            if (MarkdownMerge.Render(source, _styles).ToMarkdown().Length > 0)
             {
                 Assert.Equal(source, Merge(source, source));
             }
@@ -89,7 +89,7 @@ public sealed class MarkdownMergeTests : IDisposable
         }
 
         // The number and indentation of a list depend on the neighbors, so only the text with its formatting is compared.
-        List<string> Plain(string markdown) => [.. MarkdownMerge.Render(markdown, styles).Paragraphs
+        List<string> Plain(string markdown) => [.. MarkdownMerge.Render(markdown, _styles).Paragraphs
             .Select(p => string.Concat(p.Runs.Select(r => r.Style.Italic ? $"*{r.Text}*" : r.Text)).Trim() + (p.ListMarker is null ? "" : " list") + p.HeadingLevel + p.IsQuote)
             .Where(t => t is not ("0False" or "0True"))];
     }

@@ -1,6 +1,6 @@
 using System.Xml.Linq;
+
 using Scrivener.Core;
-using Scrivener.Core.Model;
 using Scrivener.Core.Text;
 using Scrivener.Tests.Infrastructure;
 
@@ -9,14 +9,14 @@ namespace Scrivener.Tests.Core;
 /// <summary>Tests on a real project from Scrivener 3.1.6 for Windows.</summary>
 public sealed class ScrivenerProjectTests : IDisposable
 {
-    private readonly TestProject files = new();
+    private readonly TestProject _files = new();
 
-    public void Dispose() => files.Dispose();
+    public void Dispose() => _files.Dispose();
 
     [Fact]
     public void Binder_HasStructureFromScrivener()
     {
-        var project = files.Open();
+        var project = _files.Open();
 
         Assert.Equal(["Szkic", "Badania", "Kosz"], project.Roots.Select(r => r.Title));
         Assert.True(project.Find(TestProject.Scene3A).IsInDraft);
@@ -28,29 +28,29 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void Open_OlderFormat_IsRefusedInsteadOfLookingEmpty()
     {
-        var data = Path.Combine(files.DirectoryPath, "Files", "Data");
-        Directory.CreateDirectory(Path.Combine(files.DirectoryPath, "Files", "Docs"));
-        files.Open(); // a leftover Docs folder next to Data does not matter
+        var data = Path.Combine(_files.DirectoryPath, "Files", "Data");
+        Directory.CreateDirectory(Path.Combine(_files.DirectoryPath, "Files", "Docs"));
+        _files.Open(); // a leftover Docs folder next to Data does not matter
 
         Directory.Delete(data, recursive: true);
 
-        Assert.Contains("older than Scrivener 3", Assert.Throws<ScrivenerException>(files.Open).Message, StringComparison.Ordinal);
+        Assert.Contains("older than Scrivener 3", Assert.Throws<ScrivenerException>(_files.Open).Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void Draft_IsRecognizedByTypeNotTitle()
     {
-        var xml = XDocument.Load(files.ScrivxPath);
+        var xml = XDocument.Load(_files.ScrivxPath);
         xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("Type") == "DraftFolder").Element("Title")!.Value = "Badania";
-        xml.Save(files.ScrivxPath);
+        xml.Save(_files.ScrivxPath);
 
-        Assert.True(files.Open().Find(TestProject.Scene1).IsInDraft);
+        Assert.True(_files.Open().Find(TestProject.Scene1).IsInDraft);
     }
 
     [Fact]
     public void Content_IsDecodedExactly()
     {
-        var project = files.Open();
+        var project = _files.Open();
         var text = project.ReadContent(project.Find(TestProject.Scene1)).PlainText;
 
         Assert.StartsWith("Zażółć gęślą jaźń. Ala wypłynęła żółtą łodzią z Przystani Żółw, a Wisłoka szumiała cicho.", text, StringComparison.Ordinal);
@@ -62,8 +62,8 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void ContentNotesAndSynopsis_MatchScrivenersOwnIndex()
     {
-        var project = files.Open();
-        var index = XDocument.Load(Path.Combine(files.DirectoryPath, "Files", "search.indexes"));
+        var project = _files.Open();
+        var index = XDocument.Load(Path.Combine(_files.DirectoryPath, "Files", "search.indexes"));
         var compared = 0;
         foreach (var entry in index.Descendants("Document"))
         {
@@ -83,7 +83,7 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void Markdown_HasFormattingLinksAndNotes()
     {
-        var project = files.Open();
+        var project = _files.Open();
         var scene1 = project.Find(TestProject.Scene1);
         var scene2 = project.Find(TestProject.Scene2);
         var scene3 = project.Find(TestProject.Scene3);
@@ -107,7 +107,7 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void Metadata_IsResolvedToNames()
     {
-        var project = files.Open();
+        var project = _files.Open();
         var d = project.Definitions;
         var scene1 = project.Find(TestProject.Scene1);
 
@@ -127,7 +127,7 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void WordCount_MatchesScrivener()
     {
-        var project = files.Open();
+        var project = _files.Open();
 
         // 56: the bar under the editor; 119: writing.history of 2026-12-21.
         Assert.Equal(56, project.CountWords(project.Find(TestProject.Scene1)));
@@ -137,12 +137,12 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void Changes_AreVisibleWithoutReopening()
     {
-        var project = files.Open();
+        var project = _files.Open();
         var scene = project.Find(TestProject.Scene1);
         Assert.StartsWith("Ala", project.ReadSynopsis(scene), StringComparison.Ordinal);
 
-        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "Changed źrenica");
-        File.WriteAllText(files.ScrivxPath, File.ReadAllText(files.ScrivxPath).Replace("Scena 1: Żółta łódź", "Scena 1: New title ł", StringComparison.Ordinal));
+        File.WriteAllText(_files.DataFile(TestProject.Scene1, "synopsis.txt"), "Changed źrenica");
+        File.WriteAllText(_files.ScrivxPath, File.ReadAllText(_files.ScrivxPath).Replace("Scena 1: Żółta łódź", "Scena 1: New title ł", StringComparison.Ordinal));
 
         Assert.Equal("Changed źrenica", project.ReadSynopsis(scene));
         Assert.Equal("Scena 1: New title ł", project.Find(TestProject.Scene1).Title);
@@ -151,8 +151,8 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void Find_UnknownAndAmbiguous_AreClearErrors()
     {
-        File.WriteAllText(files.ScrivxPath, File.ReadAllText(files.ScrivxPath).Replace("Scena 4: Pusta", "Scena 3a: Wspomnienie", StringComparison.Ordinal));
-        var project = files.Open();
+        File.WriteAllText(_files.ScrivxPath, File.ReadAllText(_files.ScrivxPath).Replace("Scena 4: Pusta", "Scena 3a: Wspomnienie", StringComparison.Ordinal));
+        var project = _files.Open();
 
         Assert.Contains("not found", Assert.Throws<ScrivenerException>(() => project.Find("missing")).Message, StringComparison.Ordinal);
         Assert.Contains(TestProject.Scene3A, Assert.Throws<ScrivenerException>(() => project.Find("scena 3A: wspomnienie")).Message, StringComparison.Ordinal);
@@ -161,9 +161,9 @@ public sealed class ScrivenerProjectTests : IDisposable
     [Fact]
     public void ItemIdOutsideGuidFormat_NeverBecomesPath()
     {
-        File.WriteAllText(Path.Combine(files.DirectoryPath, "synopsis.txt"), "outside Data");
-        File.WriteAllText(files.ScrivxPath, File.ReadAllText(files.ScrivxPath).Replace(TestProject.Scene3A, "../..", StringComparison.Ordinal));
-        var project = files.Open();
+        File.WriteAllText(Path.Combine(_files.DirectoryPath, "synopsis.txt"), "outside Data");
+        File.WriteAllText(_files.ScrivxPath, File.ReadAllText(_files.ScrivxPath).Replace(TestProject.Scene3A, "../..", StringComparison.Ordinal));
+        var project = _files.Open();
 
         Assert.Equal("", project.ReadSynopsis(project.Find("Scena 3a: Wspomnienie")));
     }
@@ -172,7 +172,7 @@ public sealed class ScrivenerProjectTests : IDisposable
     public void Reading_DoesNotChangeAnyFile()
     {
         var before = Hashes();
-        var project = files.Open();
+        var project = _files.Open();
         foreach (var item in project.Items(includeTrash: true))
         {
             _ = project.ReadContent(item).ToMarkdown(project.ReadComments(item)) + project.ReadNotes(item).PlainText + project.ReadSynopsis(item);
@@ -180,7 +180,7 @@ public sealed class ScrivenerProjectTests : IDisposable
 
         Assert.Equal(before, Hashes());
 
-        Dictionary<string, string> Hashes() => Directory.EnumerateFiles(files.DirectoryPath, "*", SearchOption.AllDirectories)
+        Dictionary<string, string> Hashes() => Directory.EnumerateFiles(_files.DirectoryPath, "*", SearchOption.AllDirectories)
             .ToDictionary(f => f, f => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f))));
     }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+
 using Scrivener.Core.Text;
 
 namespace Scrivener.Core.Rtf;
@@ -39,19 +40,19 @@ internal sealed class RtfReader
 
     private record struct State(Destination Destination, bool Bold, bool Italic, int Font, int UnicodeSkip, Field? Field, bool InResult);
 
-    private readonly Stack<State> stack = new();
-    private readonly Dictionary<int, int> fontCodePages = [];
-    private readonly List<RtfParagraph> paragraphs = [];
-    private readonly RunBuilder runs = new();
-    private readonly StringBuilder listMarker = new();
-    private readonly List<byte> pendingBytes = [];
-    private int listLevel;
-    private bool inRow;
-    private bool isLastRow;
-    private State state = new(Destination.Body, false, false, 0, 1, null, false);
-    private int ansiCodePage = 1252;
-    private int toSkip;
-    private bool ignorable;
+    private readonly Stack<State> _stack = new();
+    private readonly Dictionary<int, int> _fontCodePages = [];
+    private readonly List<RtfParagraph> _paragraphs = [];
+    private readonly RunBuilder _runs = new();
+    private readonly StringBuilder _listMarker = new();
+    private readonly List<byte> _pendingBytes = [];
+    private int _listLevel;
+    private bool _inRow;
+    private bool _isLastRow;
+    private State _state = new(Destination.Body, false, false, 0, 1, null, false);
+    private int _ansiCodePage = 1252;
+    private int _toSkip;
+    private bool _ignorable;
 
     private RtfReader() { }
 
@@ -64,7 +65,7 @@ internal sealed class RtfReader
 
         var reader = new RtfReader();
         reader.Run(rtf);
-        return reader.paragraphs;
+        return reader._paragraphs;
     }
 
     private void Run(ReadOnlySpan<byte> rtf)
@@ -77,20 +78,20 @@ internal sealed class RtfReader
             {
                 case '{':
                     FlushBytes();
-                    toSkip = 0;
-                    ignorable = false;
-                    stack.Push(state);
+                    _toSkip = 0;
+                    _ignorable = false;
+                    _stack.Push(_state);
                     break;
                 case '}':
                     FlushBytes();
-                    toSkip = 0;
-                    ignorable = false;
-                    if (stack.Count == 0)
+                    _toSkip = 0;
+                    _ignorable = false;
+                    if (_stack.Count == 0)
                     {
                         throw new InvalidDataException("Unbalanced brace in the RTF.");
                     }
 
-                    state = stack.Pop();
+                    _state = _stack.Pop();
                     break;
                 case '\\' when i < rtf.Length:
                     i = ReadControl(rtf, i);
@@ -104,7 +105,7 @@ internal sealed class RtfReader
         }
 
         FlushBytes();
-        if (stack.Count != 0)
+        if (_stack.Count != 0)
         {
             throw new InvalidDataException("The RTF is truncated (unclosed group).");
         }
@@ -134,7 +135,7 @@ internal sealed class RtfReader
                     AppendChar('\u2011');
                     break;
                 case '*':
-                    ignorable = true;
+                    _ignorable = true;
                     break;
                 case '\r' or '\n':
                     Control("par", null);
@@ -177,63 +178,63 @@ internal sealed class RtfReader
     private void Control(string word, int? parameter)
     {
         FlushBytes();
-        var isIgnorable = ignorable;
-        ignorable = false;
+        var isIgnorable = _ignorable;
+        _ignorable = false;
         var on = parameter != 0;
         switch (word)
         {
             case "u" when parameter is { } code:
-                toSkip = 0;
+                _toSkip = 0;
                 AppendChar(unchecked((char)code));
-                toSkip = state.UnicodeSkip;
+                _toSkip = _state.UnicodeSkip;
                 break;
             case "uc":
-                state.UnicodeSkip = parameter ?? 1;
+                _state.UnicodeSkip = parameter ?? 1;
                 break;
             case "ansicpg":
-                ansiCodePage = parameter ?? 1252;
+                _ansiCodePage = parameter ?? 1252;
                 break;
             case "b":
-                state.Bold = on;
+                _state.Bold = on;
                 break;
             case "i":
-                state.Italic = on;
+                _state.Italic = on;
                 break;
             case "plain":
-                state.Bold = state.Italic = false;
+                _state.Bold = _state.Italic = false;
                 break;
             case "f":
-                state.Font = parameter ?? 0;
+                _state.Font = parameter ?? 0;
                 break;
-            case "fcharset" when state.Destination == Destination.FontTable:
-                fontCodePages[state.Font] = CodePageOf(parameter ?? 0);
+            case "fcharset" when _state.Destination == Destination.FontTable:
+                _fontCodePages[_state.Font] = CodePageOf(parameter ?? 0);
                 break;
-            case "trowd" when state.Destination == Destination.Body:
+            case "trowd" when _state.Destination == Destination.Body:
                 // The row definition is repeated after the cells, already inside the row.
-                if (!inRow)
+                if (!_inRow)
                 {
-                    if (runs.Length > 0)
+                    if (_runs.Length > 0)
                     {
                         EndParagraph();
                     }
 
-                    inRow = true;
-                    isLastRow = false;
+                    _inRow = true;
+                    _isLastRow = false;
                 }
 
                 break;
             case "lastrow":
-                isLastRow = true;
+                _isLastRow = true;
                 break;
-            case "row" when state.Destination == Destination.Body:
+            case "row" when _state.Destination == Destination.Body:
                 EndParagraph();
-                inRow = false;
+                _inRow = false;
                 break;
-            case "par" when inRow:
+            case "par" when _inRow:
                 AppendChar(' ');
                 break;
             case "par" or "sect" or "page":
-                if (state.Destination == Destination.Body)
+                if (_state.Destination == Destination.Body)
                 {
                     EndParagraph();
                 }
@@ -247,7 +248,7 @@ internal sealed class RtfReader
                 break;
             case "tab":
                 // In a table row a tab separates cells.
-                AppendChar(inRow ? ' ' : '\t');
+                AppendChar(_inRow ? ' ' : '\t');
                 break;
             case "emdash":
                 AppendChar('—');
@@ -271,43 +272,43 @@ internal sealed class RtfReader
                 AppendChar('”');
                 break;
             case "field":
-                state.Field = new Field();
-                state.InResult = false;
+                _state.Field = new Field();
+                _state.InResult = false;
                 break;
             case "fldinst":
-                state.Destination = Destination.FieldInstruction;
+                _state.Destination = Destination.FieldInstruction;
                 break;
             case "fldrslt":
-                state.InResult = true;
+                _state.InResult = true;
                 break;
             case "listtext":
-                state.Destination = Destination.ListMarker;
+                _state.Destination = Destination.ListMarker;
                 break;
             case "ilvl":
-                listLevel = parameter ?? 0;
+                _listLevel = parameter ?? 0;
                 break;
             case "fonttbl":
-                state.Destination = Destination.FontTable;
+                _state.Destination = Destination.FontTable;
                 break;
             case "pict":
-                if (state.Destination == Destination.Body)
+                if (_state.Destination == Destination.Body)
                 {
                     FlushBytes();
-                    runs.Append(RtfDocument.ImageCharacter, default);
+                    _runs.Append(RtfDocument.ImageCharacter, default);
                 }
 
-                state.Destination = Destination.Skip;
+                _state.Destination = Destination.Skip;
                 break;
             case "shppict":
                 // A starred group, but with an image inside. Its nonshppict counterpart is the same image a second time.
                 break;
             case "colortbl" or "stylesheet" or "info" or "nonshppict" or "header" or "footer" or "listtable" or "listoverridetable":
-                state.Destination = Destination.Skip;
+                _state.Destination = Destination.Skip;
                 break;
             default:
                 if (isIgnorable)
                 {
-                    state.Destination = Destination.Skip;
+                    _state.Destination = Destination.Skip;
                 }
 
                 break;
@@ -316,25 +317,25 @@ internal sealed class RtfReader
 
     private void AppendByte(byte value)
     {
-        if (toSkip > 0)
+        if (_toSkip > 0)
         {
-            toSkip--;
+            _toSkip--;
             return;
         }
 
-        pendingBytes.Add(value);
+        _pendingBytes.Add(value);
     }
 
     private void FlushBytes()
     {
-        if (pendingBytes.Count == 0)
+        if (_pendingBytes.Count == 0)
         {
             return;
         }
 
-        var codePage = fontCodePages.GetValueOrDefault(state.Font, ansiCodePage);
-        var text = EncodingSetup.GetCodePage(codePage).GetString([.. pendingBytes]);
-        pendingBytes.Clear();
+        var codePage = _fontCodePages.GetValueOrDefault(_state.Font, _ansiCodePage);
+        var text = EncodingSetup.GetCodePage(codePage).GetString([.. _pendingBytes]);
+        _pendingBytes.Clear();
         foreach (var c in text)
         {
             Emit(c);
@@ -344,9 +345,9 @@ internal sealed class RtfReader
     private void AppendChar(char value)
     {
         FlushBytes();
-        if (toSkip > 0)
+        if (_toSkip > 0)
         {
-            toSkip--;
+            _toSkip--;
             return;
         }
 
@@ -355,26 +356,26 @@ internal sealed class RtfReader
 
     private void Emit(char value)
     {
-        if (state.Destination == Destination.FieldInstruction)
+        if (_state.Destination == Destination.FieldInstruction)
         {
-            state.Field?.Instruction.Append(value);
+            _state.Field?.Instruction.Append(value);
         }
-        else if (state.Destination == Destination.ListMarker)
+        else if (_state.Destination == Destination.ListMarker)
         {
-            listMarker.Append(value);
+            _listMarker.Append(value);
         }
-        else if (state.Destination == Destination.Body)
+        else if (_state.Destination == Destination.Body)
         {
-            var link = state.InResult ? state.Field?.Target : null;
-            runs.Append(value, new RtfStyle(state.Bold, state.Italic, link, Annotation: false));
+            var link = _state.InResult ? _state.Field?.Target : null;
+            _runs.Append(value, new RtfStyle(_state.Bold, _state.Italic, link, Annotation: false));
         }
     }
 
     private void EndParagraph()
     {
-        var marker = listMarker.ToString().Trim();
-        listMarker.Clear();
-        paragraphs.Add(new RtfParagraph(runs.Build()) { ListMarker = marker.Length > 0 ? marker : null, ListLevel = listLevel, IsRow = inRow, IsLastRow = inRow && isLastRow });
+        var marker = _listMarker.ToString().Trim();
+        _listMarker.Clear();
+        _paragraphs.Add(new RtfParagraph(_runs.Build()) { ListMarker = marker.Length > 0 ? marker : null, ListLevel = _listLevel, IsRow = _inRow, IsLastRow = _inRow && _isLastRow });
     }
 
     private int CodePageOf(int charset) => charset switch
@@ -393,6 +394,6 @@ internal sealed class RtfReader
         204 => 1251,
         222 => 874,
         238 => 1250,
-        _ => ansiCodePage,
+        _ => _ansiCodePage,
     };
 }

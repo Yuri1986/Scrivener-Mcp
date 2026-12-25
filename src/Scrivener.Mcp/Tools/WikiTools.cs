@@ -1,8 +1,11 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
+
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol.Server;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
 using Scrivener.Mcp.Hosting;
@@ -12,16 +15,31 @@ namespace Scrivener.Mcp.Tools;
 
 /// <summary>Reading the local wiki.</summary>
 [McpServerToolType]
-public sealed class WikiTools(WikiSession wiki, ProjectSession session, IOptions<ServerOptions> options)
+public sealed class WikiTools
 {
     private const string FolderDescription = "Folder in the wiki, e.g. Characters; empty = the whole wiki";
+
+    private readonly WikiSession _wiki;
+    private readonly ProjectSession _session;
+    private readonly IOptions<ServerOptions> _options;
+
+    public WikiTools(WikiSession wiki, ProjectSession session, IOptions<ServerOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(wiki);
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _wiki = wiki;
+        _session = session;
+        _options = options;
+    }
 
     [McpServerTool(Name = "wiki_list", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Articles in the wiki: path, title, tags, summary and link to a Scrivener document.")]
     public string List(
         [Description(FolderDescription)] string? folder = null,
         [Description("Only articles with this tag; “a” also covers “a/b”")] string? tag = null,
-        [Description("Page number of the result, from 1")] int page = 1) => wiki.Use(store =>
+        [Description("Page number of the result, from 1")] int page = 1) => _wiki.Use(store =>
     {
         var text = new StringBuilder();
         var wanted = tag?.Trim().TrimStart('#') ?? "";
@@ -60,7 +78,7 @@ public sealed class WikiTools(WikiSession wiki, ProjectSession session, IOptions
     [Description("A wiki article verbatim, including front matter, preceded by a list of its links to other articles.")]
     public string Read(
         [Description("Path relative to the wiki directory, e.g. Characters/Ala.md")] string path,
-        [Description("Page number of the result, from 1")] int page = 1) => wiki.Use(store =>
+        [Description("Page number of the result, from 1")] int page = 1) => _wiki.Use(store =>
     {
         var article = store.Read(path);
         var text = new StringBuilder($"Article: {article.Path}\n");
@@ -86,7 +104,7 @@ public sealed class WikiTools(WikiSession wiki, ProjectSession session, IOptions
         [Description("Text to search for")] string query,
         [Description(FolderDescription)] string? folder = null,
         [Description("Match case")] bool caseSensitive = false,
-        [Description("Page number of the result, from 1")] int page = 1) => wiki.Use(store =>
+        [Description("Page number of the result, from 1")] int page = 1) => _wiki.Use(store =>
     {
         var needle = query.Trim().Normalize(NormalizationForm.FormC);
         if (needle.Length == 0)
@@ -139,25 +157,16 @@ public sealed class WikiTools(WikiSession wiki, ProjectSession session, IOptions
 
     private string? DescribeLink(ScrivenerLink? link)
     {
-        if (link is null)
-        {
-            return null;
-        }
-
-        if (session.Current is not { } project)
-        {
-            return $"linked to document {link.DocumentId}";
-        }
-
-        if (!string.Equals(project.Identifier, link.Project, StringComparison.OrdinalIgnoreCase))
-        {
-            return "linked to another project";
-        }
-
-        return project.Items(includeTrash: true).FirstOrDefault(i => string.Equals(i.Id, link.DocumentId, StringComparison.OrdinalIgnoreCase)) is { } item
+        return link is null
+            ? null
+            : _session.Current is not { } project
+            ? $"linked to document {link.DocumentId}"
+            : !string.Equals(project.Identifier, link.Project, StringComparison.OrdinalIgnoreCase)
+            ? "linked to another project"
+            : project.Items(includeTrash: true).FirstOrDefault(i => string.Equals(i.Id, link.DocumentId, StringComparison.OrdinalIgnoreCase)) is { } item
             ? $"linked to “{item.Path}”"
             : $"linked to document {link.DocumentId}, which is not in the project";
     }
 
-    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, options.Value.MaxResultChars);
+    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
 }

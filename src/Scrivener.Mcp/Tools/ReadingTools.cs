@@ -1,8 +1,11 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
+
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol.Server;
+
 using Scrivener.Core;
 using Scrivener.Core.Configuration;
 using Scrivener.Core.Model;
@@ -14,10 +17,22 @@ namespace Scrivener.Mcp.Tools;
 
 /// <summary>Reading and searching text.</summary>
 [McpServerToolType]
-public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions> options)
+public sealed class ReadingTools
 {
     private const string ScopeDescription =
         "all = the whole project without the trash (default), draft = manuscript, research = research, or the UUID, title or path of a folder";
+
+    private readonly ProjectSession _session;
+    private readonly IOptions<ServerOptions> _options;
+
+    public ReadingTools(ProjectSession session, IOptions<ServerOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(options);
+
+        _session = session;
+        _options = options;
+    }
 
     [McpServerTool(Name = "read_document", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Content of one document as Markdown, with footnotes and comments.")]
@@ -25,7 +40,7 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
         [Description("UUID, title or path in the binder, e.g. Draft/Chapter 1/Scene 1")] string document,
         [Description("Include the synopsis")] bool includeSynopsis = false,
         [Description("Include the notes")] bool includeNotes = false,
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var text = new StringBuilder();
         AppendDocument(text, project, project.Find(document), "#", includeSynopsis, includeNotes);
@@ -36,7 +51,7 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
     [Description("A chapter or folder with all its documents, in binder order, as Markdown.")]
     public string ReadFolder(
         [Description("UUID, title or path of the folder")] string folder,
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var text = new StringBuilder();
         Append(project.Find(folder), 1);
@@ -59,7 +74,7 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
         [Description(ScopeDescription)] string scope = "all",
         [Description("Match case")] bool caseSensitive = false,
         [Description("How many paragraphs of context before and after a match")] int contextParagraphs = 0,
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var needle = Required(query, nameof(query)).Normalize(NormalizationForm.FormC);
         var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
@@ -105,7 +120,7 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
         [Description(ScopeDescription)] string scope = "all",
         [Description("Only this exact word, without endings")] bool wholeWord = false,
         [Description("Match case")] bool caseSensitive = false,
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var pattern = TextTools.MentionPattern(Required(term, nameof(term)), wholeWord, caseSensitive);
         var text = new StringBuilder();
@@ -130,7 +145,7 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
     [Description("Word counts of documents and their total. Counts like the bar under Scrivener's editor; the Statistics window gives slightly different values.")]
     public string WordCounts(
         [Description(ScopeDescription)] string scope = "draft",
-        [Description("Page number of the result, from 1")] int page = 1) => session.Use(project =>
+        [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
         var counts = InScope(project, scope).Select(i => (Item: i, Words: project.CountWords(i))).ToList();
         var text = new StringBuilder($"Total: {counts.Sum(c => c.Words)} words");
@@ -181,5 +196,5 @@ public sealed class ReadingTools(ProjectSession session, IOptions<ServerOptions>
     private static string Required(string value, string name) =>
         string.IsNullOrWhiteSpace(value) ? throw new ScrivenerException($"The parameter {name} must not be empty.") : value;
 
-    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, options.Value.MaxResultChars);
+    private string Page(StringBuilder text, int page) => Paging.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
 }

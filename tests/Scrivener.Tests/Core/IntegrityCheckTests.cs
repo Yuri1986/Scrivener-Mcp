@@ -1,5 +1,5 @@
 using System.Xml.Linq;
-using Scrivener.Core.Model;
+
 using Scrivener.Core.Project;
 using Scrivener.Tests.Infrastructure;
 
@@ -9,20 +9,20 @@ public sealed class IntegrityCheckTests : IDisposable
 {
     private const string Orphan = "0B6A8C1E-7F5B-4C67-9B0E-6B1C0D7F3A11";
 
-    private readonly TestProject files = new();
+    private readonly TestProject _files = new();
 
     public IntegrityCheckTests()
     {
         // Git does not store the empty directories that Scrivener creates for empty documents.
-        foreach (var item in files.Open().Items(includeTrash: true).Where(i => i.Parent is not null))
+        foreach (var item in _files.Open().Items(includeTrash: true).Where(i => i.Parent is not null))
         {
-            Directory.CreateDirectory(files.DataFile(item.Id, ""));
+            Directory.CreateDirectory(_files.DataFile(item.Id, ""));
         }
     }
 
-    public void Dispose() => files.Dispose();
+    public void Dispose() => _files.Dispose();
 
-    private IReadOnlyList<IntegrityProblem> Check() => IntegrityCheck.Run(files.Open());
+    private IReadOnlyList<IntegrityProblem> Check() => IntegrityCheck.Run(_files.Open());
 
     private void AssertProblem(ProblemSeverity severity, params string[] fragments)
     {
@@ -33,9 +33,9 @@ public sealed class IntegrityCheckTests : IDisposable
 
     private void EditBinder(Action<XDocument> edit)
     {
-        var xml = XDocument.Load(files.ScrivxPath);
+        var xml = XDocument.Load(_files.ScrivxPath);
         edit(xml);
-        xml.Save(files.ScrivxPath);
+        xml.Save(_files.ScrivxPath);
     }
 
     private static XElement Element(XDocument xml, string id) => xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == id);
@@ -79,7 +79,7 @@ public sealed class IntegrityCheckTests : IDisposable
     [Fact]
     public void MissingFile()
     {
-        File.Delete(files.DataFile(TestProject.Scene2, "notes.rtf"));
+        File.Delete(_files.DataFile(TestProject.Scene2, "notes.rtf"));
 
         AssertProblem(ProblemSeverity.Error, "Scena 2", "the file notes.rtf is missing");
     }
@@ -91,7 +91,7 @@ public sealed class IntegrityCheckTests : IDisposable
     [InlineData("synopsis.txt", null)]
     public void UnreadableFile(string name, string? content)
     {
-        File.WriteAllBytes(files.DataFile(TestProject.Scene1, name), content is null ? [0xC5, 0x20] : System.Text.Encoding.UTF8.GetBytes(content));
+        File.WriteAllBytes(_files.DataFile(TestProject.Scene1, name), content is null ? [0xC5, 0x20] : System.Text.Encoding.UTF8.GetBytes(content));
 
         var problems = Check();
 
@@ -103,7 +103,7 @@ public sealed class IntegrityCheckTests : IDisposable
     [Fact]
     public void ChangedFile()
     {
-        File.WriteAllText(files.DataFile(TestProject.Scene1, "synopsis.txt"), "A change from outside Scrivener");
+        File.WriteAllText(_files.DataFile(TestProject.Scene1, "synopsis.txt"), "A change from outside Scrivener");
 
         AssertProblem(ProblemSeverity.Warning, "Scena 1", "synopsis.txt", "checksum");
     }
@@ -111,7 +111,7 @@ public sealed class IntegrityCheckTests : IDisposable
     [Fact]
     public void MissingDataDirectory()
     {
-        Directory.Delete(files.DataFile(files.Open().Find("Rozdział 1 - Początek").Id, ""));
+        Directory.Delete(_files.DataFile(_files.Open().Find("Rozdział 1 - Początek").Id, ""));
 
         AssertProblem(ProblemSeverity.Warning, "Rozdział 1", "has no data directory");
     }
@@ -119,8 +119,8 @@ public sealed class IntegrityCheckTests : IDisposable
     [Fact]
     public void OrphanedDataDirectory()
     {
-        Directory.CreateDirectory(files.DataFile(Orphan, ""));
-        File.Copy(files.DataFile(TestProject.Scene2, "content.rtf"), files.DataFile(Orphan, "content.rtf"));
+        Directory.CreateDirectory(_files.DataFile(Orphan, ""));
+        File.Copy(_files.DataFile(TestProject.Scene2, "content.rtf"), _files.DataFile(Orphan, "content.rtf"));
 
         AssertProblem(ProblemSeverity.Warning, Orphan, "content.rtf", "Łąka pachniała macierzanką.");
     }
@@ -128,8 +128,8 @@ public sealed class IntegrityCheckTests : IDisposable
     [Fact]
     public void Snapshots_OrphanedUnindexedAndMissing()
     {
-        var folder = Path.Combine(files.DirectoryPath, "Snapshots", TestProject.Scene2 + ".snapshots");
-        var orphan = Path.Combine(files.DirectoryPath, "Snapshots", Orphan + ".snapshots");
+        var folder = Path.Combine(_files.DirectoryPath, "Snapshots", TestProject.Scene2 + ".snapshots");
+        var orphan = Path.Combine(_files.DirectoryPath, "Snapshots", Orphan + ".snapshots");
         Directory.CreateDirectory(orphan);
         File.Move(Path.Combine(folder, "2026-12-22-12-09-34+0100.rtf"), Path.Combine(orphan, "2026-12-22-12-09-34+0100.rtf"));
 
@@ -148,7 +148,7 @@ public sealed class IntegrityCheckTests : IDisposable
         Check();
         Assert.Equal(before, State());
 
-        Dictionary<string, DateTime> State() => Directory.EnumerateFileSystemEntries(files.DirectoryPath, "*", SearchOption.AllDirectories)
+        Dictionary<string, DateTime> State() => Directory.EnumerateFileSystemEntries(_files.DirectoryPath, "*", SearchOption.AllDirectories)
             .ToDictionary(f => f, File.GetLastWriteTimeUtc);
     }
 }

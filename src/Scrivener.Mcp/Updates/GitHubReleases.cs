@@ -6,17 +6,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+
 using Scrivener.Core;
 
 namespace Scrivener.Mcp.Updates;
-
-/// <summary>A release with its package and checksums. Releases without them are skipped.</summary>
-internal sealed record Release(ReleaseVersion Version, string Url, string Notes, ReleaseAsset Package, ReleaseAsset Checksums);
-
-internal sealed record ReleaseAsset(
-    [property: JsonPropertyName("id")] long Id,
-    [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("size")] long Size);
 
 /// <summary>
 /// Releases of this repository on GitHub. The address is fixed and no setting changes it, so the server cannot download an exe from elsewhere.
@@ -29,16 +22,16 @@ internal sealed class GitHubReleases : IDisposable
     private const int MaxPages = 10;
     private const long MaxPackageSize = 300L * 1024 * 1024;
 
-    private readonly HttpClient http;
-    private readonly string? token;
+    private readonly HttpClient _http;
+    private readonly string? _token;
 
     public GitHubReleases(string? token, HttpMessageHandler? handler = null)
     {
-        this.token = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
-        http = handler is null ? new HttpClient() : new HttpClient(handler);
-        http.Timeout = Timeout.InfiniteTimeSpan;
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("ScrivenerMcp");
-        http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+        this._token = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
+        _http = handler is null ? new HttpClient() : new HttpClient(handler);
+        _http.Timeout = Timeout.InfiniteTimeSpan;
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("ScrivenerMcp");
+        _http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
     }
 
     /// <summary>Complete releases, from the newest version.</summary>
@@ -80,7 +73,7 @@ internal sealed class GitHubReleases : IDisposable
             : throw new ScrivenerException($"The checksum of {release.Package.Name} does not match. The downloaded file is damaged; nothing was changed.");
     }
 
-    public void Dispose() => http.Dispose();
+    public void Dispose() => _http.Dispose();
 
     private static Release? ToRelease(ReleaseDto dto)
     {
@@ -127,7 +120,7 @@ internal sealed class GitHubReleases : IDisposable
         request.Headers.Authorization = Authorization();
         try
         {
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
             return response.IsSuccessStatusCode
                 ? await read(response.Content, limit.Token).ConfigureAwait(false)
                 : throw new ScrivenerException(Explain(response.StatusCode));
@@ -143,14 +136,14 @@ internal sealed class GitHubReleases : IDisposable
     }
 
     /// <summary>An invalid token is reported only by a request, so that it does not stop the server from starting. The .NET exception would quote its value.</summary>
-    private AuthenticationHeaderValue? Authorization() => token is null ? null
-        : token.All(c => c is > ' ' and <= '~') ? new AuthenticationHeaderValue("Bearer", token)
+    private AuthenticationHeaderValue? Authorization() => _token is null ? null
+        : _token.All(c => c is > ' ' and <= '~') ? new AuthenticationHeaderValue("Bearer", _token)
         : throw new ScrivenerException("GitHubToken contains forbidden characters.");
 
     private string Explain(HttpStatusCode status) => status switch
     {
         HttpStatusCode.Unauthorized => "GitHub rejected GitHubToken. The token has expired or is invalid.",
-        HttpStatusCode.NotFound when token is null =>
+        HttpStatusCode.NotFound when _token is null =>
             "GitHub does not show the releases (404). The repository is private, so GitHubToken is needed until it becomes public.",
         HttpStatusCode.NotFound => "GitHub does not show the releases (404). Check that GitHubToken has access to the repository (Contents: Read-only).",
         HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => "GitHub refused (rate limit or missing permissions). Try again in an hour.",

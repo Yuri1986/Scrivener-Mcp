@@ -184,7 +184,11 @@ dotnet build
 dotnet test                                        # on Linux the WindowsOnly tests are skipped with a reason
 dotnet test --filter-not-trait "Category=WindowsOnly"
 dotnet test --filter-trait "Category=WindowsOnly"   # Windows tests only
+scripts/cleanup.sh                                 # dotnet format; on Windows: scripts/cleanup.ps1
 ```
+
+The code style is the default `.editorconfig`, and CI fails on every rule in it (`dotnet format --verify-no-changes --severity info`).
+The engineering rules are in [CLAUDE.md](CLAUDE.md), and the known deviations from them in [docs/solid-exceptions.md](docs/solid-exceptions.md).
 
 The tests use xUnit v3 on Microsoft Testing Platform (`global.json` → `test.runner`).
 Mark a test that needs Windows with `[WindowsOnlyFact]` / `[WindowsOnlyTheory]`

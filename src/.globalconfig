@@ -1,0 +1,5 @@
+is_global = true
+
+# ConfigureAwait(false) is required in server and library code: the server has no synchronization context to return to.
+# The tests are not covered, because this file sits only above the projects in src.
+dotnet_diagnostic.CA2007.severity = warning

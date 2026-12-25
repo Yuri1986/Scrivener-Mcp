@@ -1,10 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using Scrivener.Core.Rtf;
 
 namespace Scrivener.Core.Project;
-
-internal sealed record SnapshotEntry(string Stamp, string Title, IReadOnlyDictionary<string, DocumentComment> Comments);
 
 /// <summary>The <c>index.xml</c> file from a document's snapshot directory.</summary>
 internal static partial class SnapshotIndex

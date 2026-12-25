@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+
 using Scrivener.Core.IO;
 
 namespace Scrivener.Wiki;

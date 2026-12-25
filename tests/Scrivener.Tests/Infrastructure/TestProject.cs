@@ -51,8 +51,3 @@ public sealed class TestProject : IDisposable
         return directory?.FullName ?? throw new InvalidOperationException("The repository directory was not found.");
     }
 }
-
-public sealed class FakeProcessDetector(bool running) : IScrivenerProcessDetector
-{
-    public bool IsRunning() => running;
-}

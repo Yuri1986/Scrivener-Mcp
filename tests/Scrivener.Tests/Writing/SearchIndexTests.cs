@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+
 using Scrivener.Core.Configuration;
 using Scrivener.Core.IO;
 using Scrivener.Core.Project;
@@ -9,22 +10,22 @@ namespace Scrivener.Tests.Writing;
 
 public sealed class SearchIndexTests : IDisposable
 {
-    private readonly TestProject files = new();
-    private readonly ProjectWriter writer;
-    private readonly ProjectEditor editor;
-    private readonly ScrivenerProject project;
+    private readonly TestProject _files = new();
+    private readonly ProjectWriter _writer;
+    private readonly ProjectEditor _editor;
+    private readonly ScrivenerProject _project;
 
     public SearchIndexTests()
     {
-        var options = new ServerOptions { ProjectRoots = [files.Root], AllowWrites = true, BackupDirectory = Path.Combine(files.Root, "backups") };
-        writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter());
-        editor = new ProjectEditor(writer, options, TimeProvider.System);
-        project = files.Open();
+        var options = new ServerOptions { ProjectRoots = [_files.Root], AllowWrites = true, BackupDirectory = Path.Combine(_files.Root, "backups") };
+        _writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter(), TimeProvider.System);
+        _editor = new ProjectEditor(_writer, options, TimeProvider.System);
+        _project = _files.Open();
     }
 
-    private string IndexPath => Path.Combine(files.DirectoryPath, "Files", "search.indexes");
+    private string IndexPath => Path.Combine(_files.DirectoryPath, "Files", "search.indexes");
 
-    public void Dispose() => files.Dispose();
+    public void Dispose() => _files.Dispose();
 
     private XElement? Entry(string id) => XDocument.Load(IndexPath).Descendants("Document").SingleOrDefault(d => (string?)d.Attribute("ID") == id);
 
@@ -39,7 +40,7 @@ public sealed class SearchIndexTests : IDisposable
     public void Synopsis_ChangesOnlyItsOwnLines()
     {
         var before = File.ReadAllText(IndexPath);
-        editor.SetSynopsis(project, TestProject.Scene2, "Line \"ż\" & <b>\nsecond");
+        _editor.SetSynopsis(_project, TestProject.Scene2, "Line \"ż\" & <b>\nsecond");
 
         Assert.Equal(
             before.Replace(
@@ -47,17 +48,17 @@ public sealed class SearchIndexTests : IDisposable
                 "<Synopsis>Line &quot;ż&quot; &amp; &lt;b&gt;\nsecond</Synopsis>", StringComparison.Ordinal),
             File.ReadAllText(IndexPath));
 
-        editor.SetSynopsis(project, TestProject.Scene2, "");
+        _editor.SetSynopsis(_project, TestProject.Scene2, "");
         Assert.Null(Entry(TestProject.Scene2)!.Element("Synopsis"));
     }
 
     [Fact]
     public void NotesAndCustomMetadata_KeepScrivenerElementOrder()
     {
-        editor.AppendNote(project, TestProject.Scene3A, "source ź", null);
-        editor.SetCustomMetadata(project, TestProject.Scene3A, "Pora dnia", "świt");
-        editor.SetCustomMetadata(project, TestProject.Scene3A, "Gotowe", "yes");
-        editor.SetSynopsis(project, TestProject.Scene3A, "s");
+        _editor.AppendNote(_project, TestProject.Scene3A, "source ź", null);
+        _editor.SetCustomMetadata(_project, TestProject.Scene3A, "Pora dnia", "świt");
+        _editor.SetCustomMetadata(_project, TestProject.Scene3A, "Gotowe", "yes");
+        _editor.SetSynopsis(_project, TestProject.Scene3A, "s");
 
         var entry = Entry(TestProject.Scene3A)!;
         Assert.Equal(["Title", "Synopsis", "Text", "CustomMetaData", "Notes"], entry.Elements().Select(e => e.Name.LocalName));
@@ -69,7 +70,7 @@ public sealed class SearchIndexTests : IDisposable
     public void Page_IsIndexedInOrder_AndRemovedByUndo()
     {
         var original = File.ReadAllBytes(IndexPath);
-        var id = editor.CreatePage(project, "New ż", "content ść **of the page**", "Postacie").Id;
+        var id = _editor.CreatePage(_project, "New ż", "content ść **of the page**", "Postacie").Id;
 
         Assert.Equal("New ż", Entry(id)!.Element("Title")!.Value);
         Assert.Equal("content ść of the page", Entry(id)!.Element("Text")!.Value);
@@ -77,18 +78,18 @@ public sealed class SearchIndexTests : IDisposable
         Assert.Equal(ids.Order(StringComparer.Ordinal), ids);
         Assert.Equal(15, ids.Count);
 
-        writer.UndoLast(project);
+        _writer.UndoLast(_project);
         Assert.Equal(original, File.ReadAllBytes(IndexPath));
     }
 
     [Fact]
     public void Undo_WorksAfterScrivenerRewroteIndex_AndKeepsItsOtherChanges()
     {
-        var old = project.ReadSynopsis(project.Find(TestProject.Scene2));
-        editor.SetSynopsis(project, TestProject.Scene2, "new");
+        var old = _project.ReadSynopsis(_project.Find(TestProject.Scene2));
+        _editor.SetSynopsis(_project, TestProject.Scene2, "new");
         File.WriteAllText(IndexPath, File.ReadAllText(IndexPath).Replace("Opis zmyślonego grodu.", "Change by Scrivener", StringComparison.Ordinal));
 
-        writer.UndoLast(project);
+        _writer.UndoLast(_project);
 
         Assert.Equal(old, Entry(TestProject.Scene2)!.Element("Synopsis")!.Value);
         Assert.Contains("Change by Scrivener", File.ReadAllText(IndexPath), StringComparison.Ordinal);
@@ -107,7 +108,7 @@ public sealed class SearchIndexTests : IDisposable
             File.WriteAllText(IndexPath, content);
         }
 
-        Assert.NotNull(editor.SetSynopsis(project, TestProject.Scene2, "new").Entry);
+        Assert.NotNull(_editor.SetSynopsis(_project, TestProject.Scene2, "new").Entry);
         Assert.Equal(content, File.Exists(IndexPath) ? File.ReadAllText(IndexPath) : null);
     }
 }

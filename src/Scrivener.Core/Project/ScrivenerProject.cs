@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+
 using Scrivener.Core.IO;
 using Scrivener.Core.Model;
 using Scrivener.Core.Rtf;
@@ -18,9 +19,9 @@ public sealed class ScrivenerProject
     private const int ReadAttempts = 5;
     private const string SnapshotsSuffix = ".snapshots";
 
-    private readonly Lock gate = new();
-    private readonly ConcurrentDictionary<string, (FileStamp Stamp, object Value)> cache = new();
-    private (FileStamp Stamp, Snapshot Value)? current;
+    private readonly Lock _gate = new();
+    private readonly ConcurrentDictionary<string, (FileStamp Stamp, object Value)> _cache = new();
+    private (FileStamp Stamp, Snapshot Value)? _current;
 
     private readonly record struct FileStamp(DateTime Modified, long Length);
 
@@ -211,12 +212,9 @@ public sealed class ScrivenerProject
     private T? Cached<T>(BinderItem item, string fileName, Func<byte[], T> parse)
         where T : class
     {
-        if (!IsUuid(item.Id))
-        {
-            return null;
-        }
-
-        return Cached(Path.Combine(DirectoryPath, "Files", "Data", item.Id, fileName), parse, $"{fileName} of document “{item.Title}”");
+        return !IsUuid(item.Id)
+            ? null
+            : Cached(Path.Combine(DirectoryPath, "Files", "Data", item.Id, fileName), parse, $"{fileName} of document “{item.Title}”");
     }
 
     private T? Cached<T>(string path, Func<byte[], T> parse, string description)
@@ -227,22 +225,22 @@ public sealed class ScrivenerProject
             return null;
         }
 
-        if (cache.TryGetValue(path, out var hit) && hit.Stamp == stamp)
+        if (_cache.TryGetValue(path, out var hit) && hit.Stamp == stamp)
         {
             return (T)hit.Value;
         }
 
         var value = ReadWithRetry(path, parse, description);
-        cache[path] = (stamp, value);
+        _cache[path] = (stamp, value);
         return value;
     }
 
     private Snapshot Load()
     {
-        lock (gate)
+        lock (_gate)
         {
             var stamp = Stamp(ScrivxPath) ?? throw new ScrivenerException($"The project file is gone: {ScrivxPath}");
-            if (current is { } known && known.Stamp == stamp)
+            if (_current is { } known && known.Stamp == stamp)
             {
                 return known.Value;
             }
@@ -250,7 +248,7 @@ public sealed class ScrivenerProject
             var content = ReadWithRetry(ScrivxPath, ScrivxParser.Parse, ".scrivx file");
             var byId = content.Items.ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
             var snapshot = new Snapshot(content, byId);
-            current = (stamp, snapshot);
+            _current = (stamp, snapshot);
             return snapshot;
         }
     }

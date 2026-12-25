@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+
 using Scrivener.Core;
 using Scrivener.Tests.Infrastructure;
 using Scrivener.Wiki;
@@ -8,11 +9,11 @@ namespace Scrivener.Tests.Wiki;
 
 public sealed class WikiReadingTests : IDisposable
 {
-    private readonly string temporary = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Wiki ż " + Guid.NewGuid().ToString("N"));
+    private readonly string _temporary = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", "Wiki ż " + Guid.NewGuid().ToString("N"));
 
-    public WikiReadingTests() => Directory.CreateDirectory(temporary);
+    public WikiReadingTests() => Directory.CreateDirectory(_temporary);
 
-    public void Dispose() => Directory.Delete(temporary, recursive: true);
+    public void Dispose() => Directory.Delete(_temporary, recursive: true);
 
     private static string Folder(string dialect) => Path.Combine(TestProject.FixturesDirectory, "wiki", dialect);
 
@@ -119,14 +120,14 @@ public sealed class WikiReadingTests : IDisposable
     [Fact]
     public void Read_RefusesOtherEncodings()
     {
-        File.WriteAllBytes(Path.Combine(temporary, "old.md"), [0xB9, 0xEA]);
+        File.WriteAllBytes(Path.Combine(_temporary, "old.md"), [0xB9, 0xEA]);
 
-        Assert.Contains("UTF-8", Assert.Throws<ScrivenerException>(() => new FileWikiStore(temporary).Read("old")).Message, StringComparison.Ordinal);
+        Assert.Contains("UTF-8", Assert.Throws<ScrivenerException>(() => new FileWikiStore(_temporary).Read("old")).Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void MissingRoot_IsRefused() =>
-        Assert.Contains("does not exist", Assert.Throws<ScrivenerException>(() => new FileWikiStore(Path.Combine(temporary, "missing"))).Message, StringComparison.Ordinal);
+        Assert.Contains("does not exist", Assert.Throws<ScrivenerException>(() => new FileWikiStore(Path.Combine(_temporary, "missing"))).Message, StringComparison.Ordinal);
 
     [Fact]
     public void Links_LeadingOutside_AreIgnoredAndRefused()
@@ -159,8 +160,8 @@ public sealed class WikiReadingTests : IDisposable
 
     private (string Root, string Outside) PrepareOutside()
     {
-        var root = Directory.CreateDirectory(Path.Combine(temporary, "wiki")).FullName;
-        var outside = Directory.CreateDirectory(Path.Combine(temporary, "outside")).FullName;
+        var root = Directory.CreateDirectory(Path.Combine(_temporary, "wiki")).FullName;
+        var outside = Directory.CreateDirectory(Path.Combine(_temporary, "outside")).FullName;
         File.WriteAllText(Path.Combine(outside, "secret.md"), "secret", Encoding.UTF8);
         return (root, outside);
     }

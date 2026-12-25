@@ -10,8 +10,8 @@ namespace Scrivener.Tests.Updates;
 /// <summary>Imitates the GitHub API. The "exe" in the package is a text file with the version number.</summary>
 internal sealed class FakeGitHub : HttpMessageHandler
 {
-    private readonly List<object> releases = [];
-    private readonly Dictionary<string, byte[]> assets = [];
+    private readonly List<object> _releases = [];
+    private readonly Dictionary<string, byte[]> _assets = [];
 
     public List<(string Url, string? Authorization)> Requests { get; } = [];
 
@@ -28,7 +28,7 @@ internal sealed class FakeGitHub : HttpMessageHandler
         }
 
         object[] files = complete ? [Asset(name, zip), Asset("SHA256SUMS.txt", sums)] : [Asset(name, zip)];
-        releases.Add(new
+        _releases.Add(new
         {
             tag_name = "v" + version,
             html_url = "https://example.invalid/v" + version,
@@ -58,14 +58,14 @@ internal sealed class FakeGitHub : HttpMessageHandler
         Requests.Add((url, request.Headers.Authorization?.ToString()));
         return Task.FromResult(new HttpResponseMessage(Status)
         {
-            Content = new ByteArrayContent(url.Contains("/assets/", StringComparison.Ordinal) ? assets[url.Split('/')[^1]] : JsonSerializer.SerializeToUtf8Bytes(releases)),
+            Content = new ByteArrayContent(url.Contains("/assets/", StringComparison.Ordinal) ? _assets[url.Split('/')[^1]] : JsonSerializer.SerializeToUtf8Bytes(_releases)),
         });
     }
 
     private object Asset(string name, byte[] content)
     {
-        var id = assets.Count + 1;
-        assets[id.ToString(CultureInfo.InvariantCulture)] = content;
+        var id = _assets.Count + 1;
+        _assets[id.ToString(CultureInfo.InvariantCulture)] = content;
         return new { id, name, size = content.Length };
     }
 }

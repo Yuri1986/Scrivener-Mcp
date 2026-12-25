@@ -1,19 +1,9 @@
 namespace Scrivener.Core.Model;
 
-/// <summary>Values of the <c>Type</c> attribute of a binder item (docs/FORMAT.md, 2.1). Other types are allowed.</summary>
-public static class BinderItemTypes
-{
-    public const string Draft = "DraftFolder";
-    public const string Research = "ResearchFolder";
-    public const string Trash = "TrashFolder";
-    public const string Folder = "Folder";
-    public const string Text = "Text";
-}
-
 /// <summary>Binder item. The order of <see cref="Children"/> is the order in Scrivener.</summary>
 public sealed class BinderItem
 {
-    private readonly List<BinderItem> children = [];
+    private readonly List<BinderItem> _children = [];
 
     public required string Id { get; init; }
 
@@ -39,7 +29,7 @@ public sealed class BinderItem
 
     public BinderItem? Parent { get; private set; }
 
-    public IReadOnlyList<BinderItem> Children => children;
+    public IReadOnlyList<BinderItem> Children => _children;
 
     /// <summary>The top-level item that contains this item.</summary>
     public BinderItem Root => Parent?.Root ?? this;
@@ -56,11 +46,11 @@ public sealed class BinderItem
     public string Path => Parent is null ? Title : Parent.Path + "/" + Title;
 
     public IEnumerable<BinderItem> SelfAndDescendants() =>
-        children.SelectMany(c => c.SelfAndDescendants()).Prepend(this);
+        _children.SelectMany(c => c.SelfAndDescendants()).Prepend(this);
 
     internal void Add(BinderItem child)
     {
         child.Parent = this;
-        children.Add(child);
+        _children.Add(child);
     }
 }
