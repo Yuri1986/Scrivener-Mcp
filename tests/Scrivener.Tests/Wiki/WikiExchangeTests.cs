@@ -11,8 +11,7 @@ using Scrivener.Core.Writing.Services;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Tests.Infrastructure;
 using Scrivener.Wiki.Exchange.Services;
-using Scrivener.Wiki.Storage.Models;
-using Scrivener.Wiki.Storage.Services;
+using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Synchronization.Models;
 using Scrivener.Wiki.Synchronization.Services;
 
@@ -28,7 +27,7 @@ public sealed class WikiExchangeTests : IDisposable
     private readonly ProjectWriter _writer;
     private readonly WikiExchange _exchange;
     private readonly ScrivenerProject _project;
-    private readonly FileWikiStore _store;
+    private readonly IWikiStore _store;
 
     public WikiExchangeTests()
     {
@@ -51,7 +50,7 @@ public sealed class WikiExchangeTests : IDisposable
         _services = new TestServices(Options);
         _writer = _services.Get<ProjectWriter>();
         _exchange = _services.Get<WikiExchange>();
-        _store = new FileWikiStore(_root);
+        _store = TestParts.Wiki(_root);
     }
 
     private ServerOptions Options => new()
@@ -101,7 +100,7 @@ public sealed class WikiExchangeTests : IDisposable
     [InlineData("wikilinks")]
     public void Link_ChangesOnlyItsBlock(string dialect)
     {
-        var fixtures = new FileWikiStore(Path.Combine(TestProject.FixturesDirectory, "wiki", dialect));
+        var fixtures = TestParts.Wiki(Path.Combine(TestProject.FixturesDirectory, "wiki", dialect));
         foreach (var article in fixtures.List().Select(fixtures.Read).Where(a => a.FrontMatterError is null))
         {
             var original = article.WithoutLink();
@@ -121,7 +120,7 @@ public sealed class WikiExchangeTests : IDisposable
     [InlineData("scrivener:\n  uuid: a\n# comment\n  project: b\ntitle: Ala\n")]
     public void UnusualFrontMatter_IsKeptOrRefused(string yaml)
     {
-        var article = WikiArticle.Parse("A.md", Encoding.UTF8.GetBytes($"---\n{yaml}---\ncontent ż\n"));
+        var article = TestParts.Articles.Parse("A.md", Encoding.UTF8.GetBytes($"---\n{yaml}---\ncontent ż\n"));
         try
         {
             var linked = article.WithLink("p", TestProject.Scene1, DateTimeOffset.UnixEpoch);

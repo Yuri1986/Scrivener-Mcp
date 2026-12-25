@@ -10,18 +10,30 @@ namespace Scrivener.Wiki.Dialects.Services;
 /// <summary>Plain Markdown: <c>[text](path.md)</c> links, tags only in front matter.</summary>
 public sealed partial class MarkdownDialect : IWikiDialect
 {
+    private readonly ICodeMask _mask;
+    private readonly ILinkReplacer _replacer;
+
+    public MarkdownDialect(ICodeMask mask, ILinkReplacer replacer)
+    {
+        ArgumentNullException.ThrowIfNull(mask);
+        ArgumentNullException.ThrowIfNull(replacer);
+
+        _mask = mask;
+        _replacer = replacer;
+    }
+
     private const string Syntax =
         @"\[(?<text>[^\[\]\n]*)\]\((?:<(?<angle>[^<>\n]+)>|(?<plain>(?:[^\s()<>]|\([^\s()]*\))+))(?:\s+(?:""[^""\n]*""|'[^'\n]*'))?\)";
 
     public string Name => "markdown";
 
-    public IReadOnlyList<WikiLink> FindLinks(string body) => [.. Matches(MarkdownCode.Mask(body)).Select(m => m.Link)];
+    public IReadOnlyList<WikiLink> FindLinks(string body) => [.. Matches(_mask.Mask(body)).Select(m => m.Link)];
 
     public string ReplaceLinks(string body, Func<WikiLink, string, string?> replace) =>
-        WikiDialects.Replace(body, Matches(MarkdownCode.Mask(body)), replace);
+        _replacer.Replace(body, Matches(_mask.Mask(body)), replace);
 
     public string ReplaceImages(string body, Func<WikiLink, string, string?> replace) =>
-        WikiDialects.Replace(body, ImageMatches(MarkdownCode.Mask(body)), replace);
+        _replacer.Replace(body, ImageMatches(_mask.Mask(body)), replace);
 
     public string? ResolveImage(WikiLink image, string fromPath, IReadOnlyList<string> images) => Resolve(image, fromPath, images);
 
@@ -38,13 +50,13 @@ public sealed partial class MarkdownDialect : IWikiDialect
         return $"[{text}]({(path.AsSpan().ContainsAny(" ()") ? $"<{path}>" : path)})";
     }
 
-    internal static IEnumerable<(Match Match, WikiLink Link)> Matches(string masked) =>
+    internal static IEnumerable<LinkMatch> Matches(string masked) =>
         LinkPattern().Matches(masked).Select(Read).Where(l => l.Link.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && IsLocal(l.Link));
 
-    internal static IEnumerable<(Match Match, WikiLink Link)> ImageMatches(string masked) =>
+    internal static IEnumerable<LinkMatch> ImageMatches(string masked) =>
         ImagePattern().Matches(masked).Select(Read).Where(l => WikiPaths.IsImage(l.Link.Target) && IsLocal(l.Link));
 
-    private static (Match Match, WikiLink Link) Read(Match match) => (match, new WikiLink(
+    private static LinkMatch Read(Match match) => new(match, new WikiLink(
         TargetPath(match.Groups["angle"].Success ? match.Groups["angle"].Value : match.Groups["plain"].Value), match.Groups["text"].Value));
 
     private static bool IsLocal(WikiLink link) => !link.Target.Contains(':', StringComparison.Ordinal);

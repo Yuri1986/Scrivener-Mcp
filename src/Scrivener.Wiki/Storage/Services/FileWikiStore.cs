@@ -2,7 +2,6 @@
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Wiki.Dialects.Abstractions;
-using Scrivener.Wiki.Dialects.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Storage.Models;
 
@@ -13,15 +12,19 @@ public sealed class FileWikiStore : IWikiStore
 {
     private readonly string _root;
 
+    private readonly IWikiArticleReader _articles;
+
     /// <param name="root">Wiki directory.</param>
-    /// <param name="dialect">Syntax of links and tags; plain Markdown by default.</param>
-    public FileWikiStore(string root, IWikiDialect? dialect = null)
+    /// <param name="dialect">Syntax of links and tags.</param>
+    /// <param name="articles">Reader of the articles' files.</param>
+    public FileWikiStore(string root, IWikiDialect dialect, IWikiArticleReader articles)
     {
-        Dialect = dialect ?? new MarkdownDialect();
-        this._root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        if (!Directory.Exists(this._root))
+        Dialect = dialect;
+        _articles = articles;
+        _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        if (!Directory.Exists(_root))
         {
-            throw new ScrivenerException($"The wiki directory does not exist: {this._root}");
+            throw new ScrivenerException($"The wiki directory does not exist: {_root}");
         }
     }
 
@@ -81,7 +84,7 @@ public sealed class FileWikiStore : IWikiStore
         var relative = WikiPaths.Normalize(path);
         var full = WikiPaths.Locate(_root, relative);
         return File.Exists(full)
-            ? WikiArticle.Parse(relative, SharedFile.ReadAllBytes(full))
+            ? _articles.Parse(relative, SharedFile.ReadAllBytes(full))
             : throw new ScrivenerException($"There is no article {relative}. Use wiki_list to see the paths.");
     }
 }

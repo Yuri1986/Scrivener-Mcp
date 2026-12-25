@@ -141,7 +141,7 @@ Every `.cs` file goes through `dotnet format`, and CI rejects any file that woul
 All code follows SOLID. Any exception needs the author's approval before the code is written.
 
 - **S — single responsibility:** one reason to change per class. MCP tool classes hold no logic beyond describing the tool, calling a service and shaping the result. Services do one job (`ProjectAccess`, `WritePolicy`, `ProjectWriter`, `WikiSync`, `GitHubReleases`, ...).
-- **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect`, and a new store by implementing `IWikiStore`, without editing their callers. Windows-only behaviour is added through an interface and its implementation.
+- **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect` and registering it in the container, and a new store by implementing `IWikiStore` and `IWikiStoreFactory`, without editing their callers. Windows-only behaviour is added through an interface and its implementation.
 - **L — Liskov substitution:** every implementation honours its interface contract. No `NotSupportedException` in a subtype where callers expect behaviour.
 - **I — interface segregation:** small interfaces (`IFileWriter`, `IScrivenerProcessDetector`, `IUpdateStatus`), not one big platform interface.
 - **D — dependency inversion:** services are composed in one composition root (`Program.cs` and `DependencyInjection/`, `Microsoft.Extensions.DependencyInjection`). No `new` of services inside other services, no `IServiceProvider` in a constructor, and no static state. Time comes from an injected `TimeProvider`.

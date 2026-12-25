@@ -14,7 +14,11 @@ using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
+using Scrivener.Wiki.Dialects.Abstractions;
+using Scrivener.Wiki.Dialects.Services;
 using Scrivener.Wiki.Exchange.Services;
+using Scrivener.Wiki.Storage.Abstractions;
+using Scrivener.Wiki.Storage.Services;
 using Scrivener.Wiki.Synchronization.Services;
 
 namespace Scrivener.Mcp.DependencyInjection;
@@ -31,6 +35,16 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ICodePages, CodePages>();
         services.AddSingleton<IRtfDocumentReader, RtfDocumentReader>();
         services.AddSingleton<ITextStatistics, TextStatistics>();
+        services.AddSingleton<IFrontMatter, FrontMatter>();
+        services.AddSingleton<IYamlText, YamlText>();
+        services.AddSingleton<IWikiArticleReader, WikiArticleReader>();
+        services.AddSingleton<IWikiStoreFactory, FileWikiStoreFactory>();
+        services.AddSingleton<ICodeMask, CodeMask>();
+        services.AddSingleton<ILinkReplacer, LinkReplacer>();
+        services.AddSingleton<MarkdownDialect>();
+        services.AddSingleton<IWikiDialect>(provider => provider.GetRequiredService<MarkdownDialect>());
+        services.AddSingleton<IWikiDialect, WikilinksDialect>();
+        services.AddSingleton<IWikiDialects, WikiDialects>();
         services.AddSingleton<IMarkdownParser, MarkdownParser>();
         services.AddSingleton<ITextDiff, TextDiff>();
         services.AddSingleton<IRtfWriter, RtfWriter>();

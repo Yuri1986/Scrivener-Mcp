@@ -4,9 +4,8 @@ using System.Text;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Tests.Infrastructure;
 using Scrivener.Wiki.Dialects.Models;
-using Scrivener.Wiki.Dialects.Services;
+using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Storage.Models;
-using Scrivener.Wiki.Storage.Services;
 
 namespace Scrivener.Tests.Wiki;
 
@@ -20,7 +19,7 @@ public sealed class WikiReadingTests : IDisposable
 
     private static string Folder(string dialect) => Path.Combine(TestProject.FixturesDirectory, "wiki", dialect);
 
-    private static FileWikiStore Store(string dialect) => new(Folder(dialect));
+    private static IWikiStore Store(string dialect) => TestParts.Wiki(Folder(dialect));
 
     [Theory]
     [InlineData("markdown", 6)]
@@ -74,7 +73,7 @@ public sealed class WikiReadingTests : IDisposable
     public void MarkdownDialect_FindsAndResolvesLinks()
     {
         var store = Store("markdown");
-        var dialect = WikiDialects.Get("markdown");
+        var dialect = TestParts.Dialects.Named("markdown");
         var article = store.Read("Postacie/Ala.md");
         var links = dialect.FindLinks(article.Body);
 
@@ -88,7 +87,7 @@ public sealed class WikiReadingTests : IDisposable
     public void WikilinksDialect_FindsLinksAndTags()
     {
         var store = Store("wikilinks");
-        var dialect = WikiDialects.Get("WikiLinks");
+        var dialect = TestParts.Dialects.Named("WikiLinks");
         var article = store.Read("Postacie/Ala.md");
         var links = dialect.FindLinks(article.Body);
 
@@ -106,7 +105,7 @@ public sealed class WikiReadingTests : IDisposable
 
     [Fact]
     public void UnknownDialect_IsRefusedWithList() =>
-        Assert.Contains("markdown, wikilinks", Assert.Throws<ScrivenerException>(() => WikiDialects.Get("org")).Message, StringComparison.Ordinal);
+        Assert.Contains("markdown, wikilinks", Assert.Throws<ScrivenerException>(() => TestParts.Dialects.Named("org")).Message, StringComparison.Ordinal);
 
     [Theory]
     [InlineData("../outside.md")]
@@ -125,12 +124,12 @@ public sealed class WikiReadingTests : IDisposable
     {
         File.WriteAllBytes(Path.Combine(_temporary, "old.md"), [0xB9, 0xEA]);
 
-        Assert.Contains("UTF-8", Assert.Throws<ScrivenerException>(() => new FileWikiStore(_temporary).Read("old")).Message, StringComparison.Ordinal);
+        Assert.Contains("UTF-8", Assert.Throws<ScrivenerException>(() => TestParts.Wiki(_temporary).Read("old")).Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void MissingRoot_IsRefused() =>
-        Assert.Contains("does not exist", Assert.Throws<ScrivenerException>(() => new FileWikiStore(Path.Combine(_temporary, "missing"))).Message, StringComparison.Ordinal);
+        Assert.Contains("does not exist", Assert.Throws<ScrivenerException>(() => TestParts.Wiki(Path.Combine(_temporary, "missing"))).Message, StringComparison.Ordinal);
 
     [Fact]
     public void Links_LeadingOutside_AreIgnoredAndRefused()
@@ -171,7 +170,7 @@ public sealed class WikiReadingTests : IDisposable
 
     private static void AssertOutsideIsRefused(string root, params string[] paths)
     {
-        var store = new FileWikiStore(root);
+        var store = TestParts.Wiki(root);
         Assert.Empty(store.List());
         Assert.All(paths, p => Assert.Contains(
             "outside the wiki directory", Assert.Throws<ScrivenerException>(() => store.Read(p)).Message, StringComparison.Ordinal));

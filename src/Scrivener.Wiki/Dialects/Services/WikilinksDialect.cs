@@ -10,22 +10,35 @@ namespace Scrivener.Wiki.Dialects.Services;
 /// <summary><c>[[Article]]</c> and <c>[[Article|text]]</c> links and <c>#tag</c> tags in the content. Ordinary Markdown links work too.</summary>
 public sealed partial class WikilinksDialect : IWikiDialect
 {
-    private readonly MarkdownDialect _markdown = new();
+    private readonly MarkdownDialect _markdown;
+    private readonly ICodeMask _mask;
+    private readonly ILinkReplacer _replacer;
+
+    public WikilinksDialect(MarkdownDialect markdown, ICodeMask mask, ILinkReplacer replacer)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+        ArgumentNullException.ThrowIfNull(mask);
+        ArgumentNullException.ThrowIfNull(replacer);
+
+        _markdown = markdown;
+        _mask = mask;
+        _replacer = replacer;
+    }
 
     public string Name => "wikilinks";
 
-    public IReadOnlyList<WikiLink> FindLinks(string body) => [.. Matches(MarkdownCode.Mask(body)).Select(m => m.Link), .. _markdown.FindLinks(body)];
+    public IReadOnlyList<WikiLink> FindLinks(string body) => [.. Matches(_mask.Mask(body)).Select(m => m.Link), .. _markdown.FindLinks(body)];
 
     public string ReplaceLinks(string body, Func<WikiLink, string, string?> replace)
     {
-        var masked = MarkdownCode.Mask(body);
-        return WikiDialects.Replace(body, Matches(masked).Concat(MarkdownDialect.Matches(masked)), replace);
+        var masked = _mask.Mask(body);
+        return _replacer.Replace(body, Matches(masked).Concat(MarkdownDialect.Matches(masked)), replace);
     }
 
     public string ReplaceImages(string body, Func<WikiLink, string, string?> replace)
     {
-        var masked = MarkdownCode.Mask(body);
-        return WikiDialects.Replace(
+        var masked = _mask.Mask(body);
+        return _replacer.Replace(
             body, Matches(masked, ImagePattern()).Where(m => WikiPaths.IsImage(m.Link.Target)).Concat(MarkdownDialect.ImageMatches(masked)), replace);
     }
 
@@ -45,15 +58,15 @@ public sealed partial class WikilinksDialect : IWikiDialect
         return shortest == text ? $"[[{shortest}]]" : $"[[{shortest}|{text}]]";
     }
 
-    private static IEnumerable<(Match Match, WikiLink Link)> Matches(string masked, Regex? pattern = null) => (pattern ?? LinkPattern()).Matches(masked).Select(m =>
+    private static IEnumerable<LinkMatch> Matches(string masked, Regex? pattern = null) => (pattern ?? LinkPattern()).Matches(masked).Select(m =>
     {
         // In tables Obsidian requires the form \|, so the backslash does not belong to the target.
         var target = m.Groups["target"].Value.Trim().TrimEnd('\\');
-        return (m, new WikiLink(target, m.Groups["text"].Success ? m.Groups["text"].Value.Trim() : target));
+        return new LinkMatch(m, new WikiLink(target, m.Groups["text"].Success ? m.Groups["text"].Value.Trim() : target));
     });
 
     public IReadOnlyList<string> FindTags(string body) =>
-        [.. TagPattern().Matches(MarkdownCode.Mask(body)).Select(m => m.Groups["tag"].Value.TrimEnd('/'))
+        [.. TagPattern().Matches(_mask.Mask(body)).Select(m => m.Groups["tag"].Value.TrimEnd('/'))
             // A number alone, e.g. #12, is not a tag.
             .Where(t => t.Any(char.IsLetter)).Distinct(StringComparer.OrdinalIgnoreCase)];
 

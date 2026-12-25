@@ -1,35 +1,24 @@
-using System.Text;
-using System.Text.RegularExpressions;
-
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Wiki.Dialects.Abstractions;
-using Scrivener.Wiki.Dialects.Models;
-
 
 namespace Scrivener.Wiki.Dialects.Services;
 
-public static class WikiDialects
+public sealed class WikiDialects : IWikiDialects
 {
-    private static readonly IWikiDialect[] All = [new MarkdownDialect(), new WikilinksDialect()];
+    private readonly IWikiDialect[] _all;
 
-    internal static string Replace(string body, IEnumerable<(Match Match, WikiLink Link)> links, Func<WikiLink, string, string?> replace)
+    public WikiDialects(MarkdownDialect markdown, IEnumerable<IWikiDialect> dialects)
     {
-        var result = new StringBuilder();
-        var position = 0;
-        foreach (var (match, link) in links.OrderBy(l => l.Match.Index))
-        {
-            var source = body.Substring(match.Index, match.Length);
-            if (match.Index >= position && replace(link, source) is { } text)
-            {
-                result.Append(body, position, match.Index - position).Append(text);
-                position = match.Index + match.Length;
-            }
-        }
+        ArgumentNullException.ThrowIfNull(markdown);
+        ArgumentNullException.ThrowIfNull(dialects);
 
-        return result.Append(body, position, body.Length - position).ToString();
+        Plain = markdown;
+        _all = [.. dialects];
     }
 
-    public static IWikiDialect Get(string name) =>
-        All.FirstOrDefault(d => string.Equals(d.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
-        ?? throw new ScrivenerException($"Unknown wiki dialect: “{name}”. Available: {string.Join(", ", All.Select(d => d.Name))}.");
+    public IWikiDialect Plain { get; }
+
+    public IWikiDialect Named(string name) =>
+        _all.FirstOrDefault(d => string.Equals(d.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
+        ?? throw new ScrivenerException($"Unknown wiki dialect: “{name}”. Available: {string.Join(", ", _all.Select(d => d.Name))}.");
 }

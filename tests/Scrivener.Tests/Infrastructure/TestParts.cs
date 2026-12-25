@@ -6,6 +6,10 @@ using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Services;
+using Scrivener.Wiki.Dialects.Abstractions;
+using Scrivener.Wiki.Dialects.Services;
+using Scrivener.Wiki.Storage.Abstractions;
+using Scrivener.Wiki.Storage.Services;
 
 namespace Scrivener.Tests.Infrastructure;
 
@@ -31,6 +35,21 @@ internal static class TestParts
     public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum);
 
     public static IProjectLoader Loader { get; } = CreateLoader();
+
+    public static IWikiArticleReader Articles { get; } = new WikiArticleReader(new FrontMatter(), new YamlText());
+
+    public static IWikiDialects Dialects { get; } = CreateDialects();
+
+    /// <summary>The wiki kept in a directory, read in the given dialect.</summary>
+    public static IWikiStore Wiki(string root, string dialect = "markdown") => new FileWikiStoreFactory(Articles).Open(root, Dialects.Named(dialect));
+
+    private static WikiDialects CreateDialects()
+    {
+        var mask = new CodeMask();
+        var replacer = new LinkReplacer();
+        var markdown = new MarkdownDialect(mask, replacer);
+        return new WikiDialects(markdown, [markdown, new WikilinksDialect(markdown, mask, replacer)]);
+    }
 
     private static ProjectLoader CreateLoader()
     {

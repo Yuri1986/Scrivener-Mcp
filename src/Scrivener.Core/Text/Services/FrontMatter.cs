@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
 namespace Scrivener.Core.Text.Services;
@@ -7,17 +8,17 @@ namespace Scrivener.Core.Text.Services;
 /// <summary>
 /// The <c>scrivener:</c> block in an article's front matter. Editing works on the text, so other fields, comments and the layout stay unchanged.
 /// </summary>
-public static partial class FrontMatter
+public sealed partial class FrontMatter : IFrontMatter
 {
     /// <summary>The front matter at the start of the text; its length is 0 when the text does not start with one.</summary>
-    public static FrontMatterBlock Find(string text)
+    public FrontMatterBlock Find(string text)
     {
         var match = Pattern().Match(text);
         return new FrontMatterBlock(match.Length, match.Groups["yaml"].Value);
     }
 
     /// <summary>Removes the <c>scrivener:</c> block, or the whole front matter if there is nothing else in it.</summary>
-    public static string RemoveLink(string text)
+    public string RemoveLink(string text)
     {
         var match = Pattern().Match(text);
         if (!match.Success || LinkBlock().Match(match.Groups["yaml"].Value) is not { Success: true } block)
@@ -33,7 +34,7 @@ public static partial class FrontMatter
     /// <param name="text">The whole article.</param>
     /// <param name="frontMatter">Whether the article has front matter.</param>
     /// <param name="fields">Fields of the block, already written as YAML.</param>
-    public static string SetLink(string text, FrontMatterPresence frontMatter, IEnumerable<YamlField> fields)
+    public string SetLink(string text, FrontMatterPresence frontMatter, IEnumerable<YamlField> fields)
     {
         var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var block = $"scrivener:{newLine}{string.Concat(fields.Select(f => $"  {f.Name}: {f.Value}{newLine}"))}";
@@ -53,7 +54,7 @@ public static partial class FrontMatter
     /// <param name="frontMatter">Whether the article has front matter.</param>
     /// <param name="name">Field name.</param>
     /// <param name="lines">YAML lines including the field name.</param>
-    public static string SetField(string text, FrontMatterPresence frontMatter, string name, IReadOnlyList<string>? lines)
+    public string SetField(string text, FrontMatterPresence frontMatter, string name, IReadOnlyList<string>? lines)
     {
         var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var field = string.Concat((lines ?? []).Select(l => l + newLine));

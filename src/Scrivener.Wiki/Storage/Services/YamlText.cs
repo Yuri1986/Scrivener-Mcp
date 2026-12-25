@@ -2,14 +2,15 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+using Scrivener.Wiki.Storage.Abstractions;
+
 namespace Scrivener.Wiki.Storage.Services;
 
-internal static partial class YamlText
+public sealed partial class YamlText : IYamlText
 {
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>Text in JSON quotes is also valid YAML. Ordinary words stay without them.</summary>
-    public static string Scalar(string value) =>
+    public string Scalar(string value) =>
         PlainScalar().IsMatch(value) && !ReservedScalar().IsMatch(value) ? value : JsonSerializer.Serialize(value, Json);
 
     [GeneratedRegex(@"\A\p{L}[\p{L}\p{M}\p{N}_/-]*(?: [\p{L}\p{M}\p{N}_/-]+)*\z")]
