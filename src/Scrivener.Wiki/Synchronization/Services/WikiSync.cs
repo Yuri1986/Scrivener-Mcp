@@ -235,6 +235,12 @@ public sealed partial class WikiSync
         var last = _editor.LastExchange(project, item);
         if (last is null || !Same(last.Path, path))
         {
+            // The project may have been moved to another folder. The hash in the article proves that the state is from its last exchange.
+            last = _editor.Exchanges(project, item).FirstOrDefault(s => Same(s.Path, path) && article.WasSyncedAs(s.Article));
+        }
+
+        if (last is null)
+        {
             // Without the journal, all that is known is whether the article has changed. If not, it is the reference state.
             if (link.SyncHash != article.SyncHash)
             {

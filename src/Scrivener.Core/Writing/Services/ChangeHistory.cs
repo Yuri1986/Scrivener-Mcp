@@ -32,4 +32,11 @@ public sealed class ChangeHistory
     /// <summary>State after the document's last exchange with the wiki; <c>null</c> when the journal does not know it.</summary>
     public WikiState? LastExchange(ScrivenerProject project, string id) =>
         _stores.Open(project).EffectiveHistory(project.DirectoryPath).LastOrDefault(e => e.DocumentId == id && e.Wiki is not null)?.Wiki;
+
+    /// <summary>
+    /// States after all exchanges of the document, from the newest, also from before the project was moved to another folder.
+    /// Copies of a project share a journal, so the caller must check that a state belongs to this one.
+    /// </summary>
+    public IEnumerable<WikiState> Exchanges(ScrivenerProject project, string id) =>
+        _stores.Open(project).Effective().Where(e => e.DocumentId == id).Select(e => e.Wiki).OfType<WikiState>().Reverse();
 }

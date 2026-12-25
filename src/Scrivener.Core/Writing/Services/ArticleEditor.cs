@@ -117,6 +117,8 @@ public sealed class ArticleEditor
 
     public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => _history.LastExchange(project, item.Id);
 
+    public IEnumerable<WikiState> Exchanges(ScrivenerProject project, BinderItem item) => _history.Exchanges(project, item.Id);
+
     /// <summary>Replaces the content, synopsis and keywords of a document with those of the article. The server does not change the title.</summary>
     public PageResult PullArticle(ScrivenerProject project, BinderItem item, ArticleContent article)
     {
