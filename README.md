@@ -105,7 +105,7 @@ has blocked the file, and it does not allow an exception for a single program.
 Every setting can be overridden by an environment variable with the `SCRIVENERMCP_` prefix,
 e.g. `SCRIVENERMCP_AllowWrites=true`, `SCRIVENERMCP_ProjectRoots__0=C:\Writing`.
 
-`BackupDirectory` should be outside the project and outside any synced folder (OneDrive, Dropbox).
+`BackupDirectory` must be a full path, and should be outside the project and outside any synced folder (OneDrive, Dropbox).
 
 Versions up to 1.0.0-rc.1 used the folder title "Od Claude" by default. To keep using that folder, set `"InboxFolderTitle": "Od Claude"`.
 
@@ -150,6 +150,8 @@ cd C:\Tools\ScrivenerMcp
 The new version runs after you quit Claude Desktop completely (from the system tray too) and start it again. Only
 `ScrivenerMcp.exe` changes, and the previous one stays next to it as `ScrivenerMcp.previous.exe`. If the new one does not start at all, use
 `.\ScrivenerMcp.previous.exe rollback`.
+
+`update --check` is also a quick test of an edited `appsettings.json`: when the JSON is invalid, it names the line near the error. The server does not start with such a file.
 
 ### Through Claude (opt-in)
 

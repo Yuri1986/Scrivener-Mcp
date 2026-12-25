@@ -61,7 +61,10 @@ public sealed class WikiArticle
     /// <summary>The article without the <c>scrivener:</c> block, with <c>\n</c> line endings: the basis of the hash and comparisons.</summary>
     public string Unlinked => _parts.FrontMatter.RemoveLink(Text).ReplaceLineEndings("\n");
 
-    public string SyncHash => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Unlinked)));
+    public string SyncHash => Hash(Unlinked);
+
+    /// <summary>Whether the article read as <paramref name="unlinked"/> right after its last exchange, according to its <c>sync_hash</c>.</summary>
+    public bool WasSyncedAs(string unlinked) => Link?.SyncHash == Hash(unlinked);
 
     /// <summary>The same article with a new link. The rest of the file stays unchanged, which is verified.</summary>
     public WikiArticle WithLink(string project, string documentId, DateTimeOffset time)
@@ -121,4 +124,6 @@ public sealed class WikiArticle
     public WikiArticle WithoutLink() => _parts.Reader.Parse(Path, Bytes(_parts.FrontMatter.RemoveLink(Text)));
 
     private byte[] Bytes(string text) => [.. HasBom ? Encoding.UTF8.Preamble : [], .. StrictUtf8.GetBytes(text)];
+
+    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

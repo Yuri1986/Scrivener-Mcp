@@ -43,7 +43,8 @@ they stay in the content unchanged.
   Removing it restores the file byte for byte, and if the article had no front matter, the added front matter disappears too.
 - In the document: the custom field `WikiPath` with the path of the article. The first import or export creates the field definition.
 - `sync_hash` is the SHA-256 of the article without the `scrivener:` block, with `\n` line endings.
-- The state of both sides at the last exchange is kept in the change journal in `BackupDirectory`.
+- The state of both sides at the last exchange is kept in the change journal in `BackupDirectory`. After the project is moved to another folder, the server
+  recognises the state from the old folder by `sync_hash`.
 
 | Document | Article |
 | --- | --- |

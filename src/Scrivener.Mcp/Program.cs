@@ -23,7 +23,7 @@ using Scrivener.Mcp.Updates.Services;
 var preloader = new AssemblyPreloader();
 var fileSystem = new FileSystem();
 var updaters = new UpdaterFactory(new UpdateInstallerFactory(new ExeVersionReader(new SharedFileReader()), new ExeRunner(), new FileRetry(new ThreadPause()), fileSystem));
-var command = new UpdateCommand(args, new UpdateSettings(), updaters, preloader);
+var command = new UpdateCommand(args, new UpdateSettings(AppContext.BaseDirectory), updaters, preloader);
 if (command.IsRequested)
 {
     return await command.RunInConsoleAsync().ConfigureAwait(false);
