@@ -191,8 +191,11 @@ The code style is the default `.editorconfig`, and CI fails on every rule in it 
 The engineering rules are in [CLAUDE.md](CLAUDE.md), and the known deviations from them in [docs/solid-exceptions.md](docs/solid-exceptions.md).
 
 The tests use xUnit v3 on Microsoft Testing Platform (`global.json` → `test.runner`).
+They are split into `Scrivener.Tests.Unit` (no files), `Scrivener.Tests.Integration` (a copy of the test project and
+wikis in temp folders) and `Scrivener.Tests.E2E` (the server process over stdio), with shared fakes and helpers in
+`Scrivener.Tests.Common`. Inside a project the folders are concern, then scenario: `Writing/WhenApplyingChange/ForDraftContent.cs`.
 Mark a test that needs Windows with `[WindowsOnlyFact]` / `[WindowsOnlyTheory]`
-(`tests/Scrivener.Tests/Infrastructure`): outside Windows it is reported as skipped, and the trait
+(`tests/Scrivener.Tests.Common/Platform/Services`): outside Windows it is reported as skipped, and the trait
 `Category=WindowsOnly` allows filtering it.
 
 The projects target `net10.0`. `RuntimeIdentifier` (`win-x64`) is set only when publishing.

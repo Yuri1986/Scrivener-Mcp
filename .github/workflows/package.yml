@@ -66,8 +66,8 @@ jobs:
         shell: pwsh
         run: |
           $env:SCRIVENER_E2E_EXE = (Resolve-Path publish/win-x64/ScrivenerMcp.exe).Path
-          dotnet test --project tests/Scrivener.Tests --no-build --configuration Release `
-            --filter-class Scrivener.Tests.Mcp.ServerEndToEndTests --minimum-expected-tests 20 `
+          dotnet test --project tests/Scrivener.Tests.E2E --no-build --configuration Release `
+            --minimum-expected-tests 20 `
             --report-xunit-trx --results-directory TestResults/exe
           exit $LASTEXITCODE
 

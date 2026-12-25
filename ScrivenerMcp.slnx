@@ -5,6 +5,9 @@
     <Project Path="src/Scrivener.Wiki/Scrivener.Wiki.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Scrivener.Tests/Scrivener.Tests.csproj" />
+    <Project Path="tests/Scrivener.Tests.Common/Scrivener.Tests.Common.csproj" />
+    <Project Path="tests/Scrivener.Tests.E2E/Scrivener.Tests.E2E.csproj" />
+    <Project Path="tests/Scrivener.Tests.Integration/Scrivener.Tests.Integration.csproj" />
+    <Project Path="tests/Scrivener.Tests.Unit/Scrivener.Tests.Unit.csproj" />
   </Folder>
 </Solution>
