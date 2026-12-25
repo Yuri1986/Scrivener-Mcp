@@ -2,9 +2,7 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Infrastructure;
@@ -21,8 +19,9 @@ public sealed class PageTests : IDisposable
     public PageTests()
     {
         var options = new ServerOptions { ProjectRoots = [_files.Root], AllowWrites = true, BackupDirectory = Path.Combine(_files.Root, "backups") };
-        _writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter(), TimeProvider.System);
-        _editor = new ProjectEditor(_writer, options, TimeProvider.System);
+        var services = new TestServices(options);
+        _writer = services.Get<ProjectWriter>();
+        _editor = services.Get<ProjectEditor>();
         _project = _files.Open();
     }
 
