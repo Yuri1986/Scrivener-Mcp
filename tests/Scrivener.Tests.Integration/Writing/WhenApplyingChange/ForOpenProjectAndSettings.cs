@@ -47,6 +47,17 @@ public sealed class ForOpenProjectAndSettings : ProjectWriterTestBase
         () => SetSynopsis(Writer(backups: Path.Combine(Fixture.DirectoryPath, "backups")), "x")).Message).Contains("BackupDirectory");
 
     [Test]
+    public async Task BackupsUnderRelativePath_AreRefused()
+    {
+        var before = State();
+
+        var message = Assert.Throws<ScrivenerException>(() => SetSynopsis(Writer(backups: "relative backups"), "x")).Message;
+
+        await Assert.That(message).Contains("not a full path");
+        await Assert.That(State()).IsEquivalentTo(before);
+    }
+
+    [Test]
     public async Task ProjectOpenedDuringOperation_StopsBeforeFirstByte() => await AssertDenied("user.lock", () =>
     {
         try

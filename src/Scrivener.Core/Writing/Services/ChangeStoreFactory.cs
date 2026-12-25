@@ -37,6 +37,13 @@ public sealed class ChangeStoreFactory : IChangeStoreFactory
 
     public ChangeStore Open(ScrivenerProject project)
     {
+        // A relative path would point into the working directory, which Claude Desktop sets, e.g. to System32.
+        if (!string.IsNullOrWhiteSpace(_options.BackupDirectory) && !Path.IsPathFullyQualified(_options.BackupDirectory))
+        {
+            throw new ScrivenerException($"BackupDirectory in the settings is not a full path: “{_options.BackupDirectory}”. "
+                + "Set a full path, or remove the setting to use the default directory.");
+        }
+
         var root = Path.GetFullPath(string.IsNullOrWhiteSpace(_options.BackupDirectory) ? DefaultBackupDirectory : _options.BackupDirectory);
         // In the wiki, backups of articles would show up as articles.
         return _guard.IsInside(root, project.DirectoryPath)

@@ -105,7 +105,7 @@ has blocked the file, and it does not allow an exception for a single program.
 Every setting can be overridden by an environment variable with the `SCRIVENERMCP_` prefix,
 e.g. `SCRIVENERMCP_AllowWrites=true`, `SCRIVENERMCP_ProjectRoots__0=C:\Writing`.
 
-`BackupDirectory` should be outside the project and outside any synced folder (OneDrive, Dropbox).
+`BackupDirectory` must be a full path, and should be outside the project and outside any synced folder (OneDrive, Dropbox).
 
 Versions up to 1.0.0-rc.1 used the folder title "Od Claude" by default. To keep using that folder, set `"InboxFolderTitle": "Od Claude"`.
 
