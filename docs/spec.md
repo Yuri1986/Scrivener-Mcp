@@ -34,7 +34,7 @@ Settings come from `appsettings.json` beside the exe, and each can be overridden
 | `ProjectRoots` | folders in which projects may be opened; nothing outside them is read | none |
 | `AllowWrites` | whether any writing tool may write | `false` |
 | `InboxFolderTitle` | the binder folder for pages the server creates | `Claude Folder` |
-| `BackupDirectory` | backups and the change journal, per project | under `%LOCALAPPDATA%\ScrivenerMcp\backups` |
+| `BackupDirectory` | backups and the change journal, per project; a full path outside the project and the wiki | under `%LOCALAPPDATA%\ScrivenerMcp\backups` |
 | `MaxResultChars` | the size of one page of a long result | `40000` |
 | `WikiRoot`, `WikiDialect`, `WikiFolderTitle` | the wiki folder, its link syntax, and the binder folder for imported articles | none, `markdown`, `Wiki` |
 | `CheckForUpdates`, `UpdateChannel`, `GitHubToken` | the opt-in update check, the kinds of version it offers, and a token while the repository is private | `false`, `stable`, none |
@@ -77,7 +77,8 @@ backup. A write interrupted by the server stopping is rolled back before the nex
 - `wiki_list`, `wiki_read` and `wiki_search` read articles under `WikiRoot` and nothing outside it.
 - `import_from_wiki` makes a document from an article; `export_to_wiki` makes a new article from a document outside
   the manuscript; `unlink` removes the link. One transaction covers the project and the wiki file.
-- `link_status` says for each linked pair: in sync, to pull, to push, conflict or broken.
+- `link_status` says for each linked pair: in sync, to pull, to push, conflict or broken. Links survive moving the
+  project to another folder.
 - `pull_from_wiki` updates the document from the article. `push_to_wiki` shows a diff first and writes only with
   `confirm=true`. When both sides changed, nothing is overwritten unless forced, and the other side is kept as a
   conflict copy.

@@ -13,7 +13,7 @@ public sealed class ForDamagedFile : IDisposable
     [Arguments("{\n  \"UpdateChannel\": \"rc\"\n  \"GitHubToken\": \"secret-token\"\n}", 3)]
     [Arguments("{\n  \"WikiRoot\": \"C:\\Writing\",\n  \"GitHubToken\": \"secret-token\"\n}", 2)]
     [Arguments("{\n  \"UpdateChannel\": \"rc\",\n  \"GitHubToken\": secret-token\n}", 3)]
-    public async Task Names_the_line_with_the_error(string json, int line)
+    public async Task NamesTheLineWithTheError(string json, int line)
     {
         var (_, output) = Load(json);
 
@@ -23,7 +23,7 @@ public sealed class ForDamagedFile : IDisposable
     [Test]
     [Arguments("{\n  \"GitHubToken\": secret-token\n}")]
     [Arguments("{\n  \"GitHubToken\": \"secret-token\",\n  \"GitHubToken\": \"secret-token\"\n}")]
-    public async Task Never_prints_the_token(string json)
+    public async Task NeverPrintsTheToken(string json)
     {
         var (_, output) = Load(json);
 
@@ -32,7 +32,7 @@ public sealed class ForDamagedFile : IDisposable
     }
 
     [Test]
-    public async Task Falls_back_to_the_stable_channel()
+    public async Task FallsBackToTheStableChannel()
     {
         var (options, _) = Load("{ \"UpdateChannel\": \"rc\"");
 
@@ -40,7 +40,7 @@ public sealed class ForDamagedFile : IDisposable
     }
 
     [Test]
-    public async Task Prints_nothing_for_a_valid_file()
+    public async Task PrintsNothingForValidFile()
     {
         var (options, output) = Load("{\n  // a comment\n  \"UpdateChannel\": \"rc\",\n}");
 
