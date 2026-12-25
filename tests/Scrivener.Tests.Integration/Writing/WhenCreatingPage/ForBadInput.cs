@@ -3,7 +3,7 @@ using Scrivener.Tests.Common.Project.Services;
 
 namespace Scrivener.Tests.Integration.Writing.WhenCreatingPage;
 
-public sealed class ForBadInput : PageEditorTestBase
+public sealed class ForBadInput : WritableProjectTestBase
 {
     [Theory]
     [InlineData("", "x", null)]
@@ -16,7 +16,7 @@ public sealed class ForBadInput : PageEditorTestBase
     public void IsRejectedWithoutChanges(string title, string content, string? parent)
     {
         var before = State();
-        Assert.Throws<ScrivenerException>(() => Editor.CreatePage(Opened, title, content, parent));
+        Assert.Throws<ScrivenerException>(() => Pages.CreatePage(Opened, title, content, parent));
         Assert.Equal(before, State());
     }
 }

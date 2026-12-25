@@ -1,5 +1,6 @@
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Tests.Common.Images.Services;
 using Scrivener.Tests.Integration.Exchange;
 using Scrivener.Wiki.Synchronization.Models;
 
@@ -37,7 +38,7 @@ public sealed class ForImportedArticle : ArticleViewTestBase
     public void MissingImageAppearsAfterPull_AndRemovedFileDoesNotChangeStatus()
     {
         var id = ImportWithImages();
-        WriteImage("missing.png", Png(10, 10));
+        WriteImage("missing.png", TestImages.Png(10, 10));
 
         Assert.Equal((LinkState.Synced, true), (Status(id).State, Status(id).IsOutdated));
         Sync.Pull(Opened, Store, id, OtherSideChanges.Protect);
@@ -51,7 +52,7 @@ public sealed class ForImportedArticle : ArticleViewTestBase
     public void ForcedPullReadsReplacedImageAgain()
     {
         var id = ImportWithImages();
-        WriteImage("Pictures/ala.jpg", Jpeg(300, 200));
+        WriteImage("Pictures/ala.jpg", TestImages.Jpeg(300, 200));
         Assert.Contains("no change", Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome, StringComparison.Ordinal);
 
         Sync.Pull(Opened, Store, id, OtherSideChanges.Discard);

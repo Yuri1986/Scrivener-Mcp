@@ -3,13 +3,13 @@ using Scrivener.Tests.Common.Project.Services;
 
 namespace Scrivener.Tests.Integration.Project.WhenReadingSnapshots;
 
-public sealed class ForMissingIndexOrFile : SnapshotTestBase
+public sealed class ForMissingIndexOrFile : ProjectTestBase
 {
     [Fact]
     public void IsStillListed()
     {
-        File.Delete(Path.Combine(Folder(TestProject.Scene2), "index.xml"));
-        File.Delete(Path.Combine(Folder(TestProject.Scene1), "2026-12-21-22-22-05+0100.rtf"));
+        File.Delete(Path.Combine(SnapshotFolder(TestProject.Scene2), "index.xml"));
+        File.Delete(Path.Combine(SnapshotFolder(TestProject.Scene1), "2026-12-21-22-22-05+0100.rtf"));
         var project = Fixture.Open();
 
         var unindexed = Assert.Single(project.Snapshots(TestProject.Scene2));

@@ -1,3 +1,4 @@
+using Scrivener.Tests.Common.IO.Services;
 namespace Scrivener.Tests.Integration.Project.WhenCheckingIntegrity;
 
 public sealed class ShouldChangeNothing : IntegrityCheckTestBase
@@ -5,11 +6,10 @@ public sealed class ShouldChangeNothing : IntegrityCheckTestBase
     [Fact]
     public void OnDisk()
     {
-        var before = State();
-        Check();
-        Assert.Equal(before, State());
+        var before = FolderState.Of(Fixture.DirectoryPath);
 
-        Dictionary<string, DateTime> State() => Directory.EnumerateFileSystemEntries(Fixture.DirectoryPath, "*", SearchOption.AllDirectories)
-            .ToDictionary(f => f, File.GetLastWriteTimeUtc);
+        Check();
+
+        Assert.Equal(before, FolderState.Of(Fixture.DirectoryPath));
     }
 }

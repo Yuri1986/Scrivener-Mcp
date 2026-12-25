@@ -1,5 +1,6 @@
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Tests.Common.Composition.Services;
+using Scrivener.Tests.Common.Images.Services;
 using Scrivener.Wiki.Exchange.Models;
 
 namespace Scrivener.Tests.Integration.Exchange.WhenShowingArticle;
@@ -11,7 +12,7 @@ public sealed class ShouldSurviveBothDirections : ArticleViewTestBase
     public void ForRandomArticles()
     {
         ImportAll();
-        WriteImage("map.png", Png(10, 10));
+        WriteImage("map.png", TestImages.Png(10, 10));
         string[] lines =
         [
             "", "", "plain ł", "with [[Borys]] and [[Borys|him]]", "**[[Borys]]** *[[Gród Żmijowy|gród]]*", "[Borys](Borys.md) [[Nobody]]", "# Heading ł [[Borys]]",

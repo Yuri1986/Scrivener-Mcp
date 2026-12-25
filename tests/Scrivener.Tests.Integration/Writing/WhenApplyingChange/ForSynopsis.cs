@@ -19,7 +19,7 @@ public sealed class ForSynopsis : ProjectWriterTestBase
         var after = State();
         Assert.Equal(
             [Data(TestProject.Scene1, "synopsis.txt"), Checksum, "Files/search.indexes"],
-            after.Where(f => before[f.Key] != f.Value).Select(f => f.Key).Order(StringComparer.Ordinal));
+            after.Where(f => before[f.Key] != f.Value).Select(f => Path.GetRelativePath(Fixture.DirectoryPath, f.Key).Replace('\\', '/')).Order(StringComparer.Ordinal));
         var newLines = File.ReadAllLines(Path.Combine(Fixture.DirectoryPath, Checksum));
         var synopsis = File.ReadAllBytes(Fixture.DataFile(TestProject.Scene1, "synopsis.txt"));
 #pragma warning disable CA5350 // Scrivener's format uses SHA-1.

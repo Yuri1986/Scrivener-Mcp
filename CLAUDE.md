@@ -59,7 +59,10 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 │     ├─ Tools/                     the MCP tools and their result records
 │     └─ Updates/                   update from this repository's Releases
 ├─ tests/
-│  ├─ Scrivener.Tests/              Core/, Wiki/, Writing/, Mcp/ (end to end over stdio), Updates/, Infrastructure/
+│  ├─ Scrivener.Tests.Common/       no tests: the fixture copy, fakes, ready-made services, the WindowsOnly attributes
+│  ├─ Scrivener.Tests.Unit/         no files and no processes: text, RTF, versions, dialects, paging
+│  ├─ Scrivener.Tests.Integration/  a copy of the test project and wikis in temp folders: reading, writing, wiki, updates
+│  ├─ Scrivener.Tests.E2E/          the server process over stdio, and the published exe (package workflow)
 │  └─ fixtures/                     the synthetic test project, styles and wikis; binary for git
 ├─ docs/
 │  ├─ FORMAT.md                     Scrivener's file format, as verified on the test project
@@ -82,7 +85,17 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 
 - **Layers:** `Scrivener.Core` references nothing of MCP or the wiki. `Scrivener.Wiki` references Core. `Scrivener.Mcp` references both and is the only project that knows MCP, hosting and the network.
 - Namespaces always match folders (the default `.editorconfig` rule `dotnet_style_namespace_match_folder`).
-- Test classes sit in the folder of the concern they test. Helpers shared by tests go in `Infrastructure/`.
+- **Scrivener.Tests.Common** has no tests, so it follows the `src` layout (`IO/Services/FaultyWriter.cs`).
+
+**Test projects** are split by concern, then by scenario, using `When...` / `For...` / `Should...` folders and classes:
+
+- `<Concern>/When<Something happens>/For<Subject or case>.cs`, whose test methods state the expected outcome, or
+- `<Concern>/When<Something happens>/Should<Outcome>.cs`, whose test methods name the case, whichever groups more tests together.
+- Examples: `Writing/WhenApplyingChange/ForDraftContent.cs`, `Text/WhenRenderingDiff/ShouldLoseNothing.cs`.
+- Concerns are the ones of `src` (`IO`, `Project`, `Rtf`, `Text`, `Writing`, `Dialects`, `Storage`, `Exchange`, `Synchronization`, `Updates`, ...).
+- Test classes in different folders may share a name (`ForProjectFromScrivener`); the namespace keeps them apart.
+- A base class shared by scenarios sits in the concern folder (`Writing/ProjectWriterTestBase.cs`) and holds what they set up, never tests.
+- A fake, a builder or a helper used by more than one test class goes to `Scrivener.Tests.Common`, once.
 
 ### Folders inside projects
 
@@ -212,9 +225,11 @@ The MCP tools are the server's public interface.
 
 All automated tests use xUnit v3 on Microsoft.Testing.Platform (`global.json`, `test.runner`), and every bug fix comes with a test that fails without it.
 
-- `dotnet test` in the container must not report false failures: mark tests that need Windows with `[WindowsOnlyFact]` / `[WindowsOnlyTheory]` (`tests/Scrivener.Tests/Infrastructure`). Outside Windows they are reported as skipped, and the trait `Category=WindowsOnly` allows filtering them.
+- `dotnet test` in the container must not report false failures: mark tests that need Windows with `[WindowsOnlyFact]` / `[WindowsOnlyTheory]` (`tests/Scrivener.Tests.Common/Platform/Services`). Outside Windows they are reported as skipped, and the trait `Category=WindowsOnly` allows filtering them.
 - Tests cover every refusal path of `WritePolicy` (inviolable rule 1).
-- The end-to-end tests in `Mcp/` start the server and talk to it over stdio, so a change to the composition root is covered there.
+- **Unit** (`Scrivener.Tests.Unit`): no files and no processes. **Integration** (`Scrivener.Tests.Integration`): real files in temp folders, on a copy of `tests/fixtures/`. **E2E** (`Scrivener.Tests.E2E`): starts the server and talks to it over stdio, so a change to the composition root is covered there; the package workflow runs it again on the published exe.
+- One test checks one behaviour, and its expected outcome is exact: no test that accepts either of two outcomes, and none that depends on what runs on the computer.
+- `tests/fixtures/` stays one folder for all test projects, because Integration and E2E use the same project and wikis.
 
 ## Division of work and verification
 

@@ -2,7 +2,7 @@ using Scrivener.Tests.Common.Project.Services;
 
 namespace Scrivener.Tests.Integration.Project.WhenReadingSnapshots;
 
-public sealed class ForProjectFromScrivener : SnapshotTestBase
+public sealed class ForProjectFromScrivener : ProjectTestBase
 {
     [Fact]
     public void ListsThemFromOldest()

@@ -2,30 +2,14 @@ using System.Xml.Linq;
 
 using Scrivener.Core.Project.Models;
 using Scrivener.Tests.Common.Composition.Services;
-using Scrivener.Tests.Common.Project.Services;
 
 namespace Scrivener.Tests.Integration.Project;
 
-public abstract class IntegrityCheckTestBase : IDisposable
+public abstract class IntegrityCheckTestBase : ProjectTestBase
 {
     protected const string Orphan = "0B6A8C1E-7F5B-4C67-9B0E-6B1C0D7F3A11";
 
-    protected TestProject Fixture { get; } = new();
-
-    protected IntegrityCheckTestBase()
-    {
-        // Git does not store the empty directories that Scrivener creates for empty documents.
-        foreach (var item in Fixture.Open().ItemsWithTrash().Where(i => i.Parent is not null))
-        {
-            Directory.CreateDirectory(Fixture.DataFile(item.Id, ""));
-        }
-    }
-
-    public void Dispose()
-    {
-        Fixture.Dispose();
-        GC.SuppressFinalize(this);
-    }
+    protected IntegrityCheckTestBase() => Fixture.CreateEmptyDataFolders();
 
     protected IReadOnlyList<IntegrityProblem> Check() => TestParts.Integrity.Run(Fixture.Open());
 

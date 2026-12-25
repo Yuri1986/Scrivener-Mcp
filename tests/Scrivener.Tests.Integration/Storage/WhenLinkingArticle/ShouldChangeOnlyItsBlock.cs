@@ -1,10 +1,9 @@
 using Scrivener.Tests.Common.Composition.Services;
 using Scrivener.Tests.Common.Project.Services;
-using Scrivener.Tests.Integration.Exchange;
 
 namespace Scrivener.Tests.Integration.Storage.WhenLinkingArticle;
 
-public sealed class ShouldChangeOnlyItsBlock : WikiExchangeTestBase
+public sealed class ShouldChangeOnlyItsBlock
 {
     /// <summary>A link changes only its own block in the file, and removing it restores the original byte for byte.</summary>
     [Theory]

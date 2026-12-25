@@ -16,6 +16,5 @@ public sealed class ForChannels : UpdateTestBase
         Assert.Equal("1.2.0-rc.1", (await updater.FindLatestAsync(ReleaseKind.Rc, Token))?.Version.ToString());
         Assert.Equal("1.3.0-dev.1", (await updater.FindLatestAsync(ReleaseKind.Dev, Token))?.Version.ToString());
         await Assert.ThrowsAsync<ScrivenerException>(() => updater.FindAsync(Version("4.0.0"), Token));
-        Assert.Throws<ScrivenerException>(() => ReleaseVersion.ParseChannel("nightly"));
     }
 }

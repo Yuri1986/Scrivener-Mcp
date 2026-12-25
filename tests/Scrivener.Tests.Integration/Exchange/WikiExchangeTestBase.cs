@@ -5,6 +5,7 @@ using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Common.Composition.Services;
+using Scrivener.Tests.Common.IO.Services;
 using Scrivener.Tests.Common.Project.Services;
 using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Abstractions;
@@ -41,12 +42,8 @@ public abstract class WikiExchangeTestBase : IDisposable
             File.Copy(file, target);
         }
 
-        // Git does not store the empty directories of documents, and the integrity check reports them.
+        Fixture.CreateEmptyDataFolders();
         Opened = Fixture.Open();
-        foreach (var item in Opened.ItemsWithTrash().Where(i => i.Parent is not null))
-        {
-            Directory.CreateDirectory(Fixture.DataFile(item.Id, ""));
-        }
 
         Services = new TestServices(Options);
         Writer = Services.Get<ProjectWriter>();
@@ -54,13 +51,7 @@ public abstract class WikiExchangeTestBase : IDisposable
         Store = TestParts.Wiki(Root);
     }
 
-    protected ServerOptions Options => new()
-    {
-        ProjectRoots = [Fixture.Root],
-        AllowWrites = true,
-        BackupDirectory = Path.Combine(Fixture.Root, "backups"),
-        WikiRoot = Root,
-    };
+    protected ServerOptions Options => Fixture.WritableOptions(Root);
 
     public void Dispose()
     {
@@ -70,9 +61,7 @@ public abstract class WikiExchangeTestBase : IDisposable
 
     protected string Article(string path) => Path.Combine([Root, .. path.Split('/')]);
 
-    protected Dictionary<string, string> State() => new[] { Fixture.DirectoryPath, Root }
-        .SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories))
-        .ToDictionary(f => f, f => Convert.ToBase64String(File.ReadAllBytes(f)));
+    protected Dictionary<string, string> State() => FolderState.OfFiles(Fixture.DirectoryPath, Root);
 
     protected WikiSync Sync => Services.Get<WikiSync>();
 

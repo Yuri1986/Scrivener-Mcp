@@ -2,7 +2,7 @@ using Scrivener.Tests.Common.Project.Services;
 
 namespace Scrivener.Tests.Integration.Project;
 
-/// <summary>Tests on a real project from Scrivener 3.1.6 for Windows.</summary>
+/// <summary>A copy of the project created in Scrivener 3.1.6 for Windows, in a temp folder that is deleted after each test.</summary>
 public abstract class ProjectTestBase : IDisposable
 {
     protected TestProject Fixture { get; } = new();
@@ -12,4 +12,6 @@ public abstract class ProjectTestBase : IDisposable
         Fixture.Dispose();
         GC.SuppressFinalize(this);
     }
+
+    protected string SnapshotFolder(string id) => Path.Combine(Fixture.DirectoryPath, "Snapshots", id + ".snapshots");
 }

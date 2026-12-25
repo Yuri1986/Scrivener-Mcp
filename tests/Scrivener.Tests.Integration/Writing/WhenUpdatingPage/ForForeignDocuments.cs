@@ -4,7 +4,7 @@ using Scrivener.Tests.Common.Project.Services;
 
 namespace Scrivener.Tests.Integration.Writing.WhenUpdatingPage;
 
-public sealed class ForForeignDocuments : PageEditorTestBase
+public sealed class ForForeignDocuments : WritableProjectTestBase
 {
     [Theory]
     [InlineData(TestProject.Scene1, "in the manuscript")]
@@ -13,7 +13,7 @@ public sealed class ForForeignDocuments : PageEditorTestBase
     public void RefusesThem(string document, string reason)
     {
         var before = State();
-        var message = Assert.Throws<ScrivenerException>(() => Editor.UpdatePage(Opened, document, "x", AuthorChanges.Overwrite)).Message;
+        var message = Assert.Throws<ScrivenerException>(() => Pages.UpdatePage(Opened, document, "x", AuthorChanges.Overwrite)).Message;
 
         Assert.Contains(reason, message, StringComparison.Ordinal);
         Assert.Equal(before, State());
@@ -22,7 +22,7 @@ public sealed class ForForeignDocuments : PageEditorTestBase
     [Fact]
     public void RefusesPageMovedToDraft()
     {
-        var id = Editor.CreatePage(Opened, "a", "x", null).Id;
+        var id = Pages.CreatePage(Opened, "a", "x", null).Id;
         // The author moves the page to the draft and then asks for a change.
         var xml = System.Xml.Linq.XDocument.Load(Fixture.ScrivxPath);
         var page = xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("UUID") == id);
@@ -31,6 +31,6 @@ public sealed class ForForeignDocuments : PageEditorTestBase
         xml.Save(Fixture.ScrivxPath);
 
         Assert.Contains("in the manuscript", Assert.Throws<ScrivenerException>(
-            () => Editor.UpdatePage(Opened, id, "y", AuthorChanges.Overwrite)).Message, StringComparison.Ordinal);
+            () => Pages.UpdatePage(Opened, id, "y", AuthorChanges.Overwrite)).Message, StringComparison.Ordinal);
     }
 }

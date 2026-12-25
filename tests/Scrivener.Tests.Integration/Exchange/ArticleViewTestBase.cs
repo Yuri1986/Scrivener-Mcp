@@ -1,10 +1,10 @@
 using System.Text;
 
-using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Common.Composition.Services;
+using Scrivener.Tests.Common.Images.Services;
 using Scrivener.Tests.Common.Project.Services;
 using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Abstractions;
@@ -66,13 +66,8 @@ public abstract class ArticleViewTestBase : IDisposable
         Write("Postacie/Borys.md", "Knows [[Ala]].\n");
         Write("Miejsca/Gród Żmijowy.md", "A city.\n");
         Opened = Fixture.Open();
-        foreach (var item in Opened.ItemsWithTrash().Where(i => i.Parent is not null))
-        {
-            Directory.CreateDirectory(Fixture.DataFile(item.Id, ""));
-        }
-
-        var options = new ServerOptions { ProjectRoots = [Fixture.Root], AllowWrites = true, BackupDirectory = Path.Combine(Fixture.Root, "backups"), WikiRoot = Root };
-        var services = new TestServices(options);
+        Fixture.CreateEmptyDataFolders();
+        var services = new TestServices(Fixture.WritableOptions(Root));
         Writer = services.Get<ProjectWriter>();
         Exchange = services.Get<WikiExchange>();
         Sync = services.Get<WikiSync>();
@@ -120,13 +115,6 @@ public abstract class ArticleViewTestBase : IDisposable
         return Store.Read(Ala).Unlinked;
     }
 
-    /// <summary>The file header is enough: the server reads the dimensions and copies the rest without decoding.</summary>
-    protected static byte[] Png(int width, int height) =>
-        [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, 0, 0, (byte)(width >> 8), (byte)width, 0, 0, (byte)(height >> 8), (byte)height, 8, 2, 0, 0, 0];
-
-    protected static byte[] Jpeg(int width, int height) =>
-        [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xC0, 0, 11, 8, (byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width, 1, 1, 0x11, 0, 0xFF, 0xD9];
-
     protected void WriteImage(string path, byte[] content)
     {
         Write(path, "");
@@ -139,8 +127,8 @@ public abstract class ArticleViewTestBase : IDisposable
 
     protected string ImportWithImages(string text = WithImages)
     {
-        WriteImage("Pictures/map żmij.png", Png(1200, 600));
-        WriteImage("Pictures/ala.jpg", Jpeg(100, 200));
+        WriteImage("Pictures/map żmij.png", TestImages.Png(1200, 600));
+        WriteImage("Pictures/ala.jpg", TestImages.Jpeg(100, 200));
         Write(Ala, text);
         return Import(Ala);
     }
@@ -151,7 +139,7 @@ public abstract class ArticleViewTestBase : IDisposable
         var text = Read(id).ToMarkdown();
         Assert.Contains(shown, text, StringComparison.Ordinal);
         text = text.Replace(shown, changed, StringComparison.Ordinal).Replace(RtfDocument.ImageText, "![](scrivimg://x)", StringComparison.Ordinal);
-        var (rtf, styles) = TestParts.Writer.FromMarkdown(text, null, Opened.Styles, _ => RtfImage.Read(Png(1, 1)));
+        var (rtf, styles) = TestParts.Writer.FromMarkdown(text, null, Opened.Styles, _ => RtfImage.Read(TestImages.Png(1, 1)));
         File.WriteAllBytes(Fixture.DataFile(id, "content.rtf"), rtf);
         File.WriteAllBytes(Fixture.DataFile(id, "content.styles"), styles ?? []);
     }

@@ -1,3 +1,4 @@
+using Scrivener.Core.Common.Exceptions;
 using Scrivener.Mcp.Updates.Models;
 
 namespace Scrivener.Tests.Unit.Updates.WhenParsingVersion;
@@ -22,4 +23,7 @@ public sealed class ForReleaseNumbers
     [InlineData("99999999999.0.0")]
     [InlineData(null)]
     public void RejectsOtherText(string? text) => Assert.Null(ReleaseVersion.TryParse(text));
+
+    [Fact]
+    public void UnknownChannel_IsRefused() => Assert.Throws<ScrivenerException>(() => ReleaseVersion.ParseChannel("nightly"));
 }

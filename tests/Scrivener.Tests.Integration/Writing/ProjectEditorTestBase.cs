@@ -1,34 +1,12 @@
-using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Services;
-using Scrivener.Tests.Common.Composition.Services;
-using Scrivener.Tests.Common.Project.Services;
 using Scrivener.Tests.Common.Time.Services;
 
 namespace Scrivener.Tests.Integration.Writing;
 
-public abstract class ProjectEditorTestBase : IDisposable
+public abstract class ProjectEditorTestBase : WritableProjectTestBase
 {
-    protected TestProject Fixture { get; } = new();
-    protected ProjectWriter Writer { get; }
-
-    protected ProjectEditor Editor { get; }
-
-    protected ScrivenerProject Opened { get; }
-
     protected ProjectEditorTestBase()
+        : base(new FixedClock())
     {
-        var options = new ServerOptions { ProjectRoots = [Fixture.Root], AllowWrites = true, BackupDirectory = Path.Combine(Fixture.Root, "backups") };
-        var services = new TestServices(options, clock: new FixedClock());
-        Writer = services.Get<ProjectWriter>();
-        Editor = services.Get<ProjectEditor>();
-        Opened = Fixture.Open();
-    }
-
-    public void Dispose()
-    {
-        Fixture.Dispose();
-        GC.SuppressFinalize(this);
     }
 
     protected string[] Scrivx() => File.ReadAllText(Fixture.ScrivxPath).Split('\n');

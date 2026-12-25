@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 
@@ -8,6 +7,7 @@ using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Common.Composition.Services;
+using Scrivener.Tests.Common.IO.Services;
 using Scrivener.Tests.Common.Project.Services;
 
 namespace Scrivener.Tests.Integration.Writing;
@@ -72,10 +72,7 @@ public abstract class ProjectWriterTestBase : IDisposable
         plan.Write(Scrivx, output.ToArray());
     }
 
-    protected Dictionary<string, string> State() => Directory.EnumerateFileSystemEntries(Fixture.DirectoryPath, "*", SearchOption.AllDirectories)
-        .ToDictionary(
-            f => Path.GetRelativePath(Fixture.DirectoryPath, f).Replace('\\', '/'),
-            f => File.Exists(f) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))) : "directory");
+    protected Dictionary<string, string> State() => FolderState.Of(Fixture.DirectoryPath);
 
     protected void AssertDenied(string expected, Action action)
     {
