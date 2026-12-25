@@ -1,4 +1,4 @@
-using Scrivener.Core.IO;
+using Scrivener.Core.IO.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;

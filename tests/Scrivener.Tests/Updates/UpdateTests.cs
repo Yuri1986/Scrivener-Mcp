@@ -7,11 +7,12 @@ using Microsoft.Extensions.Options;
 
 using ModelContextProtocol;
 
-using Scrivener.Core;
-using Scrivener.Core.Configuration;
-using Scrivener.Core.IO;
-using Scrivener.Mcp.Tools;
-using Scrivener.Mcp.Updates;
+using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.IO.Services;
+using Scrivener.Mcp.Tools.Services;
+using Scrivener.Mcp.Updates.Models;
+using Scrivener.Mcp.Updates.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Updates;

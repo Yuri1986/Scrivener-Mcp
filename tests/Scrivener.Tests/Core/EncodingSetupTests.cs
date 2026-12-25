@@ -1,4 +1,4 @@
-using Scrivener.Core.Text;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Tests.Core;
 

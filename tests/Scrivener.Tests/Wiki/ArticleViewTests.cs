@@ -1,14 +1,21 @@
 using System.Text;
 
-using Scrivener.Core;
-using Scrivener.Core.Configuration;
-using Scrivener.Core.IO;
-using Scrivener.Core.Project;
-using Scrivener.Core.Rtf;
-using Scrivener.Core.Text;
-using Scrivener.Core.Writing;
+using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.IO.Services;
+using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
+using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Rtf.Services;
+using Scrivener.Core.Text.Services;
+using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Infrastructure;
-using Scrivener.Wiki;
+using Scrivener.Wiki.Dialects.Services;
+using Scrivener.Wiki.Exchange.Models;
+using Scrivener.Wiki.Exchange.Services;
+using Scrivener.Wiki.Storage.Services;
+using Scrivener.Wiki.Synchronization.Models;
+using Scrivener.Wiki.Synchronization.Services;
 
 namespace Scrivener.Tests.Wiki;
 

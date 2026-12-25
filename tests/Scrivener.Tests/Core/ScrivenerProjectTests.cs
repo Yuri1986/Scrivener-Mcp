@@ -1,7 +1,7 @@
 using System.Xml.Linq;
 
-using Scrivener.Core;
-using Scrivener.Core.Text;
+using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Text.Services;
 using Scrivener.Tests.Infrastructure;
 
 namespace Scrivener.Tests.Core;
