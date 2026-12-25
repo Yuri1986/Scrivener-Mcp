@@ -353,7 +353,7 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         var pages = new List<string>();
         for (var page = 1; ; page++)
         {
-            var text = Paging.Page(source, page, 300);
+            var text = new Pager().Page(source, page, 300);
             pages.Add(text[..text.IndexOf("\n\n---", StringComparison.Ordinal)] + "\n");
             if (!text.Contains("Continued", StringComparison.Ordinal))
             {
@@ -362,6 +362,6 @@ public sealed class ServerEndToEndTests : IAsyncLifetime
         }
 
         Assert.Equal(source, string.Concat(pages));
-        Assert.Throws<ArgumentException>(() => Paging.Page(source, 999, 300));
+        Assert.Throws<ArgumentException>(() => new Pager().Page(source, 999, 300));
     }
 }

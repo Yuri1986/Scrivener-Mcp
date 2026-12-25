@@ -11,6 +11,7 @@ using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Services;
+using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;
 using Scrivener.Mcp.Updates.Abstractions;
@@ -29,8 +30,9 @@ public sealed class ProjectTools
     private readonly WikiReminder _reminder;
     private readonly IOptions<ServerOptions> _options;
     private readonly IUpdateStatus _updates;
+    private readonly IPager _pager;
 
-    public ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates)
+    public ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);
@@ -39,6 +41,7 @@ public sealed class ProjectTools
         ArgumentNullException.ThrowIfNull(reminder);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(updates);
+        ArgumentNullException.ThrowIfNull(pager);
 
         _session = session;
         _access = access;
@@ -47,6 +50,7 @@ public sealed class ProjectTools
         _reminder = reminder;
         _options = options;
         _updates = updates;
+        _pager = pager;
     }
 
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -86,7 +90,7 @@ public sealed class ProjectTools
             Append(root, 0);
         }
 
-        return Paging.Page(text.ToString(), page, _options.Value.MaxResultChars);
+        return _pager.Page(text.ToString(), page, _options.Value.MaxResultChars);
 
         void Append(BinderItem item, int depth)
         {
@@ -131,7 +135,7 @@ public sealed class ProjectTools
             Append(item, 0);
         }
 
-        return Paging.Page(text.ToString(), page, _options.Value.MaxResultChars);
+        return _pager.Page(text.ToString(), page, _options.Value.MaxResultChars);
 
         void Append(BinderItem item, int level)
         {

@@ -6,7 +6,6 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Infrastructure;
@@ -33,7 +32,7 @@ public sealed class ProjectWriterTests : IDisposable
     private ProjectWriter Writer(IFileWriter? io = null, bool allowWrites = true, bool running = false, string? backups = null)
     {
         var options = new ServerOptions { ProjectRoots = [_files.Root], AllowWrites = allowWrites, BackupDirectory = backups ?? Backups };
-        return new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(running))), io ?? new AtomicFileWriter(), TimeProvider.System);
+        return new TestServices(options, io, new FakeProcessDetector(running)).Get<ProjectWriter>();
     }
 
     private static ChangeRequest Request(WriteOperation operation, string id = TestProject.Scene1) =>

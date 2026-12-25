@@ -2,7 +2,6 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
@@ -73,10 +72,10 @@ public sealed class ArticleViewTests : IDisposable
         }
 
         var options = new ServerOptions { ProjectRoots = [_files.Root], AllowWrites = true, BackupDirectory = Path.Combine(_files.Root, "backups"), WikiRoot = _root };
-        _writer = new ProjectWriter(options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter(), TimeProvider.System);
-        var editor = new ProjectEditor(_writer, options, TimeProvider.System);
-        _exchange = new WikiExchange(editor, TimeProvider.System);
-        _sync = new WikiSync(editor, TimeProvider.System);
+        var services = new TestServices(options);
+        _writer = services.Get<ProjectWriter>();
+        _exchange = services.Get<WikiExchange>();
+        _sync = services.Get<WikiSync>();
         _store = new FileWikiStore(_root, new WikilinksDialect());
     }
 
@@ -132,7 +131,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains(("old Borys", "scrivlnk://" + borys), links);
         Assert.Equal(4, Read(ala).Paragraphs.Count(p => p.IsQuote));
         Assert.Equal((LinkState.Synced, false), (Status(ala).State, Status(ala).IsOutdated));
-        Assert.Empty(IntegrityCheck.Run(_project));
+        Assert.Empty(new IntegrityCheck().Run(_project));
     }
 
     /// <summary>The file header is enough: the server reads the dimensions and copies the rest without decoding.</summary>
@@ -172,7 +171,7 @@ public sealed class ArticleViewTests : IDisposable
         Assert.Contains("![[missing.png]] and ![x](https://example.com/x.png)", Read(id).PlainText, StringComparison.Ordinal);
         Assert.DoesNotContain("image", Read(id).PlainText, StringComparison.Ordinal);
         Assert.Equal((LinkState.Synced, false), (Status(id).State, Status(id).IsOutdated));
-        Assert.Empty(IntegrityCheck.Run(_project));
+        Assert.Empty(new IntegrityCheck().Run(_project));
     }
 
     [Theory]

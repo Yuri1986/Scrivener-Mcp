@@ -25,6 +25,7 @@ public sealed class WikiExchangeTests : IDisposable
 
     private readonly TestProject _files = new();
     private readonly string _root;
+    private readonly TestServices _services;
     private readonly ProjectWriter _writer;
     private readonly WikiExchange _exchange;
     private readonly ScrivenerProject _project;
@@ -48,8 +49,9 @@ public sealed class WikiExchangeTests : IDisposable
             Directory.CreateDirectory(_files.DataFile(item.Id, ""));
         }
 
-        _writer = Writer(new AtomicFileWriter());
-        _exchange = new WikiExchange(new ProjectEditor(_writer, Options, TimeProvider.System), TimeProvider.System);
+        _services = new TestServices(Options);
+        _writer = _services.Get<ProjectWriter>();
+        _exchange = _services.Get<WikiExchange>();
         _store = new FileWikiStore(_root);
     }
 
@@ -62,9 +64,6 @@ public sealed class WikiExchangeTests : IDisposable
     };
 
     public void Dispose() => _files.Dispose();
-
-    private ProjectWriter Writer(IFileWriter io) =>
-        new(Options, new WritePolicy(Options, new ProjectAccess(Options, new FakeProcessDetector(false))), io, TimeProvider.System);
 
     private string Article(string path) => Path.Combine([_root, .. path.Split('/')]);
 
@@ -87,7 +86,7 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal(Ala, _project.Definitions.WikiPath(item));
         Assert.Contains("[Borysem](Borys.md)", _project.ReadContent(item).PlainText, StringComparison.Ordinal);
         Assert.Contains("Pływa **żółtą łodzią**", _project.ReadContent(item).ToMarkdown(), StringComparison.Ordinal);
-        Assert.Empty(IntegrityCheck.Run(_project));
+        Assert.Empty(new IntegrityCheck().Run(_project));
 
         var article = _store.Read(Ala);
         Assert.Equal((_project.Identifier, item.Id), (article.Link!.Project, article.Link.DocumentId));
@@ -187,7 +186,7 @@ public sealed class WikiExchangeTests : IDisposable
     public void Export_WritesMetadataAsValidYaml()
     {
         var item = _project.Find("Miejsce: Gród Żmijowy");
-        var editor = new ProjectEditor(_writer, Options, TimeProvider.System);
+        var editor = Editor;
         editor.SetSynopsis(_project, item.Id, "\"Quotes ł\": #not a comment\n- second line");
         editor.AddKeywords(_project, item.Id, ["yes", "a: b", "plain keyword ł", "12"]);
 
@@ -243,7 +242,7 @@ public sealed class WikiExchangeTests : IDisposable
     public void FailedWrite_RestoresBothSides(int failingWrite)
     {
         var before = State();
-        var broken = new WikiExchange(new ProjectEditor(Writer(new FailingWriter(failingWrite)), Options, TimeProvider.System), TimeProvider.System);
+        var broken = new TestServices(Options, new FailingWriter(failingWrite)).Get<WikiExchange>();
 
         Refused("rolled back", () => broken.Import(_project, _store, Ala, null));
         Assert.Equal(before, State());
@@ -277,13 +276,14 @@ public sealed class WikiExchangeTests : IDisposable
     public void BackupsInsideWiki_AreRefused()
     {
         var options = new ServerOptions { ProjectRoots = [_files.Root], AllowWrites = true, WikiRoot = _root, BackupDirectory = Path.Combine(_root, "backups") };
-        var inside = new ProjectWriter(
-            options, new WritePolicy(options, new ProjectAccess(options, new FakeProcessDetector(false))), new AtomicFileWriter(), TimeProvider.System);
+        var inside = new TestServices(options).Get<ProjectWriter>();
 
         Refused("BackupDirectory", () => inside.UndoLast(_project));
     }
 
-    private WikiSync Sync => new(new ProjectEditor(_writer, Options, TimeProvider.System), TimeProvider.System);
+    private WikiSync Sync => _services.Get<WikiSync>();
+
+    private ProjectEditor Editor => _services.Get<ProjectEditor>();
 
     private string Imported()
     {
@@ -328,7 +328,7 @@ public sealed class WikiExchangeTests : IDisposable
         Assert.Equal("Przewoźniczka: zna *almost każdy* nurt.", _project.ReadSynopsis(item));
         Assert.Equal(["postać", "new łódź"], _project.Definitions.KeywordsOf(item));
         Assert.Equal(LinkState.Synced, State(id));
-        Assert.Empty(IntegrityCheck.Run(_project));
+        Assert.Empty(new IntegrityCheck().Run(_project));
 
         _writer.UndoLast(_project);
         Assert.Equal(before, State());
@@ -364,7 +364,7 @@ public sealed class WikiExchangeTests : IDisposable
     {
         var id = Imported();
         var original = _store.Read(Ala).Unlinked;
-        var editor = new ProjectEditor(_writer, Options, TimeProvider.System);
+        var editor = Editor;
         editor.SetSynopsis(_project, id, "New: synopsis");
         editor.RemoveKeywords(_project, id, ["postać"]);
 
@@ -442,14 +442,14 @@ public sealed class WikiExchangeTests : IDisposable
     [Fact]
     public void Reminder_FollowsTheStateOfThePair()
     {
-        var reminder = new WikiReminder(new WikiSession(Microsoft.Extensions.Options.Options.Create(Options)), Sync);
+        var reminder = _services.Get<WikiReminder>();
         Assert.Null(reminder.Pending(_project));
         var id = Imported();
         Assert.Null(reminder.For(_project, id));
         Assert.Null(reminder.Pending(_project));
         Assert.Null(reminder.For(_project, TestProject.Scene1));
 
-        new ProjectEditor(_writer, Options, TimeProvider.System).SetSynopsis(_project, id, "New synopsis");
+        Editor.SetSynopsis(_project, id, "New synopsis");
         Assert.Contains("push_to_wiki", reminder.For(_project, id), StringComparison.Ordinal);
         Assert.Contains("to push to the wiki: 1", reminder.Pending(_project), StringComparison.Ordinal);
 
