@@ -71,8 +71,19 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<IFileWriter, AtomicFileWriter>();
         services.AddSingleton<ISearchIndex, SearchIndex>();
         services.AddSingleton<WritePolicy>();
+        services.AddSingleton<IChangeFiles, ChangeFiles>();
+        services.AddSingleton<IChangeStoreFactory, ChangeStoreFactory>();
+        services.AddSingleton<ChangeRecovery>();
+        services.AddSingleton<ChangeCommitter>();
+        services.AddSingleton<ChangeHistory>();
         services.AddSingleton<ProjectWriter>();
+        services.AddSingleton<IEditText, EditText>();
+        services.AddSingleton<IEditPlans, EditPlans>();
+        services.AddSingleton<IPageWriter, PageWriter>();
+        services.AddSingleton<IArticleStates, ArticleStates>();
         services.AddSingleton<ProjectEditor>();
+        services.AddSingleton<PageEditor>();
+        services.AddSingleton<ArticleEditor>();
         services.AddSingleton<WikiExchange>();
         services.AddSingleton<WikiSync>();
 

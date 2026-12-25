@@ -35,6 +35,9 @@ public sealed class ProjectWriterTests : IDisposable
         return new TestServices(options, io, new FakeProcessDetector(running)).Get<ProjectWriter>();
     }
 
+    private IReadOnlyList<ChangeEntry> History() =>
+        new TestServices(new ServerOptions { ProjectRoots = [_files.Root], AllowWrites = true, BackupDirectory = Backups }).Get<ChangeHistory>().History(_files.Open());
+
     private static ChangeRequest Request(WriteOperation operation, string id = TestProject.Scene1) =>
         new("test", operation, id, "document", "field", "before", "after ąę");
 
@@ -103,7 +106,7 @@ public sealed class ProjectWriterTests : IDisposable
         var backup = Path.Combine(Assert.Single(Directory.GetDirectories(Backups)), entry.Backup);
         Assert.True(File.Exists(Path.Combine(backup, Scrivx)));
         Assert.True(File.Exists(Path.Combine(backup, "Files", "Data", TestProject.Scene1, "synopsis.txt")));
-        Assert.Equal("after ąę", Assert.Single(writer.History(_files.Open())).After);
+        Assert.Equal("after ąę", Assert.Single(History()).After);
 
         Assert.Equal(entry.Id, writer.UndoLast(_files.Open()).Undoes);
         Assert.Equal(before, State());
@@ -116,7 +119,7 @@ public sealed class ProjectWriterTests : IDisposable
         var current = File.ReadAllText(_files.DataFile(TestProject.Scene1, "synopsis.txt"));
 
         Assert.Null(SetSynopsis(Writer(), current));
-        Assert.Empty(Writer().History(_files.Open()));
+        Assert.Empty(History());
     }
 
     [Theory]
@@ -307,7 +310,7 @@ public sealed class ProjectWriterTests : IDisposable
 
             Assert.Contains("rolled back", message, StringComparison.Ordinal);
             Assert.Equal(before, State());
-            Assert.Empty(Writer().History(_files.Open()));
+            Assert.Empty(History());
         }
     }
 

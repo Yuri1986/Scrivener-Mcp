@@ -10,7 +10,7 @@ namespace Scrivener.Core.Writing.Services;
 /// <summary>
 /// Edits <c>.scrivx</c>. Because it is written by <see cref="IScrivenerXml"/>, only the lines concerned by the operation change in the file.
 /// </summary>
-internal sealed class ScrivxEditor
+public sealed class ScrivxEditor
 {
     private static readonly string[] KeywordColors =
     [

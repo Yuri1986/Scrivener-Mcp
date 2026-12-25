@@ -16,14 +16,14 @@ namespace Scrivener.Wiki.Exchange.Services;
 /// <summary>Exchange of articles between the wiki and the project. Each operation changes both sides in a single write that can be undone.</summary>
 public sealed partial class WikiExchange
 {
-    private readonly ProjectEditor _editor;
+    private readonly ArticleEditor _editor;
     private readonly TimeProvider _clock;
     private readonly IMarkdownMerge _merge;
     private readonly IYamlText _yaml;
     private readonly IWikiArticleReader _articles;
     private readonly IWikiPaths _paths;
 
-    public WikiExchange(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge, IYamlText yaml, IWikiArticleReader articles, IWikiPaths paths)
+    public WikiExchange(ArticleEditor editor, TimeProvider clock, IMarkdownMerge merge, IYamlText yaml, IWikiArticleReader articles, IWikiPaths paths)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);

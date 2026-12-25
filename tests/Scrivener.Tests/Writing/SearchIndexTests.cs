@@ -12,6 +12,7 @@ public sealed class SearchIndexTests : IDisposable
     private readonly TestProject _files = new();
     private readonly ProjectWriter _writer;
     private readonly ProjectEditor _editor;
+    private readonly PageEditor _pages;
     private readonly ScrivenerProject _project;
 
     public SearchIndexTests()
@@ -20,6 +21,7 @@ public sealed class SearchIndexTests : IDisposable
         var services = new TestServices(options);
         _writer = services.Get<ProjectWriter>();
         _editor = services.Get<ProjectEditor>();
+        _pages = services.Get<PageEditor>();
         _project = _files.Open();
     }
 
@@ -70,7 +72,7 @@ public sealed class SearchIndexTests : IDisposable
     public void Page_IsIndexedInOrder_AndRemovedByUndo()
     {
         var original = File.ReadAllBytes(IndexPath);
-        var id = _editor.CreatePage(_project, "New ż", "content ść **of the page**", "Postacie").Id;
+        var id = _pages.CreatePage(_project, "New ż", "content ść **of the page**", "Postacie").Id;
 
         Assert.Equal("New ż", Entry(id)!.Element("Title")!.Value);
         Assert.Equal("content ść of the page", Entry(id)!.Element("Text")!.Value);

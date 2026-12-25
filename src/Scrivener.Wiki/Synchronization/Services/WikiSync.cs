@@ -7,6 +7,7 @@ using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Wiki.Exchange.Models;
@@ -24,14 +25,15 @@ namespace Scrivener.Wiki.Synchronization.Services;
 /// </summary>
 public sealed partial class WikiSync
 {
-    private readonly ProjectEditor _editor;
+    private readonly ArticleEditor _editor;
     private readonly TimeProvider _clock;
     private readonly IMarkdownMerge _merge;
     private readonly ITextDiff _diff;
     private readonly IWikiPaths _paths;
     private readonly IPolishMarkers _markers;
+    private readonly IArticleStates _states;
 
-    public WikiSync(ProjectEditor editor, TimeProvider clock, IMarkdownMerge merge, ITextDiff diff, IWikiPaths paths, IPolishMarkers markers)
+    public WikiSync(ArticleEditor editor, TimeProvider clock, IMarkdownMerge merge, ITextDiff diff, IWikiPaths paths, IPolishMarkers markers, IArticleStates states)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);
@@ -39,6 +41,7 @@ public sealed partial class WikiSync
         ArgumentNullException.ThrowIfNull(diff);
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(markers);
+        ArgumentNullException.ThrowIfNull(states);
 
         _editor = editor;
         _clock = clock;
@@ -46,6 +49,7 @@ public sealed partial class WikiSync
         _diff = diff;
         _paths = paths;
         _markers = markers;
+        _states = states;
     }
 
     private sealed record Pair(LinkStatus Status, BinderItem Item, WikiArticle Article, WikiState Last, ArticleView View);
@@ -238,11 +242,11 @@ public sealed partial class WikiSync
                 return Broken("the journal does not know the last exchange, and the article has changed since then. Remove the link and import the article again");
             }
 
-            last = _editor.StateFrom(project, article.Title, new ArticleContent(
+            last = _states.From(project, article.Title, new ArticleContent(
                 path, article.Body, shown, article.Summary, article.Tags, article.Unlinked, []));
         }
 
-        var now = ProjectEditor.CurrentState(project, item, path, article.Unlinked);
+        var now = _states.Current(project, item, path, article.Unlinked);
         List<string> changes = [];
         Add(now.Body != last.Body && Comparable(now.Body) != Comparable(last.Body), "content");
         Add(now.Synopsis != last.Synopsis, "synopsis");
