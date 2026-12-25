@@ -1,5 +1,7 @@
 using Scrivener.Tests.Common.Composition.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.IO.WhenReadingSharedFile;
 
 public sealed class ForFileHeldByWriter : IDisposable
@@ -10,8 +12,8 @@ public sealed class ForFileHeldByWriter : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    [Fact]
-    public void CanStillBeRead()
+    [Test]
+    public async Task CanStillBeRead()
     {
         var path = Path.Combine(_directory, "Scene ą.rtf");
         File.WriteAllText(path, "{\\rtf1 test}");
@@ -21,6 +23,6 @@ public sealed class ForFileHeldByWriter : IDisposable
 
         var bytes = TestParts.Files.ReadAllBytes(path);
 
-        Assert.Equal("{\\rtf1 test}"u8.ToArray(), bytes);
+        await Assert.That(bytes).IsEquivalentTo("{\\rtf1 test}"u8.ToArray(), CollectionOrdering.Matching);
     }
 }

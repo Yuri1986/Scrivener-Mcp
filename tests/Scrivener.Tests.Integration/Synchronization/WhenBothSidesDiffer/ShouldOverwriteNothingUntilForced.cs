@@ -5,51 +5,51 @@ namespace Scrivener.Tests.Integration.Synchronization.WhenBothSidesDiffer;
 
 public sealed class ShouldOverwriteNothingUntilForced : WikiExchangeTestBase
 {
-    [Fact]
-    public void ForOppositeDirection()
+    [Test]
+    public async Task ForOppositeDirection()
     {
-        var id = Imported();
-        EditDocument(id, "Drugi wiersz", "Another line");
-        Refused("push_to_wiki", () => Sync.Pull(Opened, Store, id, OtherSideChanges.Protect));
+        var id = await Imported();
+        await EditDocument(id, "Drugi wiersz", "Another line");
+        await Refused("push_to_wiki", () => Sync.Pull(Opened, Store, id, OtherSideChanges.Protect));
         Sync.Pull(Opened, Store, id, OtherSideChanges.Discard);
-        Assert.Contains("Drugi wiersz", Opened.ReadContent(Opened.Find(id)).PlainText, StringComparison.Ordinal);
+        await Assert.That(Opened.ReadContent(Opened.Find(id)).PlainText).Contains("Drugi wiersz");
 
-        EditArticle("Drugi wiersz", "Line from the wiki");
-        Refused("pull_from_wiki", () => Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect));
+        await EditArticle("Drugi wiersz", "Line from the wiki");
+        await Refused("pull_from_wiki", () => Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect));
         Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Discard);
-        Assert.Contains("Drugi wiersz", Store.Read(Ala).Body, StringComparison.Ordinal);
-        Assert.Equal(LinkState.Synced, State(id));
+        await Assert.That(Store.Read(Ala).Body).Contains("Drugi wiersz");
+        await Assert.That(State(id)).IsEqualTo(LinkState.Synced);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ForConflict(bool keepWiki)
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ForConflict(bool keepWiki)
     {
-        var id = Imported();
-        EditDocument(id, "Drugi wiersz", "Line from Scrivener");
-        EditArticle("Drugi wiersz", "Line from the wiki");
-        Assert.Equal(LinkState.Conflict, State(id));
+        var id = await Imported();
+        await EditDocument(id, "Drugi wiersz", "Line from Scrivener");
+        await EditArticle("Drugi wiersz", "Line from the wiki");
+        await Assert.That(State(id)).IsEqualTo(LinkState.Conflict);
         var before = State();
 
         Sync.Push(Opened, Store, id, PushStep.Preview, OtherSideChanges.Protect);
-        Assert.Equal(before, State());
+        await Assert.That(State()).IsEquivalentTo(before);
 
         var result = Sync.Pull(Opened, Store, id, OtherSideChanges.Protect);
-        Assert.Contains("CONFLICT", result.Outcome, StringComparison.Ordinal);
-        Assert.Contains("wiki", result.Difference, StringComparison.Ordinal);
-        Assert.Contains("Scrivener", result.Difference, StringComparison.Ordinal);
+        await Assert.That(result.Outcome).Contains("CONFLICT");
+        await Assert.That(result.Difference).Contains("wiki");
+        await Assert.That(result.Difference).Contains("Scrivener");
         var after = State();
-        var copy = Assert.Single(after.Keys.Except(before.Keys));
-        Assert.Matches(@"Ala\.conflict-\d{8}-\d{6}\.md$", copy);
-        Assert.Contains("Line from Scrivener", File.ReadAllText(copy), StringComparison.Ordinal);
-        Assert.DoesNotContain("scrivener:", File.ReadAllText(copy), StringComparison.Ordinal);
+        var copy = after.Keys.Except(before.Keys).Single();
+        await Assert.That(copy).Matches(@"Ala\.conflict-\d{8}-\d{6}\.md$");
+        await Assert.That(File.ReadAllText(copy)).Contains("Line from Scrivener");
+        await Assert.That(File.ReadAllText(copy)).DoesNotContain("scrivener:");
         after.Remove(copy);
-        Assert.Equal(before, after);
+        await Assert.That(after).IsEquivalentTo(before);
 
         // A second attempt does not multiply the copies.
         Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect);
-        Assert.Equal(before.Count + 1, State().Count);
+        await Assert.That(State().Count).IsEqualTo(before.Count + 1);
 
         if (keepWiki)
         {
@@ -61,8 +61,8 @@ public sealed class ShouldOverwriteNothingUntilForced : WikiExchangeTestBase
         }
 
         var expected = keepWiki ? "Line from the wiki" : "Line from Scrivener";
-        Assert.Contains(expected, Store.Read(Ala).Body, StringComparison.Ordinal);
-        Assert.Contains(expected, Opened.ReadContent(Opened.Find(id)).PlainText, StringComparison.Ordinal);
-        Assert.Equal(LinkState.Synced, State(id));
+        await Assert.That(Store.Read(Ala).Body).Contains(expected);
+        await Assert.That(Opened.ReadContent(Opened.Find(id)).PlainText).Contains(expected);
+        await Assert.That(State(id)).IsEqualTo(LinkState.Synced);
     }
 }

@@ -13,11 +13,14 @@ public abstract class IntegrityCheckTestBase : ProjectTestBase
 
     protected IReadOnlyList<IntegrityProblem> Check() => TestParts.Integrity.Run(Fixture.Open());
 
-    protected void AssertProblem(ProblemSeverity severity, params string[] fragments)
+    protected async Task AssertProblem(ProblemSeverity severity, params string[] fragments)
     {
-        var problem = Assert.Single(Check());
-        Assert.Equal(severity, problem.Severity);
-        Assert.All(fragments, f => Assert.Contains(f, problem.Message, StringComparison.Ordinal));
+        var problem = Check().Single();
+        await Assert.That(problem.Severity).IsEqualTo(severity);
+        foreach (var f in fragments)
+        {
+            await Assert.That(problem.Message).Contains(f);
+        }
     }
 
     protected void EditBinder(Action<XDocument> edit)

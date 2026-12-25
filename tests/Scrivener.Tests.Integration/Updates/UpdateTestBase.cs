@@ -14,7 +14,7 @@ public abstract class UpdateTestBase : IDisposable
 
     protected string PreviousExe => Path.Combine(Folder, "ScrivenerMcp.previous.exe");
 
-    protected static CancellationToken Token => TestContext.Current.CancellationToken;
+    protected static CancellationToken Token => TestContext.Current!.Execution.CancellationToken;
 
     protected UpdateTestBase()
     {

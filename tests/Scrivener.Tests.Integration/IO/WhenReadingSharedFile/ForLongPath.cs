@@ -1,12 +1,15 @@
 using Scrivener.Tests.Common.Composition.Services;
-using Scrivener.Tests.Common.Platform.Services;
+
+using TUnit.Assertions.Enums;
+using TUnit.Core.Enums;
 
 namespace Scrivener.Tests.Integration.IO.WhenReadingSharedFile;
 
 public sealed class ForLongPath
 {
-    [WindowsOnlyFact]
-    public void WithPolishCharactersAndSpaces_CanBeWrittenAndRead()
+    [Test]
+    [RunOn(OS.Windows)]
+    public async Task WithPolishCharactersAndSpaces_CanBeWrittenAndRead()
     {
         var root = Path.Combine(Path.GetTempPath(), "ScrivenerMcpTests", Guid.NewGuid().ToString("N"));
         var directory = root;
@@ -19,11 +22,11 @@ public sealed class ForLongPath
         {
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, "Sample scene ż.rtf");
-            Assert.True(path.Length > 260, $"The path has only {path.Length} characters.");
+            await Assert.That(path.Length > 260).IsTrue().Because($"The path has only {path.Length} characters.");
 
             File.WriteAllText(path, "content ść");
 
-            Assert.Equal("content ść"u8.ToArray(), TestParts.Files.ReadAllBytes(path));
+            await Assert.That(TestParts.Files.ReadAllBytes(path)).IsEquivalentTo("content ść"u8.ToArray(), CollectionOrdering.Matching);
         }
         finally
         {

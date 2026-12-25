@@ -4,9 +4,6 @@
     <RootNamespace>Scrivener.Tests.Common</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="xunit.v3.extensibility.core" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\..\src\Scrivener.Core\Scrivener.Core.csproj" />
     <ProjectReference Include="..\..\src\Scrivener.Wiki\Scrivener.Wiki.csproj" />
     <ProjectReference Include="..\..\src\Scrivener.Mcp\Scrivener.Mcp.csproj" />

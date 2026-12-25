@@ -6,15 +6,15 @@ public sealed class ForMarkdownDialect
 {
     private const string Ala = "Postacie/Ala.md";
 
-    [Theory]
-    [InlineData("Postacie/Borys.md", "[x](Borys.md)")]
-    [InlineData("Miejsca/Gród (old) #1.md", "[x](<../Miejsca/Gród (old) %231.md>)")]
-    [InlineData("File.md", "[x](../File.md)")]
-    public void WritesRelativeLinks(string target, string expected)
+    [Test]
+    [Arguments("Postacie/Borys.md", "[x](Borys.md)")]
+    [Arguments("Miejsca/Gród (old) #1.md", "[x](<../Miejsca/Gród (old) %231.md>)")]
+    [Arguments("File.md", "[x](../File.md)")]
+    public async Task WritesRelativeLinks(string target, string expected)
     {
         var dialect = TestParts.Dialects.Plain;
 
-        Assert.Equal(expected, dialect.Write(target, "x", Ala, []));
-        Assert.Equal(target, dialect.Resolve(Assert.Single(dialect.FindLinks(expected)), Ala, [target]));
+        await Assert.That(dialect.Write(target, "x", Ala, [])).IsEqualTo(expected);
+        await Assert.That(dialect.Resolve(dialect.FindLinks(expected).Single(), Ala, [target])).IsEqualTo(target);
     }
 }

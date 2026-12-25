@@ -5,17 +5,20 @@ namespace Scrivener.Tests.Integration.Text.WhenMergingMarkdown;
 
 public sealed class ForUnchangedText : MarkdownMergeTestBase
 {
-    [Theory]
-    [InlineData("markdown")]
-    [InlineData("wikilinks")]
-    public void KeepsFixtureArticlesIdentical(string dialect)
+    [Test]
+    [Arguments("markdown")]
+    [Arguments("wikilinks")]
+    public async Task KeepsFixtureArticlesIdentical(string dialect)
     {
         var store = TestParts.Wiki(Path.Combine(TestProject.FixturesDirectory, "wiki", dialect));
-        Assert.All(store.List().Select(store.Read), a => Assert.Equal(a.Body, Merge(a.Body, a.Body)));
+        foreach (var a in store.List().Select(store.Read))
+        {
+            await Assert.That(Merge(a.Body, a.Body)).IsEqualTo(a.Body);
+        }
     }
 
-    [Fact]
-    public void KeepsAnyLayoutIdentical()
+    [Test]
+    public async Task KeepsAnyLayoutIdentical()
     {
         string[] lines =
         [
@@ -30,7 +33,7 @@ public sealed class ForUnchangedText : MarkdownMergeTestBase
             // An empty document has no paragraphs, so there is nothing to keep.
             if (TestParts.Merge.Render(source, Styles).ToMarkdown().Length > 0)
             {
-                Assert.Equal(source, Merge(source, source));
+                await Assert.That(Merge(source, source)).IsEqualTo(source);
             }
         }
     }

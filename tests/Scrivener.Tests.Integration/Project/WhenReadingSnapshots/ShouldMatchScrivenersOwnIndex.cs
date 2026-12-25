@@ -5,8 +5,8 @@ namespace Scrivener.Tests.Integration.Project.WhenReadingSnapshots;
 public sealed class ShouldMatchScrivenersOwnIndex : ProjectTestBase
 {
     /// <summary>An independent source: the text that Scrivener itself saved in snapshot.indexes.</summary>
-    [Fact]
-    public void ForTextAndComments()
+    [Test]
+    public async Task ForTextAndComments()
     {
         var project = Fixture.Open();
         var compared = 0;
@@ -16,12 +16,12 @@ public sealed class ShouldMatchScrivenersOwnIndex : ProjectTestBase
             foreach (var (snapshot, entry) in project.Snapshots(id).Zip(index))
             {
                 var expected = string.Join('\n', ((string)entry.Element("Text")!).ReplaceLineEndings("\n").Split('\n').Select(l => l.TrimEnd())).TrimEnd();
-                Assert.Equal(expected, project.ReadSnapshot(snapshot).PlainText);
-                Assert.Equal(((string?)entry.Element("Comments") ?? "").Trim(), string.Join('\n', project.ReadSnapshotComments(snapshot).Values.Select(c => c.Text)));
+                await Assert.That(project.ReadSnapshot(snapshot).PlainText).IsEqualTo(expected);
+                await Assert.That(string.Join('\n', project.ReadSnapshotComments(snapshot).Values.Select(c => c.Text))).IsEqualTo(((string?)entry.Element("Comments") ?? "").Trim());
                 compared++;
             }
         }
 
-        Assert.Equal(3, compared);
+        await Assert.That(compared).IsEqualTo(3);
     }
 }

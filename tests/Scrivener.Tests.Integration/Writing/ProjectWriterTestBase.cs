@@ -23,7 +23,7 @@ public abstract class ProjectWriterTestBase : IDisposable
 
     protected TestProject Fixture { get; } = new();
 
-    public static TheoryData<WriteOperation> AllOperations => [.. Enum.GetValues<WriteOperation>()];
+    public static IEnumerable<WriteOperation> AllOperations() => Enum.GetValues<WriteOperation>();
 
     protected string Backups => Path.Combine(Fixture.Root, "backups ż");
 
@@ -74,12 +74,12 @@ public abstract class ProjectWriterTestBase : IDisposable
 
     protected Dictionary<string, string> State() => FolderState.Of(Fixture.DirectoryPath);
 
-    protected void AssertDenied(string expected, Action action)
+    protected async Task AssertDenied(string expected, Action action)
     {
         var before = State();
         var message = Assert.Throws<ScrivenerException>(action).Message;
-        Assert.StartsWith("Write refused", message, StringComparison.Ordinal);
-        Assert.Contains(expected, message, StringComparison.Ordinal);
-        Assert.Equal(before, State());
+        await Assert.That(message).StartsWith("Write refused");
+        await Assert.That(message).Contains(expected);
+        await Assert.That(State()).IsEquivalentTo(before);
     }
 }

@@ -2,59 +2,61 @@ using System.Xml.Linq;
 
 using Scrivener.Tests.Common.Project.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Project.WhenLoadingProject;
 
 public sealed class ForProjectFromScrivener : ProjectTestBase
 {
-    [Fact]
-    public void Binder_HasStructureFromScrivener()
+    [Test]
+    public async Task Binder_HasStructureFromScrivener()
     {
         var project = Fixture.Open();
 
-        Assert.Equal(["Szkic", "Badania", "Kosz"], project.Roots.Select(r => r.Title));
-        Assert.True(project.Find(TestProject.Scene3A).IsInDraft);
-        Assert.False(project.Find("Nowy dokument ą").IsInDraft);
-        Assert.Equal("Szkic/Rozdział 2 - Środek/Scena 3: Ćma i świeca/Scena 3a: Wspomnienie", project.Find(TestProject.Scene3A).Path);
-        Assert.DoesNotContain(project.Items(), i => i.Title == "Do usunięcia");
+        await Assert.That(project.Roots.Select(r => r.Title)).IsEquivalentTo(["Szkic", "Badania", "Kosz"], CollectionOrdering.Matching);
+        await Assert.That(project.Find(TestProject.Scene3A).IsInDraft).IsTrue();
+        await Assert.That(project.Find("Nowy dokument ą").IsInDraft).IsFalse();
+        await Assert.That(project.Find(TestProject.Scene3A).Path).IsEqualTo("Szkic/Rozdział 2 - Środek/Scena 3: Ćma i świeca/Scena 3a: Wspomnienie");
+        await Assert.That(project.Items()).DoesNotContain(i => i.Title == "Do usunięcia");
     }
 
-    [Fact]
-    public void Draft_IsRecognizedByTypeNotTitle()
+    [Test]
+    public async Task Draft_IsRecognizedByTypeNotTitle()
     {
         var xml = XDocument.Load(Fixture.ScrivxPath);
         xml.Descendants("BinderItem").Single(i => (string?)i.Attribute("Type") == "DraftFolder").Element("Title")!.Value = "Badania";
         xml.Save(Fixture.ScrivxPath);
 
-        Assert.True(Fixture.Open().Find(TestProject.Scene1).IsInDraft);
+        await Assert.That(Fixture.Open().Find(TestProject.Scene1).IsInDraft).IsTrue();
     }
 
-    [Fact]
-    public void Metadata_IsResolvedToNames()
+    [Test]
+    public async Task Metadata_IsResolvedToNames()
     {
         var project = Fixture.Open();
         var d = project.Definitions;
         var scene1 = project.Find(TestProject.Scene1);
 
-        Assert.Equal("POV: Ala", d.Label(scene1));
-        Assert.Equal("Do zrobienia", d.Status(scene1));
-        Assert.Equal(["żeglarstwo", "nowy ślad"], d.KeywordsOf(scene1));
-        Assert.Equal("świt", d.CustomMetadataOf(scene1)["Pora dnia"]);
-        Assert.Equal("Przystań Żółw", d.CustomMetadataOf(scene1)["Miejsce"]);
-        Assert.Equal("2021-12-03", d.CustomMetadataOf(scene1)["Data akcji"]);
-        Assert.True(scene1.IncludeInCompile);
+        await Assert.That(d.Label(scene1)).IsEqualTo("POV: Ala");
+        await Assert.That(d.Status(scene1)).IsEqualTo("Do zrobienia");
+        await Assert.That(d.KeywordsOf(scene1)).IsEquivalentTo(["żeglarstwo", "nowy ślad"], CollectionOrdering.Matching);
+        await Assert.That(d.CustomMetadataOf(scene1)["Pora dnia"]).IsEqualTo("świt");
+        await Assert.That(d.CustomMetadataOf(scene1)["Miejsce"]).IsEqualTo("Przystań Żółw");
+        await Assert.That(d.CustomMetadataOf(scene1)["Data akcji"]).IsEqualTo("2021-12-03");
+        await Assert.That(scene1.IncludeInCompile).IsTrue();
 
         var scene3A = project.Find(TestProject.Scene3A);
-        Assert.False(scene3A.IncludeInCompile);
-        Assert.Null(d.Label(scene3A));
+        await Assert.That(scene3A.IncludeInCompile).IsFalse();
+        await Assert.That(d.Label(scene3A)).IsNull();
     }
 
-    [Fact]
-    public void WordCount_MatchesScrivener()
+    [Test]
+    public async Task WordCount_MatchesScrivener()
     {
         var project = Fixture.Open();
 
         // 56: the bar under the editor; 119: writing.history of 2026-12-21.
-        Assert.Equal(56, project.CountWords(project.Find(TestProject.Scene1)));
-        Assert.Equal(119, project.Items().Where(i => i.IsInDraft).Sum(project.CountWords));
+        await Assert.That(project.CountWords(project.Find(TestProject.Scene1))).IsEqualTo(56);
+        await Assert.That(project.Items().Where(i => i.IsInDraft).Sum(project.CountWords)).IsEqualTo(119);
     }
 }

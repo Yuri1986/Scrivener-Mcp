@@ -16,7 +16,7 @@ env:
 
 jobs:
   windows:
-    # The only authoritative source on whether everything works (including the WindowsOnly tests).
+    # The only authoritative source on whether everything works (including the Windows-only tests).
     name: Windows (full tests)
     runs-on: windows-latest
     steps:
@@ -51,10 +51,10 @@ jobs:
           dotnet format ScrivenerMcp.slnx --severity info --no-restore
           git diff --exit-code
 
-      - name: Test (all, including WindowsOnly)
+      - name: Test (all, including the Windows-only tests)
         run: >
           dotnet test --solution ScrivenerMcp.slnx --no-build --configuration Release
-          --report-xunit-trx --results-directory TestResults
+          --report-trx --results-directory TestResults
 
       - name: Upload test results
         if: always()

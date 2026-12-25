@@ -31,11 +31,13 @@ public abstract class WikiReadingTestBase : IDisposable
         return (root, outside);
     }
 
-    protected static void AssertOutsideIsRefused(string root, params string[] paths)
+    protected static async Task AssertOutsideIsRefused(string root, params string[] paths)
     {
         var store = TestParts.Wiki(root);
-        Assert.Empty(store.List());
-        Assert.All(paths, p => Assert.Contains(
-            "outside the wiki directory", Assert.Throws<ScrivenerException>(() => store.Read(p)).Message, StringComparison.Ordinal));
+        await Assert.That(store.List()).IsEmpty();
+        foreach (var p in paths)
+        {
+            await Assert.That(Assert.Throws<ScrivenerException>(() => store.Read(p)).Message).Contains("outside the wiki directory");
+        }
     }
 }

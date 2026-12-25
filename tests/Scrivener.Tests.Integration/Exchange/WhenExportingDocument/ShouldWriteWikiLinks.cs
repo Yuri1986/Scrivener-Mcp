@@ -2,8 +2,8 @@ namespace Scrivener.Tests.Integration.Exchange.WhenExportingDocument;
 
 public sealed class ShouldWriteWikiLinks : ArticleViewTestBase
 {
-    [Fact]
-    public void ForLinksToImportedArticles()
+    [Test]
+    public async Task ForLinksToImportedArticles()
     {
         var (ala, borys, _) = ImportAll();
         var note = Opened.Find("Miejsce: Gród Żmijowy");
@@ -11,6 +11,6 @@ public sealed class ShouldWriteWikiLinks : ArticleViewTestBase
 
         Exchange.Export(Opened, Store, note.Id, "Notes/Gród");
 
-        Assert.EndsWith("\n\nSee [[Borys]] and [[Ala|her ą]].\n", Store.Read("Notes/Gród.md").Unlinked, StringComparison.Ordinal);
+        await Assert.That(Store.Read("Notes/Gród.md").Unlinked).EndsWith("\n\nSee [[Borys]] and [[Ala|her ą]].\n");
     }
 }

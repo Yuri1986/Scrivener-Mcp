@@ -67,31 +67,31 @@ public abstract class WikiExchangeTestBase : IDisposable
 
     protected ProjectEditor Editor => Services.Get<ProjectEditor>();
 
-    protected string Imported()
+    protected async Task<string> Imported()
     {
         var id = Exchange.Import(Opened, Store, Ala, null).Id;
-        Assert.Equal(LinkState.Synced, State(id));
+        await Assert.That(State(id)).IsEqualTo(LinkState.Synced);
         return id;
     }
 
-    protected LinkState State(string id) => Assert.Single(Sync.Status(Opened, Store, id, null)).State;
+    protected LinkState State(string id) => Sync.Status(Opened, Store, id, null).Single().State;
 
     /// <summary>An edit by the author in Scrivener, bypassing the server.</summary>
-    protected void EditDocument(string id, string old, string changed)
+    protected async Task EditDocument(string id, string old, string changed)
     {
         var path = Fixture.DataFile(id, "content.rtf");
         var rtf = File.ReadAllText(path, Encoding.Latin1);
-        Assert.Contains(old, rtf, StringComparison.Ordinal);
+        await Assert.That(rtf).Contains(old);
         File.WriteAllText(path, rtf.Replace(old, changed, StringComparison.Ordinal), Encoding.Latin1);
     }
 
-    protected void EditArticle(string old, string changed)
+    protected async Task EditArticle(string old, string changed)
     {
         var text = File.ReadAllText(Article(Ala));
-        Assert.Contains(old, text, StringComparison.Ordinal);
+        await Assert.That(text).Contains(old);
         File.WriteAllText(Article(Ala), text.Replace(old, changed, StringComparison.Ordinal));
     }
 
-    protected static void Refused(string expected, Action action) =>
-        Assert.Contains(expected, Assert.Throws<ScrivenerException>(action).Message, StringComparison.Ordinal);
+    protected static async Task Refused(string expected, Action action) =>
+        await Assert.That(Assert.Throws<ScrivenerException>(action).Message).Contains(expected);
 }

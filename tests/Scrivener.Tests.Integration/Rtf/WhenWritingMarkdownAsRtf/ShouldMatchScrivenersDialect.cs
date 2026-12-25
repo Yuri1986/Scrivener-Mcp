@@ -8,8 +8,8 @@ namespace Scrivener.Tests.Integration.Rtf.WhenWritingMarkdownAsRtf;
 public sealed class ShouldMatchScrivenersDialect : MarkdownRoundTripTestBase
 {
     /// <summary>The key fragments must look the way Scrivener writes them (tests/fixtures/style).</summary>
-    [Fact]
-    public void InKeyFragments()
+    [Test]
+    public async Task InKeyFragments()
     {
         var directory = Path.Combine(TestProject.FixturesDirectory, "style");
         var original = File.ReadAllBytes(Path.Combine(directory, "content.rtf"));
@@ -19,8 +19,8 @@ public sealed class ShouldMatchScrivenersDialect : MarkdownRoundTripTestBase
         var (bytes, used) = TestParts.Writer.FromMarkdown("# Dawn Ś\n- a\n- b\n\nx\n1. c\n2. d\n\n> quote", original, Styles);
         var rtf = Encoding.Latin1.GetString(bytes);
 
-        Assert.Equal(File.ReadAllText(Path.Combine(directory, "content.styles")), Encoding.ASCII.GetString(used!));
-        Assert.DoesNotContain(bytes, b => b > 127);
+        await Assert.That(Encoding.ASCII.GetString(used!)).IsEqualTo(File.ReadAllText(Path.Combine(directory, "content.styles")));
+        await Assert.That(bytes).DoesNotContain(b => b > 127);
         foreach (var part in new[]
         {
             Between(scrivener, "{\\*\\listtable", "\\paperw"),
@@ -32,8 +32,8 @@ public sealed class ShouldMatchScrivenersDialect : MarkdownRoundTripTestBase
             "<$Scr_Ps::1>",
         })
         {
-            Assert.Contains(part, scrivener, StringComparison.Ordinal);
-            Assert.Contains(part, rtf, StringComparison.Ordinal);
+            await Assert.That(scrivener).Contains(part);
+            await Assert.That(rtf).Contains(part);
         }
 
         static string Between(string text, string from, string to)

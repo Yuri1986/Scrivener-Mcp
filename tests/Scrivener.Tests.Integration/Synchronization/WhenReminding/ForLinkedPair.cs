@@ -6,29 +6,29 @@ namespace Scrivener.Tests.Integration.Synchronization.WhenReminding;
 
 public sealed class ForLinkedPair : WikiExchangeTestBase
 {
-    [Fact]
-    public void FollowsItsState()
+    [Test]
+    public async Task FollowsItsState()
     {
         var reminder = Services.Get<WikiReminder>();
-        Assert.Null(reminder.Pending(Opened));
-        var id = Imported();
-        Assert.Null(reminder.For(Opened, id));
-        Assert.Null(reminder.Pending(Opened));
-        Assert.Null(reminder.For(Opened, TestProject.Scene1));
+        await Assert.That(reminder.Pending(Opened)).IsNull();
+        var id = await Imported();
+        await Assert.That(reminder.For(Opened, id)).IsNull();
+        await Assert.That(reminder.Pending(Opened)).IsNull();
+        await Assert.That(reminder.For(Opened, TestProject.Scene1)).IsNull();
 
         Editor.SetSynopsis(Opened, id, "New synopsis");
-        Assert.Contains("push_to_wiki", reminder.For(Opened, id), StringComparison.Ordinal);
-        Assert.Contains("to push to the wiki: 1", reminder.Pending(Opened), StringComparison.Ordinal);
+        await Assert.That(reminder.For(Opened, id)).Contains("push_to_wiki");
+        await Assert.That(reminder.Pending(Opened)).Contains("to push to the wiki: 1");
 
         Writer.UndoLast(Opened);
-        EditArticle("Drugi wiersz", "Line from the wiki");
-        Assert.Contains("pull_from_wiki", reminder.For(Opened, id), StringComparison.Ordinal);
-        Assert.Contains("to pull from the wiki: 1", reminder.Pending(Opened), StringComparison.Ordinal);
+        await EditArticle("Drugi wiersz", "Line from the wiki");
+        await Assert.That(reminder.For(Opened, id)).Contains("pull_from_wiki");
+        await Assert.That(reminder.Pending(Opened)).Contains("to pull from the wiki: 1");
 
-        EditDocument(id, "Drugi wiersz", "Line from Scrivener");
-        Assert.Contains("different changes", reminder.For(Opened, id), StringComparison.Ordinal);
+        await EditDocument(id, "Drugi wiersz", "Line from Scrivener");
+        await Assert.That(reminder.For(Opened, id)).Contains("different changes");
 
         Directory.Delete(Root, recursive: true);
-        Assert.Contains("Could not check", reminder.For(Opened, id), StringComparison.Ordinal);
+        await Assert.That(reminder.For(Opened, id)).Contains("Could not check");
     }
 }

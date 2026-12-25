@@ -4,8 +4,8 @@ namespace Scrivener.Tests.Integration.Writing.WhenUpdatingSearchIndex;
 
 public sealed class ForIndexRewrittenByScrivener : SearchIndexTestBase
 {
-    [Fact]
-    public void UndoKeepsItsOtherChanges()
+    [Test]
+    public async Task UndoKeepsItsOtherChanges()
     {
         var old = Opened.ReadSynopsis(Opened.Find(TestProject.Scene2));
         Editor.SetSynopsis(Opened, TestProject.Scene2, "new");
@@ -13,7 +13,7 @@ public sealed class ForIndexRewrittenByScrivener : SearchIndexTestBase
 
         Writer.UndoLast(Opened);
 
-        Assert.Equal(old, Entry(TestProject.Scene2)!.Element("Synopsis")!.Value);
-        Assert.Contains("Change by Scrivener", File.ReadAllText(IndexPath), StringComparison.Ordinal);
+        await Assert.That(Entry(TestProject.Scene2)!.Element("Synopsis")!.Value).IsEqualTo(old);
+        await Assert.That(File.ReadAllText(IndexPath)).Contains("Change by Scrivener");
     }
 }

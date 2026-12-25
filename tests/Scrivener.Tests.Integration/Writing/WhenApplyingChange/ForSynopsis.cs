@@ -3,12 +3,14 @@ using System.Security.Cryptography;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Tests.Common.Project.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Writing.WhenApplyingChange;
 
 public sealed class ForSynopsis : ProjectWriterTestBase
 {
-    [Fact]
-    public void ChangesOnlyItsFileChecksumAndIndex_AndUndoRestoresEveryByte()
+    [Test]
+    public async Task ChangesOnlyItsFileChecksumAndIndex_AndUndoRestoresEveryByte()
     {
         var before = State();
         var oldLines = File.ReadAllLines(Path.Combine(Fixture.DirectoryPath, Checksum));
@@ -17,33 +19,31 @@ public sealed class ForSynopsis : ProjectWriterTestBase
         var entry = SetSynopsis(writer, "New synopsis: źdźbło")!;
 
         var after = State();
-        Assert.Equal(
-            [Data(TestProject.Scene1, "synopsis.txt"), Checksum, "Files/search.indexes"],
-            after.Where(f => before[f.Key] != f.Value).Select(f => Path.GetRelativePath(Fixture.DirectoryPath, f.Key).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        await Assert.That(after.Where(f => before[f.Key] != f.Value).Select(f => Path.GetRelativePath(Fixture.DirectoryPath, f.Key).Replace('\\', '/')).Order(StringComparer.Ordinal)).IsEquivalentTo([Data(TestProject.Scene1, "synopsis.txt"), Checksum, "Files/search.indexes"], CollectionOrdering.Matching);
         var newLines = File.ReadAllLines(Path.Combine(Fixture.DirectoryPath, Checksum));
         var synopsis = File.ReadAllBytes(Fixture.DataFile(TestProject.Scene1, "synopsis.txt"));
 #pragma warning disable CA5350 // Scrivener's format uses SHA-1.
-        Assert.Contains($"{TestProject.Scene1}/synopsis.txt={Convert.ToHexStringLower(SHA1.HashData(synopsis))}", newLines);
+        await Assert.That(newLines).Contains($"{TestProject.Scene1}/synopsis.txt={Convert.ToHexStringLower(SHA1.HashData(synopsis))}");
 #pragma warning restore CA5350
-        Assert.Equal(1, oldLines.Zip(newLines).Count(p => p.First != p.Second));
-        Assert.Equal(oldLines.Length, newLines.Length);
+        await Assert.That(oldLines.Zip(newLines).Count(p => p.First != p.Second)).IsEqualTo(1);
+        await Assert.That(newLines.Length).IsEqualTo(oldLines.Length);
 
-        var backup = Path.Combine(Assert.Single(Directory.GetDirectories(Backups)), entry.Backup);
-        Assert.True(File.Exists(Path.Combine(backup, Scrivx)));
-        Assert.True(File.Exists(Path.Combine(backup, "Files", "Data", TestProject.Scene1, "synopsis.txt")));
-        Assert.Equal("after ąę", Assert.Single(History()).After);
+        var backup = Path.Combine(Directory.GetDirectories(Backups).Single(), entry.Backup);
+        await Assert.That(File.Exists(Path.Combine(backup, Scrivx))).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(backup, "Files", "Data", TestProject.Scene1, "synopsis.txt"))).IsTrue();
+        await Assert.That(History().Single().After).IsEqualTo("after ąę");
 
-        Assert.Equal(entry.Id, writer.UndoLast(Fixture.Open()).Undoes);
-        Assert.Equal(before, State());
-        Assert.Contains("There is no change", Assert.Throws<ScrivenerException>(() => writer.UndoLast(Fixture.Open())).Message, StringComparison.Ordinal);
+        await Assert.That(writer.UndoLast(Fixture.Open()).Undoes).IsEqualTo(entry.Id);
+        await Assert.That(State()).IsEquivalentTo(before);
+        await Assert.That(Assert.Throws<ScrivenerException>(() => writer.UndoLast(Fixture.Open())).Message).Contains("There is no change");
     }
 
-    [Fact]
-    public void WritesNothingWhenUnchanged()
+    [Test]
+    public async Task WritesNothingWhenUnchanged()
     {
         var current = File.ReadAllText(Fixture.DataFile(TestProject.Scene1, "synopsis.txt"));
 
-        Assert.Null(SetSynopsis(Writer(), current));
-        Assert.Empty(History());
+        await Assert.That(SetSynopsis(Writer(), current)).IsNull();
+        await Assert.That(History()).IsEmpty();
     }
 }

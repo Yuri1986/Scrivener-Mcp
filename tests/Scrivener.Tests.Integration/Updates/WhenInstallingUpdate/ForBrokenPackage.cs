@@ -8,14 +8,14 @@ namespace Scrivener.Tests.Integration.Updates.WhenInstallingUpdate;
 
 public sealed class ForBrokenPackage : UpdateTestBase
 {
-    [Fact]
+    [Test]
     public async Task LeavesOldVersion()
     {
         File.WriteAllText(PreviousExe, "0.9.0");
         GitHub.Add("1.1.0", corrupted: true);
         var updater = CreateUpdater();
         var release = await updater.FindAsync(Version("1.1.0"), Token);
-        Assert.Contains("The checksum", (await Assert.ThrowsAsync<ScrivenerException>(() => updater.InstallAsync(release, Token))).Message, StringComparison.Ordinal);
+        await Assert.That((await Assert.ThrowsAsync<ScrivenerException>(() => updater.InstallAsync(release, Token)))!.Message).Contains("The checksum");
 
         var good = FakeGitHub.Zip("1.1.0");
         await Fails(Installer(), [1, 2, 3]);
@@ -30,19 +30,19 @@ public sealed class ForBrokenPackage : UpdateTestBase
             return "1.1.0";
         }).InstallAsync(Version("1.1.0"), good, Token));
 
-        AssertUnchanged();
+        await AssertUnchanged();
 
         async Task Fails(UpdateInstaller installer, byte[] package)
         {
             await Assert.ThrowsAsync<ScrivenerException>(() => installer.InstallAsync(Version("1.1.0"), package, Token));
-            AssertUnchanged();
+            await AssertUnchanged();
         }
 
-        void AssertUnchanged()
+        async Task AssertUnchanged()
         {
-            Assert.Equal("1.0.0", File.ReadAllText(Exe));
-            Assert.Equal("0.9.0", File.ReadAllText(PreviousExe));
-            Assert.Equal(3, Files().Length);
+            await Assert.That(File.ReadAllText(Exe)).IsEqualTo("1.0.0");
+            await Assert.That(File.ReadAllText(PreviousExe)).IsEqualTo("0.9.0");
+            await Assert.That(Files().Length).IsEqualTo(3);
         }
     }
 }

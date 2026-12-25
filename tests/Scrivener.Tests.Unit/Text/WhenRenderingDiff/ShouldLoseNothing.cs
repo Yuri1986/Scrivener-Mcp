@@ -5,8 +5,8 @@ namespace Scrivener.Tests.Unit.Text.WhenRenderingDiff;
 public sealed class ShouldLoseNothing
 {
     /// <summary>Both versions can be recreated from a result without hidden paragraphs, so no change is lost.</summary>
-    [Fact]
-    public void ForRandomTexts()
+    [Test]
+    public async Task ForRandomTexts()
     {
         string[] words = ["łódź", "ćma", "i", "Borys", ".", "świt", "\n", "\n"];
         var random = new Random(7);
@@ -20,8 +20,8 @@ public sealed class ShouldLoseNothing
                 continue;
             }
 
-            Assert.Equal(Letters(before), Letters(Side(diff, "+ ", @"\{\+.*?\+\}")));
-            Assert.Equal(Letters(after), Letters(Side(diff, "- ", @"\[-.*?-\]")));
+            await Assert.That(Letters(Side(diff, "+ ", @"\{\+.*?\+\}"))).IsEqualTo(Letters(before));
+            await Assert.That(Letters(Side(diff, "- ", @"\[-.*?-\]"))).IsEqualTo(Letters(after));
         }
 
         static string Letters(string text) => string.Concat(text.Where(c => char.IsLetter(c) || c == '.'));

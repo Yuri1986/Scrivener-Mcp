@@ -4,12 +4,12 @@ namespace Scrivener.Tests.Integration.Writing.WhenUpdatingSearchIndex;
 
 public sealed class ForMissingOrBrokenIndex : SearchIndexTestBase
 {
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("<truncated ę")]
-    [InlineData("<Other/>")]
-    public void DoesNotBlockWrite(string? content)
+    [Test]
+    [Arguments(null)]
+    [Arguments("")]
+    [Arguments("<truncated ę")]
+    [Arguments("<Other/>")]
+    public async Task DoesNotBlockWrite(string? content)
     {
         File.Delete(IndexPath);
         if (content is not null)
@@ -17,7 +17,7 @@ public sealed class ForMissingOrBrokenIndex : SearchIndexTestBase
             File.WriteAllText(IndexPath, content);
         }
 
-        Assert.NotNull(Editor.SetSynopsis(Opened, TestProject.Scene2, "new").Entry);
-        Assert.Equal(content, File.Exists(IndexPath) ? File.ReadAllText(IndexPath) : null);
+        await Assert.That(Editor.SetSynopsis(Opened, TestProject.Scene2, "new").Entry).IsNotNull();
+        await Assert.That(File.Exists(IndexPath) ? File.ReadAllText(IndexPath) : null).IsEqualTo(content);
     }
 }

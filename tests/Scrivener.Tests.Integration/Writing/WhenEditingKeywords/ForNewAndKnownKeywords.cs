@@ -1,28 +1,30 @@
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Tests.Common.Project.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Writing.WhenEditingKeywords;
 
 public sealed class ForNewAndKnownKeywords : ProjectEditorTestBase
 {
-    [Fact]
-    public void AddsDefinesAndRemoves()
+    [Test]
+    public async Task AddsDefinesAndRemoves()
     {
         var result = Editor.AddKeywords(Opened, TestProject.Scene3A, ["ŻEGLARSTWO", "new <trope> & \"quotes ł\"", "new <trope> & \"quotes ł\""]);
 
-        Assert.Equal(["new <trope> & \"quotes ł\""], result.CreatedKeywords);
+        await Assert.That(result.CreatedKeywords).IsEquivalentTo(["new <trope> & \"quotes ł\""], CollectionOrdering.Matching);
         var item = Opened.Find(TestProject.Scene3A);
-        Assert.Equal(["retrospekcja", "Łódź Ćma", "żeglarstwo", "new <trope> & \"quotes ł\""], Opened.Definitions.KeywordsOf(item));
-        Assert.Equal("5", Opened.Definitions.Keywords[0].Id);
-        Assert.Contains("<Title>new &lt;trope&gt; &amp; &quot;quotes ł&quot;</Title>", File.ReadAllText(Fixture.ScrivxPath), StringComparison.Ordinal);
+        await Assert.That(Opened.Definitions.KeywordsOf(item)).IsEquivalentTo(["retrospekcja", "Łódź Ćma", "żeglarstwo", "new <trope> & \"quotes ł\""], CollectionOrdering.Matching);
+        await Assert.That(Opened.Definitions.Keywords[0].Id).IsEqualTo("5");
+        await Assert.That(File.ReadAllText(Fixture.ScrivxPath)).Contains("<Title>new &lt;trope&gt; &amp; &quot;quotes ł&quot;</Title>");
 
         Editor.RemoveKeywords(Opened, TestProject.Scene3A, ["Retrospekcja", "łódź ćma", "żeglarstwo", "new <trope> & \"quotes ł\""]);
-        Assert.Empty(Opened.Find(TestProject.Scene3A).KeywordIds);
-        Assert.Equal(5, Opened.Definitions.Keywords.Count);
+        await Assert.That(Opened.Find(TestProject.Scene3A).KeywordIds).IsEmpty();
+        await Assert.That(Opened.Definitions.Keywords.Count).IsEqualTo(5);
         Assert.Throws<ScrivenerException>(() => Editor.RemoveKeywords(Opened, TestProject.Scene3A, ["żeglarstwo"]));
 
         // An item with bookmarks: Keywords comes before Bookmarks, as in Scrivener.
         Editor.AddKeywords(Opened, "Miejsce: Gród Żmijowy", ["żeglarstwo"]);
-        Assert.Matches(@"</Keywords>\s*<Bookmarks>", string.Join('\n', Scrivx()));
+        await Assert.That(string.Join('\n', Scrivx())).Matches(@"</Keywords>\s*<Bookmarks>");
     }
 }

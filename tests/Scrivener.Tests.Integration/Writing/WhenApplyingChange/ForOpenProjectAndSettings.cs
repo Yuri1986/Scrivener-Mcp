@@ -9,45 +9,45 @@ public sealed class ForOpenProjectAndSettings : ProjectWriterTestBase
 {
     private string UserLock => Path.Combine(Fixture.DirectoryPath, "Files", "user.lock");
 
-    [Fact]
-    public void WritesTurnedOff_IsRefused() => AssertDenied("AllowWrites", () => SetSynopsis(Writer(allowWrites: false), "x"));
+    [Test]
+    public async Task WritesTurnedOff_IsRefused() => await AssertDenied("AllowWrites", () => SetSynopsis(Writer(allowWrites: false), "x"));
 
-    [Fact]
-    public void ProjectOpenInScrivener_IsRefused()
+    [Test]
+    public async Task ProjectOpenInScrivener_IsRefused()
     {
         File.WriteAllText(UserLock, "[General]");
 
-        AssertDenied("open in Scrivener", () => SetSynopsis(Writer(running: true), "x"));
+        await AssertDenied("open in Scrivener", () => SetSynopsis(Writer(running: true), "x"));
     }
 
     /// <summary>The lock stays after a crash of Scrivener; the server never removes it.</summary>
-    [Fact]
-    public void LockLeftWithoutScrivener_IsRefusedForWriteAndUndo()
+    [Test]
+    public async Task LockLeftWithoutScrivener_IsRefusedForWriteAndUndo()
     {
         File.WriteAllText(UserLock, "[General]");
 
-        AssertDenied("user.lock", () => SetSynopsis(Writer(), "x"));
-        AssertDenied("user.lock", () => Writer().UndoLast(Fixture.Open()));
-        Assert.True(File.Exists(UserLock));
+        await AssertDenied("user.lock", () => SetSynopsis(Writer(), "x"));
+        await AssertDenied("user.lock", () => Writer().UndoLast(Fixture.Open()));
+        await Assert.That(File.Exists(UserLock)).IsTrue();
     }
 
-    [Fact]
-    public void ScrivenerRunningWithAnotherProject_IsAllowed() => Assert.NotNull(SetSynopsis(Writer(running: true), "x"));
+    [Test]
+    public async Task ScrivenerRunningWithAnotherProject_IsAllowed() => await Assert.That(SetSynopsis(Writer(running: true), "x")).IsNotNull();
 
-    [Fact]
-    public void UnknownFormatVersion_IsRefused()
+    [Test]
+    public async Task UnknownFormatVersion_IsRefused()
     {
         File.WriteAllText(Path.Combine(Fixture.DirectoryPath, "Files", "version.txt"), "24");
 
-        AssertDenied("version", () => SetSynopsis(Writer(), "x"));
+        await AssertDenied("version", () => SetSynopsis(Writer(), "x"));
     }
 
-    [Fact]
-    public void BackupsInsideTheProject_AreRefused() => Assert.Contains("BackupDirectory", Assert.Throws<ScrivenerException>(
-        () => SetSynopsis(Writer(backups: Path.Combine(Fixture.DirectoryPath, "backups")), "x")).Message, StringComparison.Ordinal);
+    [Test]
+    public async Task BackupsInsideTheProject_AreRefused() => await Assert.That(Assert.Throws<ScrivenerException>(
+        () => SetSynopsis(Writer(backups: Path.Combine(Fixture.DirectoryPath, "backups")), "x")).Message).Contains("BackupDirectory");
 
-    [Fact]
-    public void ProjectOpenedDuringOperation_StopsBeforeFirstByte() => AssertDenied("user.lock", () =>
+    [Test]
+    public async Task ProjectOpenedDuringOperation_StopsBeforeFirstByte() => await AssertDenied("user.lock", () =>
     {
         try
         {

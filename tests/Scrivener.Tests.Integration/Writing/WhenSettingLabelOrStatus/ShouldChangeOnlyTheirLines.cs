@@ -1,28 +1,30 @@
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Tests.Common.Project.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Writing.WhenSettingLabelOrStatus;
 
 public sealed class ShouldChangeOnlyTheirLines : ProjectEditorTestBase
 {
-    [Fact]
-    public void InTheProjectFile()
+    [Test]
+    public async Task InTheProjectFile()
     {
         var (removed, added) = Diff(() => Editor.SetLabel(Opened, TestProject.Scene1, "pov: borys"));
-        Assert.Equal(["                                <LabelID>6</LabelID>"], removed);
-        Assert.Equal(["                                <LabelID>7</LabelID>"], added);
+        await Assert.That(removed).IsEquivalentTo(["                                <LabelID>6</LabelID>"], CollectionOrdering.Matching);
+        await Assert.That(added).IsEquivalentTo(["                                <LabelID>7</LabelID>"], CollectionOrdering.Matching);
 
         // Scene 3a has an empty <MetaData/>.
         (_, added) = Diff(() => Editor.SetStatus(Opened, TestProject.Scene3A, "Skorygowany szkic"));
-        Assert.Contains("<StatusID>3</StatusID>", string.Concat(added), StringComparison.Ordinal);
+        await Assert.That(string.Concat(added)).Contains("<StatusID>3</StatusID>");
         Editor.SetLabel(Opened, TestProject.Scene3A, "POV: Ala");
-        Assert.Matches(@"<LabelID>6</LabelID>\s*<StatusID>3</StatusID>", string.Join('\n', Scrivx()));
+        await Assert.That(string.Join('\n', Scrivx())).Matches(@"<LabelID>6</LabelID>\s*<StatusID>3</StatusID>");
 
         Editor.SetLabel(Opened, TestProject.Scene3A, "");
         Editor.SetStatus(Opened, TestProject.Scene3A, "");
-        Assert.Null(Opened.Definitions.Status(Opened.Find(TestProject.Scene3A)));
-        Assert.Contains("<MetaData/>", File.ReadAllText(Fixture.ScrivxPath), StringComparison.Ordinal);
+        await Assert.That(Opened.Definitions.Status(Opened.Find(TestProject.Scene3A))).IsNull();
+        await Assert.That(File.ReadAllText(Fixture.ScrivxPath)).Contains("<MetaData/>");
 
-        Assert.Contains("POV: Borys", Assert.Throws<ScrivenerException>(() => Editor.SetLabel(Opened, TestProject.Scene1, "Nobody")).Message, StringComparison.Ordinal);
+        await Assert.That(Assert.Throws<ScrivenerException>(() => Editor.SetLabel(Opened, TestProject.Scene1, "Nobody")).Message).Contains("POV: Borys");
     }
 }

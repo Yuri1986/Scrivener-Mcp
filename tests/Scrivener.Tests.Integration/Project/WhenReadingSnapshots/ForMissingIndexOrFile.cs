@@ -5,18 +5,18 @@ namespace Scrivener.Tests.Integration.Project.WhenReadingSnapshots;
 
 public sealed class ForMissingIndexOrFile : ProjectTestBase
 {
-    [Fact]
-    public void IsStillListed()
+    [Test]
+    public async Task IsStillListed()
     {
         File.Delete(Path.Combine(SnapshotFolder(TestProject.Scene2), "index.xml"));
         File.Delete(Path.Combine(SnapshotFolder(TestProject.Scene1), "2026-12-21-22-22-05+0100.rtf"));
         var project = Fixture.Open();
 
-        var unindexed = Assert.Single(project.Snapshots(TestProject.Scene2));
-        Assert.Null(unindexed.Title);
-        Assert.StartsWith("Łąka pachniała", project.ReadSnapshot(unindexed).PlainText, StringComparison.Ordinal);
+        var unindexed = project.Snapshots(TestProject.Scene2).Single();
+        await Assert.That(unindexed.Title).IsNull();
+        await Assert.That(project.ReadSnapshot(unindexed).PlainText).StartsWith("Łąka pachniała");
         var missing = project.Snapshots(TestProject.Scene1)[0];
-        Assert.False(missing.HasFile);
-        Assert.Contains("content file is missing", Assert.Throws<ScrivenerException>(() => project.ReadSnapshot(missing)).Message, StringComparison.Ordinal);
+        await Assert.That(missing.HasFile).IsFalse();
+        await Assert.That(Assert.Throws<ScrivenerException>(() => project.ReadSnapshot(missing)).Message).Contains("content file is missing");
     }
 }

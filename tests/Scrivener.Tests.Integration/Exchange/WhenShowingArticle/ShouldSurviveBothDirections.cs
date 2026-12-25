@@ -8,8 +8,8 @@ namespace Scrivener.Tests.Integration.Exchange.WhenShowingArticle;
 public sealed class ShouldSurviveBothDirections : ArticleViewTestBase
 {
     /// <summary>Random layouts: without changes the file stays identical, and after an edit importing again gives what the document has.</summary>
-    [Fact]
-    public void ForRandomArticles()
+    [Test]
+    public async Task ForRandomArticles()
     {
         ImportAll();
         WriteImage("map.png", TestImages.Png(10, 10));
@@ -31,13 +31,13 @@ public sealed class ShouldSurviveBothDirections : ArticleViewTestBase
             var document = TestParts.Merge.Render(view.Show(source), Opened.Styles);
             if (document.ToMarkdown().Length > 0)
             {
-                Assert.Equal(source, TestParts.Merge.Apply(source, document, comments, Opened.Styles, view));
+                await Assert.That(TestParts.Merge.Apply(source, document, comments, Opened.Styles, view)).IsEqualTo(source);
             }
 
-            Assert.Equal(view.Show(source), view.Show(view.Show(source)));
+            await Assert.That(view.Show(view.Show(source))).IsEqualTo(view.Show(source));
             var edited = TestParts.Merge.Render(view.Show(other), Opened.Styles);
             var merged = TestParts.Merge.Apply(source, edited, comments, Opened.Styles, view);
-            Assert.Equal(Words(edited), Words(TestParts.Merge.Render(view.Show(merged), Opened.Styles)));
+            await Assert.That(Words(TestParts.Merge.Render(view.Show(merged), Opened.Styles))).IsEqualTo(Words(edited));
         }
 
         // Fences and numbers depend on the neighbors; text and links must not be lost. An image from outside the article comes back as ![image].

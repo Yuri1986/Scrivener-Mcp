@@ -4,8 +4,8 @@ namespace Scrivener.Tests.Integration.Project.WhenLoadingProject;
 
 public sealed class ForOlderFormat : ProjectTestBase
 {
-    [Fact]
-    public void IsRefusedInsteadOfLookingEmpty()
+    [Test]
+    public async Task IsRefusedInsteadOfLookingEmpty()
     {
         var data = Path.Combine(Fixture.DirectoryPath, "Files", "Data");
         Directory.CreateDirectory(Path.Combine(Fixture.DirectoryPath, "Files", "Docs"));
@@ -13,6 +13,6 @@ public sealed class ForOlderFormat : ProjectTestBase
 
         Directory.Delete(data, recursive: true);
 
-        Assert.Contains("older than Scrivener 3", Assert.Throws<ScrivenerException>(Fixture.Open).Message, StringComparison.Ordinal);
+        await Assert.That(Assert.Throws<ScrivenerException>(() => Fixture.Open()).Message).Contains("older than Scrivener 3");
     }
 }

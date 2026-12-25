@@ -6,35 +6,35 @@ namespace Scrivener.Tests.Integration.Writing.WhenApplyingChange;
 
 public sealed class ForFailedWrite : ProjectWriterTestBase
 {
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void IsRolledBack(int failingWrite)
+    [Test]
+    [Arguments(1)]
+    [Arguments(2)]
+    [Arguments(3)]
+    public async Task IsRolledBack(int failingWrite)
     {
         var before = State();
         foreach (var fault in new[] { WriteFault.Throws, WriteFault.WritesWrongContent })
         {
             var message = Assert.Throws<ScrivenerException>(() => CreatePage(Writer(new FaultyWriter(failingWrite, fault)))).Message;
 
-            Assert.Contains("rolled back", message, StringComparison.Ordinal);
-            Assert.Equal(before, State());
-            Assert.Empty(History());
+            await Assert.That(message).Contains("rolled back");
+            await Assert.That(State()).IsEquivalentTo(before);
+            await Assert.That(History()).IsEmpty();
         }
     }
 
-    [Fact]
-    public void RollsBackInterruptedWriteBeforeNextChange()
+    [Test]
+    public async Task RollsBackInterruptedWriteBeforeNextChange()
     {
         var before = State();
         var message = Assert.Throws<ScrivenerException>(() => CreatePage(Writer(new FaultyWriter(2, WriteFault.KeepsThrowing)))).Message;
-        Assert.Contains("Backup of the files from before the change", message, StringComparison.Ordinal);
-        Assert.NotEqual(before, State());
+        await Assert.That(message).Contains("Backup of the files from before the change");
+        await Assert.That(State()).IsNotEquivalentTo(before);
 
         var writer = Writer();
         SetSynopsis(writer, "after the crash");
         writer.UndoLast(Fixture.Open());
 
-        Assert.Equal(before, State());
+        await Assert.That(State()).IsEquivalentTo(before);
     }
 }

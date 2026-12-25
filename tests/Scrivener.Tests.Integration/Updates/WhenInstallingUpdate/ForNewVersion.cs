@@ -1,10 +1,12 @@
 using Scrivener.Tests.Common.Updates.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Updates.WhenInstallingUpdate;
 
 public sealed class ForNewVersion : UpdateTestBase
 {
-    [Fact]
+    [Test]
     public async Task ReplacesOnlyExeAndKeepsPrevious()
     {
         GitHub.Add("1.1.0");
@@ -12,19 +14,19 @@ public sealed class ForNewVersion : UpdateTestBase
 
         var message = await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token);
 
-        Assert.Contains("Installed version 1.1.0", message, StringComparison.Ordinal);
-        Assert.Equal("1.1.0", File.ReadAllText(Exe));
-        Assert.Equal("1.0.0", File.ReadAllText(PreviousExe));
-        Assert.Equal("the author's settings", File.ReadAllText(Path.Combine(Folder, "appsettings.json")));
-        Assert.Equal(["ScrivenerMcp.exe", "ScrivenerMcp.previous.exe", "appsettings.json"], Files());
+        await Assert.That(message).Contains("Installed version 1.1.0");
+        await Assert.That(File.ReadAllText(Exe)).IsEqualTo("1.1.0");
+        await Assert.That(File.ReadAllText(PreviousExe)).IsEqualTo("1.0.0");
+        await Assert.That(File.ReadAllText(Path.Combine(Folder, "appsettings.json"))).IsEqualTo("the author's settings");
+        await Assert.That(Files()).IsEquivalentTo(["ScrivenerMcp.exe", "ScrivenerMcp.previous.exe", "appsettings.json"], CollectionOrdering.Matching);
 
         // A second instance that does not know about it yet must not erase the previous version.
-        Assert.Contains("already installed", await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token), StringComparison.Ordinal);
+        await Assert.That(await updater.InstallAsync(await updater.FindAsync(Version("1.1.0"), Token), Token)).Contains("already installed");
         await Installer().InstallAsync(Version("1.1.0"), FakeGitHub.Zip("1.1.0"), Token);
-        Assert.Equal("1.0.0", File.ReadAllText(PreviousExe));
+        await Assert.That(File.ReadAllText(PreviousExe)).IsEqualTo("1.0.0");
 
         await Installer().InstallAsync(Version("1.2.0"), FakeGitHub.Zip("1.2.0"), Token);
-        Assert.Equal("1.1.0", File.ReadAllText(PreviousExe));
-        Assert.Equal(3, Files().Length);
+        await Assert.That(File.ReadAllText(PreviousExe)).IsEqualTo("1.1.0");
+        await Assert.That(Files().Length).IsEqualTo(3);
     }
 }

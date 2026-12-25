@@ -5,11 +5,11 @@ namespace Scrivener.Tests.Integration.Storage.WhenReadingArticle;
 
 public sealed class ForOtherEncodings : WikiReadingTestBase
 {
-    [Fact]
-    public void AreRefused()
+    [Test]
+    public async Task AreRefused()
     {
         File.WriteAllBytes(Path.Combine(Temporary, "old.md"), [0xB9, 0xEA]);
 
-        Assert.Contains("UTF-8", Assert.Throws<ScrivenerException>(() => TestParts.Wiki(Temporary).Read("old")).Message, StringComparison.Ordinal);
+        await Assert.That(Assert.Throws<ScrivenerException>(() => TestParts.Wiki(Temporary).Read("old")).Message).Contains("UTF-8");
     }
 }

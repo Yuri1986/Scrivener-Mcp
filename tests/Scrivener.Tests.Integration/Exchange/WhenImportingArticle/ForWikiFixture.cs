@@ -1,59 +1,61 @@
 using Scrivener.Tests.Common.Composition.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Exchange.WhenImportingArticle;
 
 public sealed class ForWikiFixture : WikiExchangeTestBase
 {
-    [Fact]
-    public void CreatesLinkedDocument_AndUndoRestoresBothSides()
+    [Test]
+    public async Task CreatesLinkedDocument_AndUndoRestoresBothSides()
     {
         var before = State();
         var result = Exchange.Import(Opened, Store, Ala, "Postacie");
 
         var item = Opened.Find(result.Id);
-        Assert.Equal("Wiki/Postacie/Ala z Przystani", item.Path);
-        Assert.False(item.IsInDraft);
-        Assert.Equal(["Wiki", "Postacie"], result.CreatedFolders);
-        Assert.Equal("Przewoźniczka: zna *każdy* nurt.", Opened.ReadSynopsis(item));
-        Assert.Equal(["postać", "rzeka/przewoźnicy"], Opened.Definitions.KeywordsOf(item));
-        Assert.Equal(Ala, Opened.Definitions.WikiPath(item));
-        Assert.Contains("[Borysem](Borys.md)", Opened.ReadContent(item).PlainText, StringComparison.Ordinal);
-        Assert.Contains("Pływa **żółtą łodzią**", Opened.ReadContent(item).ToMarkdown(), StringComparison.Ordinal);
-        Assert.Empty(TestParts.Integrity.Run(Opened));
+        await Assert.That(item.Path).IsEqualTo("Wiki/Postacie/Ala z Przystani");
+        await Assert.That(item.IsInDraft).IsFalse();
+        await Assert.That(result.CreatedFolders).IsEquivalentTo(["Wiki", "Postacie"], CollectionOrdering.Matching);
+        await Assert.That(Opened.ReadSynopsis(item)).IsEqualTo("Przewoźniczka: zna *każdy* nurt.");
+        await Assert.That(Opened.Definitions.KeywordsOf(item)).IsEquivalentTo(["postać", "rzeka/przewoźnicy"], CollectionOrdering.Matching);
+        await Assert.That(Opened.Definitions.WikiPath(item)).IsEqualTo(Ala);
+        await Assert.That(Opened.ReadContent(item).PlainText).Contains("[Borysem](Borys.md)");
+        await Assert.That(Opened.ReadContent(item).ToMarkdown()).Contains("Pływa **żółtą łodzią**");
+        await Assert.That(TestParts.Integrity.Run(Opened)).IsEmpty();
 
         var article = Store.Read(Ala);
-        Assert.Equal((Opened.Identifier, item.Id), (article.Link!.Project, article.Link.DocumentId));
-        Assert.Equal(article.SyncHash, article.Link.SyncHash);
+        await Assert.That((article.Link!.Project, article.Link.DocumentId)).IsEqualTo((Opened.Identifier, item.Id));
+        await Assert.That(article.Link.SyncHash).IsEqualTo(article.SyncHash);
 
         Writer.UndoLast(Opened);
-        Assert.Equal(before, State());
+        await Assert.That(State()).IsEquivalentTo(before);
     }
 
-    [Fact]
-    public void RefusesLinkedForeignAndBrokenArticles()
+    [Test]
+    public async Task RefusesLinkedForeignAndBrokenArticles()
     {
         Exchange.Import(Opened, Store, Ala, null);
         var before = State();
 
-        Refused("already linked", () => Exchange.Import(Opened, Store, Ala, null));
-        Refused("another project", () => Exchange.Import(Opened, Store, "Postacie/Borys", null));
-        Refused("unreadable", () => Exchange.Import(Opened, Store, "Broken", null));
-        Refused("There is no article", () => Exchange.Import(Opened, Store, "Nobody", null));
-        Assert.Equal(before, State());
+        await Refused("already linked", () => Exchange.Import(Opened, Store, Ala, null));
+        await Refused("another project", () => Exchange.Import(Opened, Store, "Postacie/Borys", null));
+        await Refused("unreadable", () => Exchange.Import(Opened, Store, "Broken", null));
+        await Refused("There is no article", () => Exchange.Import(Opened, Store, "Nobody", null));
+        await Assert.That(State()).IsEquivalentTo(before);
     }
 
-    [Theory]
-    [InlineData("Empty")]
-    [InlineData("Horizontal rules")]
-    [InlineData("Miejsca/Gród Żmijowy")]
-    public void HandlesUnusualArticles(string path)
+    [Test]
+    [Arguments("Empty")]
+    [Arguments("Horizontal rules")]
+    [Arguments("Miejsca/Gród Żmijowy")]
+    public async Task HandlesUnusualArticles(string path)
     {
         var before = File.ReadAllBytes(Article(path + ".md"));
         var result = Exchange.Import(Opened, Store, path, null);
 
-        Assert.Equal(path.Split('/')[^1], Opened.Find(result.Id).Title);
+        await Assert.That(Opened.Find(result.Id).Title).IsEqualTo(path.Split('/')[^1]);
         Exchange.Unlink(Opened, Store, result.Id);
-        Assert.Equal(before, File.ReadAllBytes(Article(path + ".md")));
-        Assert.Null(Opened.Definitions.WikiPath(Opened.Find(result.Id)));
+        await Assert.That(File.ReadAllBytes(Article(path + ".md"))).IsEquivalentTo(before, CollectionOrdering.Matching);
+        await Assert.That(Opened.Definitions.WikiPath(Opened.Find(result.Id))).IsNull();
     }
 }

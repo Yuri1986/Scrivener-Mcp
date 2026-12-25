@@ -1,27 +1,27 @@
 using Scrivener.Tests.Common.Project.Services;
 
+using TUnit.Assertions.Enums;
+
 namespace Scrivener.Tests.Integration.Writing.WhenUpdatingSearchIndex;
 
 public sealed class ForMetadataEdits : SearchIndexTestBase
 {
-    [Fact]
-    public void ChangesOnlySynopsisLines()
+    [Test]
+    public async Task ChangesOnlySynopsisLines()
     {
         var before = File.ReadAllText(IndexPath);
         Editor.SetSynopsis(Opened, TestProject.Scene2, "Line \"ż\" & <b>\nsecond");
 
-        Assert.Equal(
-            before.Replace(
+        await Assert.That(File.ReadAllText(IndexPath)).IsEqualTo(before.Replace(
                 "<Synopsis>Nowa synopsa: Borys wraca nad Wisłokę. Źrebię ucieka.</Synopsis>",
-                "<Synopsis>Line &quot;ż&quot; &amp; &lt;b&gt;\nsecond</Synopsis>", StringComparison.Ordinal),
-            File.ReadAllText(IndexPath));
+                "<Synopsis>Line &quot;ż&quot; &amp; &lt;b&gt;\nsecond</Synopsis>", StringComparison.Ordinal));
 
         Editor.SetSynopsis(Opened, TestProject.Scene2, "");
-        Assert.Null(Entry(TestProject.Scene2)!.Element("Synopsis"));
+        await Assert.That(Entry(TestProject.Scene2)!.Element("Synopsis")).IsNull();
     }
 
-    [Fact]
-    public void KeepsScrivenersElementOrder()
+    [Test]
+    public async Task KeepsScrivenersElementOrder()
     {
         Editor.AppendNote(Opened, TestProject.Scene3A, "source ź", null);
         Editor.SetCustomMetadata(Opened, TestProject.Scene3A, "Pora dnia", "świt");
@@ -29,8 +29,8 @@ public sealed class ForMetadataEdits : SearchIndexTestBase
         Editor.SetSynopsis(Opened, TestProject.Scene3A, "s");
 
         var entry = Entry(TestProject.Scene3A)!;
-        Assert.Equal(["Title", "Synopsis", "Text", "CustomMetaData", "Notes"], entry.Elements().Select(e => e.Name.LocalName));
-        Assert.Equal("Yes 1", entry.Element("CustomMetaData")!.Value);
-        Assert.EndsWith("source ź", entry.Element("Notes")!.Value, StringComparison.Ordinal);
+        await Assert.That(entry.Elements().Select(e => e.Name.LocalName)).IsEquivalentTo(["Title", "Synopsis", "Text", "CustomMetaData", "Notes"], CollectionOrdering.Matching);
+        await Assert.That(entry.Element("CustomMetaData")!.Value).IsEqualTo("Yes 1");
+        await Assert.That(entry.Element("Notes")!.Value).EndsWith("source ź");
     }
 }

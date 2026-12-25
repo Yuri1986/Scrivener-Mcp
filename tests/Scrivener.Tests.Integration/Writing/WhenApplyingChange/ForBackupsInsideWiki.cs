@@ -7,12 +7,12 @@ namespace Scrivener.Tests.Integration.Writing.WhenApplyingChange;
 
 public sealed class ForBackupsInsideWiki : WikiExchangeTestBase
 {
-    [Fact]
-    public void AreRefused()
+    [Test]
+    public async Task AreRefused()
     {
         var options = new ServerOptions { ProjectRoots = [Fixture.Root], AllowWrites = true, WikiRoot = Root, BackupDirectory = Path.Combine(Root, "backups") };
         var inside = new TestServices(options).Get<ProjectWriter>();
 
-        Refused("BackupDirectory", () => inside.UndoLast(Opened));
+        await Refused("BackupDirectory", () => inside.UndoLast(Opened));
     }
 }

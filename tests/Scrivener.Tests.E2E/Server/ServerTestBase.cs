@@ -12,7 +12,7 @@ namespace Scrivener.Tests.E2E.Server;
 /// Starts the real server process and talks to it over stdio, like Claude Desktop.
 /// The variable SCRIVENER_E2E_EXE points to a published exe: the package workflow uses it to test the file that goes into the release.
 /// </summary>
-public abstract class ServerTestBase : IAsyncLifetime
+public abstract class ServerTestBase : IAsyncDisposable
 {
     protected static readonly string[] WritingTools =
     [
@@ -37,7 +37,8 @@ public abstract class ServerTestBase : IAsyncLifetime
     protected TestProject Fixture { get; } = new();
     protected McpClient Client { get; private set; } = null!;
 
-    public async ValueTask InitializeAsync() => Client = await Connect(checkForUpdates: false, PublishedExe);
+    [Before(Test)]
+    public async Task StartServer() => Client = await Connect(checkForUpdates: false, PublishedExe);
 
     protected Task<McpClient> Connect(bool checkForUpdates, string? exe) => McpClient.CreateAsync(
         new StdioClientTransport(new StdioClientTransportOptions
@@ -58,7 +59,7 @@ public abstract class ServerTestBase : IAsyncLifetime
                 ["SCRIVENERMCP_GitHubToken"] = "secret token ż",
             },
         }),
-        cancellationToken: TestContext.Current.CancellationToken);
+        cancellationToken: TestContext.Current!.Execution.CancellationToken);
 
     public async ValueTask DisposeAsync()
     {
@@ -69,7 +70,7 @@ public abstract class ServerTestBase : IAsyncLifetime
 
     protected async Task<(string Text, bool IsError)> Call(string tool, Dictionary<string, object?>? arguments = null)
     {
-        var result = await Client.CallToolAsync(tool, arguments, cancellationToken: TestContext.Current.CancellationToken);
+        var result = await Client.CallToolAsync(tool, arguments, cancellationToken: TestContext.Current!.Execution.CancellationToken);
         return (string.Concat(result.Content.OfType<TextContentBlock>().Select(c => c.Text)), result.IsError == true);
     }
 
@@ -82,8 +83,8 @@ public abstract class ServerTestBase : IAsyncLifetime
             StandardOutputEncoding = Encoding.UTF8,
             CreateNoWindow = true,
         })!;
-        var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        var output = await process.StandardOutput.ReadToEndAsync(TestContext.Current!.Execution.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current!.Execution.CancellationToken);
         return (output, process.ExitCode);
     }
 }

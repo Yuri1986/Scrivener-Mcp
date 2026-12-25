@@ -2,6 +2,6 @@ namespace Scrivener.Tests.Integration.Project.WhenCheckingIntegrity;
 
 public sealed class ForProjectFromScrivener : IntegrityCheckTestBase
 {
-    [Fact]
-    public void HasNoProblems() => Assert.Empty(Check());
+    [Test]
+    public async Task HasNoProblems() => await Assert.That(Check()).IsEmpty();
 }

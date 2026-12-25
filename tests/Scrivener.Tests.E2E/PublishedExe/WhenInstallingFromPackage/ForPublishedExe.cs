@@ -10,15 +10,15 @@ namespace Scrivener.Tests.E2E.PublishedExe.WhenInstallingFromPackage;
 
 public sealed class ForPublishedExe : ServerTestBase
 {
-    [Fact]
+    [Test]
     public async Task ChecksTheVersionAndKeepsThePrevious()
     {
-        Assert.SkipWhen(PublishedExe is null || !OperatingSystem.IsWindows(), "Requires a published exe on Windows (Package workflow).");
+        Skip.When(PublishedExe is null || !OperatingSystem.IsWindows(), "Requires a published exe on Windows (Package workflow).");
         var directory = Directory.CreateTempSubdirectory("scrivener exe ").FullName;
         try
         {
             var exe = Path.Combine(directory, "ScrivenerMcp.exe");
-            await File.WriteAllTextAsync(exe, "old version", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(exe, "old version", TestContext.Current!.Execution.CancellationToken);
             using var package = new MemoryStream();
             using (var zip = new ZipArchive(package, ZipArchiveMode.Create, leaveOpen: true))
             {
@@ -28,12 +28,12 @@ public sealed class ForPublishedExe : ServerTestBase
             var version = ReleaseVersion.Parse((await RunCommand(PublishedExe, "--version")).Output);
             var installer = new UpdateInstallerFactory(new ExeVersionReader(TestParts.Files), new ExeRunner(), TestParts.Retry).ForPublishedExe(exe);
             await Assert.ThrowsAsync<ScrivenerException>(() =>
-                installer.InstallAsync(version with { Major = 99 }, package.ToArray(), TestContext.Current.CancellationToken));
-            Assert.Equal("old version", await File.ReadAllTextAsync(exe, TestContext.Current.CancellationToken));
+                installer.InstallAsync(version with { Major = 99 }, package.ToArray(), TestContext.Current!.Execution.CancellationToken));
+            await Assert.That(await File.ReadAllTextAsync(exe, TestContext.Current!.Execution.CancellationToken)).IsEqualTo("old version");
 
-            await installer.InstallAsync(version, package.ToArray(), TestContext.Current.CancellationToken);
-            Assert.Equal(version, installer.Installed);
-            Assert.Equal("old version", await File.ReadAllTextAsync(installer.PreviousPath, TestContext.Current.CancellationToken));
+            await installer.InstallAsync(version, package.ToArray(), TestContext.Current!.Execution.CancellationToken);
+            await Assert.That(installer.Installed).IsEqualTo(version);
+            await Assert.That(await File.ReadAllTextAsync(installer.PreviousPath, TestContext.Current!.Execution.CancellationToken)).IsEqualTo("old version");
         }
         finally
         {

@@ -5,9 +5,9 @@ namespace Scrivener.Tests.Integration.Writing.WhenApplyingChange;
 
 public sealed class ForOtherProjectFiles : ProjectWriterTestBase
 {
-    [Theory]
-    [MemberData(nameof(AllOperations))]
-    public void AreRefusedForEveryOperation(WriteOperation operation)
+    [Test]
+    [MethodDataSource(typeof(ProjectWriterTestBase), nameof(AllOperations))]
+    public async Task AreRefusedForEveryOperation(WriteOperation operation)
     {
         string[] paths =
         [
@@ -16,9 +16,9 @@ public sealed class ForOtherProjectFiles : ProjectWriterTestBase
         ];
         foreach (var path in paths)
         {
-            AssertDenied("", () => Writer().Apply(Fixture.Open(), Request(operation), p => p.Write(path, Rtf)));
+            await AssertDenied("", () => Writer().Apply(Fixture.Open(), Request(operation), p => p.Write(path, Rtf)));
         }
 
-        Assert.False(File.Exists(Path.Combine(Fixture.Root, "beside.txt")));
+        await Assert.That(File.Exists(Path.Combine(Fixture.Root, "beside.txt"))).IsFalse();
     }
 }
