@@ -27,10 +27,14 @@ internal sealed class GitHubReleases : IDisposable
     private readonly HttpClient _http;
     private readonly string? _token;
 
-    public GitHubReleases(string? token, HttpMessageHandler? handler = null)
+    /// <param name="token">Needed only for a private repository.</param>
+    /// <param name="http">A client of its own: the releases set its timeout and headers, and dispose it.</param>
+    public GitHubReleases(string? token, HttpClient http)
     {
-        this._token = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
-        _http = handler is null ? new HttpClient() : new HttpClient(handler);
+        ArgumentNullException.ThrowIfNull(http);
+
+        _token = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
+        _http = http;
         _http.Timeout = Timeout.InfiniteTimeSpan;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("ScrivenerMcp");
         _http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");

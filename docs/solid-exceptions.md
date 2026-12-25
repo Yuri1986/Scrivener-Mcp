@@ -19,7 +19,6 @@ The code below was written before the rules in `CLAUDE.md` were adopted (2026-12
 | Group | Classes | What following the rule would take |
 | --- | --- | --- |
 | File system access | `SharedFile`, `PathGuard`, `WikiPaths`, `AtomicFileWriter.Retry` | An injected file-system abstraction, so that tests need no real files and retries need no real waiting (`Thread.Sleep`). |
-| Server | `ExeVersion`, `UpdateCommand`, `ProjectSession.Guard` | `UpdateCommand` runs before the container exists and should use instances. |
 
 `PolishMarkers` and `BinderItemTypes` hold only constants and are allowed.
 
@@ -27,9 +26,7 @@ The code below was written before the rules in `CLAUDE.md` were adopted (2026-12
 
 | Class | What it creates | What following the rule would take |
 | --- | --- | --- |
-| `GitHubReleases` | its own `HttpClient` | `IHttpClientFactory`, which needs the `Microsoft.Extensions.Http` package. |
 | `ProjectWriter` | a `ChangeJournal` per backup directory | An injected journal factory. |
-| `FileLoggerProvider` | reads the system clock (`DateTime.Now`) | An injected `TimeProvider`. |
 
 ### Classes with more than one responsibility
 

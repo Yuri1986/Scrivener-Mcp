@@ -35,6 +35,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ICodePages, CodePages>();
         services.AddSingleton<IRtfDocumentReader, RtfDocumentReader>();
         services.AddSingleton<ITextStatistics, TextStatistics>();
+        services.AddSingleton<IToolGuard, ToolGuard>();
         services.AddSingleton<IFrontMatter, FrontMatter>();
         services.AddSingleton<IYamlText, YamlText>();
         services.AddSingleton<IWikiArticleReader, WikiArticleReader>();

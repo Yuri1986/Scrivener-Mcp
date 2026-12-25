@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
+using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Storage.Abstractions;
 
@@ -15,19 +16,22 @@ public sealed class WikiSession
     private readonly IOptions<ServerOptions> _options;
     private readonly IWikiStoreFactory _stores;
     private readonly IWikiDialects _dialects;
+    private readonly IToolGuard _guard;
 
-    public WikiSession(IOptions<ServerOptions> options, IWikiStoreFactory stores, IWikiDialects dialects)
+    public WikiSession(IOptions<ServerOptions> options, IWikiStoreFactory stores, IWikiDialects dialects, IToolGuard guard)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(dialects);
+        ArgumentNullException.ThrowIfNull(guard);
 
         _options = options;
         _stores = stores;
         _dialects = dialects;
+        _guard = guard;
     }
 
-    public T Use<T>(Func<IWikiStore, T> operation) => ProjectSession.Guard(() =>
+    public T Use<T>(Func<IWikiStore, T> operation) => _guard.Run(() =>
         string.IsNullOrWhiteSpace(_options.Value.WikiRoot)
             ? throw new ScrivenerException("WikiRoot is not configured, so the wiki is not available.")
             : operation(_stores.Open(_options.Value.WikiRoot, _dialects.Named(_options.Value.WikiDialect))));
