@@ -6,10 +6,9 @@ using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Infrastructure;
-using Scrivener.Wiki.Dialects.Services;
 using Scrivener.Wiki.Exchange.Models;
 using Scrivener.Wiki.Exchange.Services;
-using Scrivener.Wiki.Storage.Services;
+using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Synchronization.Models;
 using Scrivener.Wiki.Synchronization.Services;
 
@@ -51,7 +50,7 @@ public sealed class ArticleViewTests : IDisposable
     private readonly TestProject _files = new();
     private readonly string _root;
     private readonly ScrivenerProject _project;
-    private readonly FileWikiStore _store;
+    private readonly IWikiStore _store;
     private readonly ProjectWriter _writer;
     private readonly WikiExchange _exchange;
     private readonly WikiSync _sync;
@@ -73,7 +72,7 @@ public sealed class ArticleViewTests : IDisposable
         _writer = services.Get<ProjectWriter>();
         _exchange = services.Get<WikiExchange>();
         _sync = services.Get<WikiSync>();
-        _store = new FileWikiStore(_root, new WikilinksDialect());
+        _store = TestParts.Wiki(_root, "wikilinks");
     }
 
     public void Dispose() => _files.Dispose();
@@ -368,7 +367,7 @@ public sealed class ArticleViewTests : IDisposable
     [InlineData("File.md", "[x](../File.md)")]
     public void MarkdownDialect_WritesRelativeLinks(string target, string expected)
     {
-        var dialect = new MarkdownDialect();
+        var dialect = TestParts.Dialects.Plain;
 
         Assert.Equal(expected, dialect.Write(target, "x", Ala, []));
         Assert.Equal(target, dialect.Resolve(Assert.Single(dialect.FindLinks(expected)), Ala, [target]));

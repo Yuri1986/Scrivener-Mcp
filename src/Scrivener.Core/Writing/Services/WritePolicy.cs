@@ -7,7 +7,7 @@ using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
-using Scrivener.Core.Text.Services;
+using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -22,16 +22,19 @@ public sealed partial class WritePolicy
     private readonly ServerOptions _options;
     private readonly ProjectAccess _access;
     private readonly IRtfDocumentReader _rtf;
+    private readonly IFrontMatter _frontMatter;
 
-    public WritePolicy(ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf)
+    public WritePolicy(ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(rtf);
+        ArgumentNullException.ThrowIfNull(frontMatter);
 
         _options = options;
         _access = access;
         _rtf = rtf;
+        _frontMatter = frontMatter;
     }
 
     /// <summary>Part of a file name that identifies a conflict copy.</summary>
@@ -119,7 +122,7 @@ public sealed partial class WritePolicy
                 throw Denied($"the operation {operation} may not change the article {change.Path} this way");
         }
 
-        static string WithoutLink(byte[] article) => FrontMatter.RemoveLink(Encoding.UTF8.GetString(article).TrimStart('\uFEFF'));
+        string WithoutLink(byte[] article) => _frontMatter.RemoveLink(Encoding.UTF8.GetString(article).TrimStart('\uFEFF'));
     }
 
     private void DemandDocumentFile(

@@ -3,9 +3,8 @@ using Microsoft.Extensions.Options;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
-using Scrivener.Wiki.Dialects.Services;
+using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Storage.Abstractions;
-using Scrivener.Wiki.Storage.Services;
 
 
 namespace Scrivener.Mcp.Hosting.Services;
@@ -14,18 +13,24 @@ namespace Scrivener.Mcp.Hosting.Services;
 public sealed class WikiSession
 {
     private readonly IOptions<ServerOptions> _options;
+    private readonly IWikiStoreFactory _stores;
+    private readonly IWikiDialects _dialects;
 
-    public WikiSession(IOptions<ServerOptions> options)
+    public WikiSession(IOptions<ServerOptions> options, IWikiStoreFactory stores, IWikiDialects dialects)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(stores);
+        ArgumentNullException.ThrowIfNull(dialects);
 
         _options = options;
+        _stores = stores;
+        _dialects = dialects;
     }
 
     public T Use<T>(Func<IWikiStore, T> operation) => ProjectSession.Guard(() =>
         string.IsNullOrWhiteSpace(_options.Value.WikiRoot)
             ? throw new ScrivenerException("WikiRoot is not configured, so the wiki is not available.")
-            : operation(new FileWikiStore(_options.Value.WikiRoot, WikiDialects.Get(_options.Value.WikiDialect))));
+            : operation(_stores.Open(_options.Value.WikiRoot, _dialects.Named(_options.Value.WikiDialect))));
 
     public IReadOnlyList<string> Warnings()
     {
@@ -37,8 +42,8 @@ public sealed class WikiSession
         var warnings = new List<string>();
         try
         {
-            _ = new FileWikiStore(root);
-            WikiDialects.Get(_options.Value.WikiDialect);
+            _ = _stores.Open(root, _dialects.Plain);
+            _dialects.Named(_options.Value.WikiDialect);
         }
         catch (ScrivenerException e)
         {

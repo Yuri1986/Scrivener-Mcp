@@ -1,7 +1,6 @@
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Models;
 using Scrivener.Tests.Infrastructure;
-using Scrivener.Wiki.Storage.Services;
 
 namespace Scrivener.Tests.Core;
 
@@ -26,7 +25,7 @@ public sealed class MarkdownMergeTests : IDisposable
     [InlineData("wikilinks")]
     public void UnchangedArticle_StaysIdentical(string dialect)
     {
-        var store = new FileWikiStore(Path.Combine(TestProject.FixturesDirectory, "wiki", dialect));
+        var store = TestParts.Wiki(Path.Combine(TestProject.FixturesDirectory, "wiki", dialect));
         Assert.All(store.List().Select(store.Read), a => Assert.Equal(a.Body, Merge(a.Body, a.Body)));
     }
 
