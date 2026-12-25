@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO.Abstractions;
 using System.IO.Compression;
 
 using Scrivener.Core.Common.Exceptions;
@@ -22,15 +23,18 @@ internal sealed class UpdateInstaller
     private readonly Func<string, ReleaseVersion?> _readVersion;
     private readonly Func<string, CancellationToken, Task<string>> _run;
     private readonly IFileRetry _retry;
+    private readonly IFileSystem _fileSystem;
 
     /// <param name="exePath">The running exe; it may also be the kept previous version.</param>
     /// <param name="readVersion">Version stored in an exe file.</param>
     /// <param name="run">Runs an exe with <c>--version</c> and returns what it printed.</param>
     /// <param name="retry">Waits out short locks on the files it moves.</param>
+    /// <param name="fileSystem">The file system the exe lies in.</param>
     internal UpdateInstaller(
-        string exePath, Func<string, ReleaseVersion?> readVersion, Func<string, CancellationToken, Task<string>> run, IFileRetry retry)
+        string exePath, Func<string, ReleaseVersion?> readVersion, Func<string, CancellationToken, Task<string>> run, IFileRetry retry, IFileSystem fileSystem)
     {
         _retry = retry;
+        _fileSystem = fileSystem;
         var name = Path.GetFileNameWithoutExtension(exePath);
         name = name.EndsWith(PreviousSuffix, StringComparison.OrdinalIgnoreCase) ? name[..^PreviousSuffix.Length] : name;
         _target = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exePath))!, name + Path.GetExtension(exePath));
@@ -40,9 +44,9 @@ internal sealed class UpdateInstaller
     }
 
     /// <summary>The version that will run next time.</summary>
-    public ReleaseVersion? Installed => File.Exists(_target) ? _readVersion(_target) : null;
+    public ReleaseVersion? Installed => _fileSystem.File.Exists(_target) ? _readVersion(_target) : null;
 
-    public ReleaseVersion? Previous => File.Exists(PreviousPath) ? _readVersion(PreviousPath) : null;
+    public ReleaseVersion? Previous => _fileSystem.File.Exists(PreviousPath) ? _readVersion(PreviousPath) : null;
 
     public string PreviousPath { get; }
 
@@ -94,22 +98,22 @@ internal sealed class UpdateInstaller
     public void Rollback()
     {
         using var _ = Lock();
-        if (!File.Exists(PreviousPath))
+        if (!_fileSystem.File.Exists(PreviousPath))
         {
             throw new ScrivenerException($"There is no previous version ({PreviousPath}).");
         }
 
         var restored = Sibling(".new");
-        _retry.Run(() => File.Move(PreviousPath, restored, overwrite: true));
+        _retry.Run(() => _fileSystem.File.Move(PreviousPath, restored, overwrite: true));
         try
         {
             Swap(restored);
         }
         catch
         {
-            if (!File.Exists(PreviousPath) && File.Exists(restored))
+            if (!_fileSystem.File.Exists(PreviousPath) && _fileSystem.File.Exists(restored))
             {
-                File.Move(restored, PreviousPath);
+                _fileSystem.File.Move(restored, PreviousPath);
             }
 
             throw;
@@ -142,34 +146,34 @@ internal sealed class UpdateInstaller
     private void Swap(string candidate)
     {
         string? retired = null;
-        if (File.Exists(PreviousPath))
+        if (_fileSystem.File.Exists(PreviousPath))
         {
             // It may still be running if there was no restart since the last update, and then it cannot be deleted.
             retired = DisposableName();
-            _retry.Run(() => File.Move(PreviousPath, retired));
+            _retry.Run(() => _fileSystem.File.Move(PreviousPath, retired));
         }
 
         var moved = false;
         try
         {
-            if (File.Exists(_target))
+            if (_fileSystem.File.Exists(_target))
             {
-                _retry.Run(() => File.Move(_target, PreviousPath));
+                _retry.Run(() => _fileSystem.File.Move(_target, PreviousPath));
                 moved = true;
             }
 
-            _retry.Run(() => File.Move(candidate, _target));
+            _retry.Run(() => _fileSystem.File.Move(candidate, _target));
         }
         catch
         {
             if (moved)
             {
-                _retry.Run(() => File.Move(PreviousPath, _target));
+                _retry.Run(() => _fileSystem.File.Move(PreviousPath, _target));
             }
 
             if (retired is not null)
             {
-                _retry.Run(() => File.Move(retired, PreviousPath));
+                _retry.Run(() => _fileSystem.File.Move(retired, PreviousPath));
             }
 
             throw;
@@ -203,7 +207,7 @@ internal sealed class UpdateInstaller
     private void RemoveRetired()
     {
         var pattern = $"{Path.GetFileNameWithoutExtension(_target)}.*.old{Path.GetExtension(_target)}";
-        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(_target)!, pattern))
+        foreach (var file in _fileSystem.Directory.EnumerateFiles(Path.GetDirectoryName(_target)!, pattern))
         {
             TryDelete(file);
         }
@@ -215,11 +219,11 @@ internal sealed class UpdateInstaller
         {
             if (wait)
             {
-                _retry.Run(() => File.Delete(path));
+                _retry.Run(() => _fileSystem.File.Delete(path));
             }
             else
             {
-                File.Delete(path);
+                _fileSystem.File.Delete(path);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

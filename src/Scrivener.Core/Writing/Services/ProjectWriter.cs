@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Abstractions;
@@ -23,9 +25,11 @@ public sealed class ProjectWriter
     private readonly IDocsChecksum _checksum;
     private readonly ISharedFileReader _shared;
 
+    private readonly IFileSystem _fileSystem;
+
     public ProjectWriter(
         WritePolicy policy, IChangeStoreFactory stores, IChangeFiles files, ChangeRecovery recovery, ChangeCommitter committer, IScrivxParser scrivx,
-        IDocsChecksum checksum, ISharedFileReader shared)
+        IDocsChecksum checksum, ISharedFileReader shared, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(stores);
@@ -35,7 +39,9 @@ public sealed class ProjectWriter
         ArgumentNullException.ThrowIfNull(scrivx);
         ArgumentNullException.ThrowIfNull(checksum);
         ArgumentNullException.ThrowIfNull(shared);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _policy = policy;
         _stores = stores;
         _files = files;
@@ -54,7 +60,7 @@ public sealed class ProjectWriter
         using var exclusive = store.Lock();
         _recovery.RecoverInterrupted(project, store);
 
-        var changePlan = new ChangePlan(path => _files.FullPath(project, path), _checksum, _shared);
+        var changePlan = new ChangePlan(path => _files.FullPath(project, path), _checksum, _shared, _fileSystem);
         plan(changePlan);
         var changes = changePlan.GetChanges();
         if (changes.Count == 0)
@@ -71,7 +77,7 @@ public sealed class ProjectWriter
         changes = _committer.WithIndex(project, changes, before, after);
         var known = before.Items.Select(i => i.Id).ToHashSet();
         List<string> directories = [.. after.Items.Where(i => !known.Contains(i.Id)).Select(i => $"Files/Data/{i.Id}")
-            .Where(d => !Directory.Exists(_files.FullPath(project, d)))];
+            .Where(d => !_fileSystem.Directory.Exists(_files.FullPath(project, d)))];
         return _committer.Commit(project, store, changes, _committer.NewEntry(project, request, changes) with { CreatedDirectories = directories });
     }
 
@@ -103,10 +109,10 @@ public sealed class ProjectWriter
             changes.Add(new FileChange(file.Path, current, store.ReadBackup(last, file)));
         }
 
-        foreach (var directory in last.CreatedDirectories.Select(d => _files.FullPath(project, d)).Where(Directory.Exists))
+        foreach (var directory in last.CreatedDirectories.Select(d => _files.FullPath(project, d)).Where(_fileSystem.Directory.Exists))
         {
             var expected = last.Files.Select(f => _files.FullPath(project, f.Path)).ToHashSet();
-            if (Directory.EnumerateFileSystemEntries(directory).FirstOrDefault(f => !expected.Contains(f)) is { } extra)
+            if (_fileSystem.Directory.EnumerateFileSystemEntries(directory).FirstOrDefault(f => !expected.Contains(f)) is { } extra)
             {
                 throw new ScrivenerException($"Not undone: the file {Path.GetFileName(extra)} was later added to the new document.");
             }

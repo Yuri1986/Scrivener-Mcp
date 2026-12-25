@@ -62,7 +62,7 @@ public sealed partial class WritePolicy
                     "in Scrivener and close it normally. If the project is open on another computer, close it there");
         }
 
-        if (!ProjectAccess.HasKnownFormat(projectDirectory))
+        if (!_access.HasKnownFormat(projectDirectory))
         {
             throw Denied("unknown version of the project format (Files/version.txt)");
         }

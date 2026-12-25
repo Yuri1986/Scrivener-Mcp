@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
@@ -20,7 +21,8 @@ using Scrivener.Mcp.Updates.Services;
 
 // Updating from a terminal works without MCP and regardless of the settings.
 var preloader = new AssemblyPreloader();
-var updaters = new UpdaterFactory(new UpdateInstallerFactory(new ExeVersionReader(new SharedFileReader()), new ExeRunner(), new FileRetry(new ThreadPause())));
+var fileSystem = new FileSystem();
+var updaters = new UpdaterFactory(new UpdateInstallerFactory(new ExeVersionReader(new SharedFileReader()), new ExeRunner(), new FileRetry(new ThreadPause()), fileSystem));
 var command = new UpdateCommand(args, new UpdateSettings(), updaters, preloader);
 if (command.IsRequested)
 {
@@ -46,7 +48,7 @@ builder.Configuration
 // stdout belongs to the MCP protocol alone. Logs go to stderr and to a file.
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
-builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, TimeProvider.System));
+builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, TimeProvider.System, fileSystem));
 builder.Logging.SetMinimumLevel(LogLevel.Information);
 
 builder.Services.AddOptions<ServerOptions>().Bind(builder.Configuration)

@@ -20,7 +20,7 @@ public sealed class ForShortLock : IDisposable
         var path = Path.Combine(_folder.FullName, "locked.txt");
         await File.WriteAllTextAsync(path, "old", TestContext.Current!.Execution.CancellationToken);
         var blocker = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var write = Task.Run(() => new AtomicFileWriter(TestParts.Retry).Write(path, content), TestContext.Current!.Execution.CancellationToken);
+        var write = Task.Run(() => new AtomicFileWriter(TestParts.Retry, TestParts.FileSystem).Write(path, content), TestContext.Current!.Execution.CancellationToken);
         await Task.Delay(300, TestContext.Current!.Execution.CancellationToken);
         await Assert.That(write.IsCompleted).IsFalse();
         await blocker.DisposeAsync();

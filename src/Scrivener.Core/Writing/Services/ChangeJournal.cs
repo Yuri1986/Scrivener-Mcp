@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -15,11 +16,15 @@ internal sealed class ChangeJournal
     private readonly string _path;
     private readonly ISharedFileReader _files;
 
-    public ChangeJournal(string path, ISharedFileReader files)
+    private readonly IFileSystem _fileSystem;
+
+    public ChangeJournal(string path, ISharedFileReader files, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _path = path;
         _files = files;
     }
@@ -49,7 +54,7 @@ internal sealed class ChangeJournal
 
     public IReadOnlyList<ChangeEntry> Read()
     {
-        if (!File.Exists(_path))
+        if (!_fileSystem.File.Exists(_path))
         {
             return [];
         }

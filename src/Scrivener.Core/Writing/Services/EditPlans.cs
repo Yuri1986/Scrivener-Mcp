@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Abstractions;
@@ -12,13 +14,17 @@ public sealed class EditPlans : IEditPlans
     private readonly IScrivenerXml _xml;
     private readonly IEditText _text;
 
-    public EditPlans(ProjectWriter writer, TimeProvider clock, IScrivenerXml xml, IEditText text)
+    private readonly IFileSystem _fileSystem;
+
+    public EditPlans(ProjectWriter writer, TimeProvider clock, IScrivenerXml xml, IEditText text, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(xml);
         ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _writer = writer;
         _clock = clock;
         _xml = xml;
@@ -62,7 +68,7 @@ public sealed class EditPlans : IEditPlans
         var candidates = (item is null ? project.Items() : project.Items().Prepend(item)).Where(i => Guid.TryParseExact(i.Id, "D", out _)).ToList();
         return fileNames
             .SelectMany(name => candidates.Select(i => i.DataFile(name)))
-            .Where(path => File.Exists(Path.Combine([project.DirectoryPath, .. path.Split('/')])))
+            .Where(path => _fileSystem.File.Exists(Path.Combine([project.DirectoryPath, .. path.Split('/')])))
             .Select(plan.Read)
             .FirstOrDefault();
     }

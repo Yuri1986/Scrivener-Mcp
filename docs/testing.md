@@ -37,7 +37,7 @@ needs no privilege.
 | Project | What it holds | Touches |
 | --- | --- | --- |
 | `Scrivener.Tests.Common` | no tests: the fixture copy, fakes, ready-made services | |
-| `Scrivener.Tests.Unit` | text, RTF, versions, dialects, paging | no files, no processes |
+| `Scrivener.Tests.Unit` | text, RTF, versions, dialects, paging, and the architecture checks (ADR 0014) | no files, no processes |
 | `Scrivener.Tests.Integration` | reading, writing, wiki, updates | a copy of `tests/fixtures/` in temp folders |
 | `Scrivener.Tests.E2E` | the server process over stdio; the published exe | a server process per test |
 

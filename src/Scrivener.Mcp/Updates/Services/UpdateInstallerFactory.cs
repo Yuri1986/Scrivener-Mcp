@@ -1,3 +1,5 @@
+using System.IO.Abstractions;
+
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Mcp.Updates.Abstractions;
@@ -11,12 +13,16 @@ internal sealed class UpdateInstallerFactory : IUpdateInstallerFactory
     private readonly IExeRunner _runner;
     private readonly IFileRetry _retry;
 
-    public UpdateInstallerFactory(IExeVersionReader versions, IExeRunner runner, IFileRetry retry)
+    private readonly IFileSystem _fileSystem;
+
+    public UpdateInstallerFactory(IExeVersionReader versions, IExeRunner runner, IFileRetry retry, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(retry);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _versions = versions;
         _runner = runner;
         _retry = retry;
@@ -25,11 +31,11 @@ internal sealed class UpdateInstallerFactory : IUpdateInstallerFactory
     public UpdateInstaller ForCurrentProcess()
     {
         // There is no ScrivenerMcp.dll next to a released exe. There is one in a development build, whose exe does not work without it.
-        return OperatingSystem.IsWindows() && Environment.ProcessPath is { } path && !File.Exists(Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll"))
+        return OperatingSystem.IsWindows() && Environment.ProcessPath is { } path && !_fileSystem.File.Exists(Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll"))
             ? ForPublishedExe(path)
             : throw new ScrivenerException("Updating works only for a released ScrivenerMcp.exe, on Windows.");
     }
 
     public UpdateInstaller ForPublishedExe(string path) =>
-        new(path, file => ReleaseVersion.TryParse(_versions.Read(file)), _runner.RunVersionAsync, _retry);
+        new(path, file => ReleaseVersion.TryParse(_versions.Read(file)), _runner.RunVersionAsync, _retry, _fileSystem);
 }

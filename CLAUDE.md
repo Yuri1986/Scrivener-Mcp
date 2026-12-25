@@ -82,6 +82,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 ├─ CLAUDE.md  .mcp.json             this file; the CodeGraph MCP server for Claude sessions
 ├─ ScrivenerMcp.slnx
 ├─ Directory.Build.props  Directory.Packages.props  global.json
+├─ src/Directory.Build.props  src/BannedSymbols.txt   the banned-API analyzer and its list, for every project under src
 ├─ .editorconfig                    `dotnet new editorconfig`, with one approved change (see Code style)
 ├─ .globalconfig                    unused usings fail the build in every project
 ├─ src/.globalconfig                ConfigureAwait(false) is required in every project under src
@@ -164,7 +165,7 @@ All code follows SOLID. Any exception needs the author's approval before the cod
 - **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect` and registering it in the container, and a new store by implementing `IWikiStore` and `IWikiStoreFactory`, without editing their callers. Windows-only behaviour is added through an interface and its implementation.
 - **L — Liskov substitution:** every implementation honours its interface contract. No `NotSupportedException` in a subtype where callers expect behaviour.
 - **I — interface segregation:** small interfaces (`IFileWriter`, `IScrivenerProcessDetector`, `IUpdateStatus`), not one big platform interface.
-- **D — dependency inversion:** services are composed in one composition root (`Program.cs` and `DependencyInjection/`, `Microsoft.Extensions.DependencyInjection`). No `new` of services inside other services, no `IServiceProvider` in a constructor, and no static state. Time comes from an injected `TimeProvider`.
+- **D — dependency inversion:** services are composed in one composition root (`Program.cs` and `DependencyInjection/`, `Microsoft.Extensions.DependencyInjection`). No `new` of services inside other services, no `IServiceProvider` in a constructor, and no static state. Time comes from an injected `TimeProvider`, the file system from an injected `IFileSystem` (System.IO.Abstractions), the environment from `ISystemEnvironment`.
 
 **Minimize static classes.** Whatever an injected class can do is done by a class registered in the container and injected, so it can be replaced in tests. Static classes and static members are allowed only for:
 
@@ -185,6 +186,15 @@ Where code runs before the container exists (the `update` command), use an insta
 **One type per file.** Each class, record, struct, interface and enum lives in its own file named after it. The only exception is a private nested type used solely by its containing class (and only ever going to be).
 
 **Exceptions:** when a SOLID principle can't reasonably be followed, **stop and ask the author before writing the code.** Give the class, the principle, why, and the alternative considered. Record each approved exception in `docs/solid-exceptions.md` (date, class, principle, reason, approval) and mention its entry in a code comment on the class. Unapproved violations aren't merged.
+
+## Guardrails: rules the build and the tests check
+
+Four machine checks hold the architecture rules (ADR 0014). They are tripwires: a new allow-list entry, a higher ceiling, a new `#pragma warning disable RS0030` or a removed ban needs the author's approval, like any SOLID exception.
+
+- **Banned APIs** (`src/BannedSymbols.txt`, `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every project under `src`): `File`, `Directory`, `FileInfo`, `DirectoryInfo`, `DateTime.Now/UtcNow/Today`, `DateTimeOffset.Now/UtcNow`, `Process.Start`, `new HttpClient`, `Environment.GetEnvironmentVariable(s)`, `Thread.Sleep` and `Console.Write(Line)`. Each message names what to use instead. RS0030 is suppressed only in the class that is the abstraction: `SystemEnvironment`, `ThreadPause`, `ExeRunner`, and `UpdaterFactory` for the updater's one `HttpClient`.
+- **Dependency direction** (`tests/Scrivener.Tests.Unit/Architecture`): `Scrivener.Core` references no MCP, hosting, `Scrivener.Wiki` or `Scrivener.Mcp`; `Scrivener.Wiki` references no MCP, hosting or `Scrivener.Mcp`; types in a `Models` namespace name no `Services` types.
+- **Constructor size:** at most 10 parameters. A class above the limit keeps its count as a ceiling that may only come down.
+- **Equality contract:** a non-record type that writes its own `Equals(object)` needs a sample pair of equal instances in the test.
 
 ## Rules the reviews added
 
@@ -224,7 +234,7 @@ The MCP tools are the server's public interface.
 
 ## Files and encodings
 
-- Read files through `ISharedFileReader` (`FileShare.ReadWrite | FileShare.Delete`), because Scrivener may have them open.
+- Read file content through `ISharedFileReader` (`FileShare.ReadWrite | FileShare.Delete`), because Scrivener may have the files open. Everything else on the file system (existence, listing, folders, moves) goes through the injected `IFileSystem`.
 - Save `.ps1` files as UTF-8 with BOM (Windows PowerShell 5.1).
 - Material in `tests/fixtures/` is binary for git (`.gitattributes`): no line-ending conversion, no formatter.
 
@@ -278,7 +288,7 @@ scripts/cleanup.sh              # dotnet format on the whole solution, then the 
 - [ ] `dotnet format --verify-no-changes --severity info` passes, and a cleanup run produces no diff.
 - [ ] New code has tests; the tests pass in the container and in CI on Windows.
 - [ ] None of the inviolable rules is weakened, and every write still goes through `WritePolicy`.
-- [ ] No unapproved SOLID exception.
+- [ ] No unapproved SOLID exception, and no new guardrail allow-list entry or RS0030 suppression without approval.
 - [ ] One type per file, no primary constructors, `ConfigureAwait(false)` on every `await` under `src`.
 - [ ] `README.md`, `docs/spec.md` and the other docs are updated if behaviour changed.
 - [ ] What needs the author's local check is said plainly.

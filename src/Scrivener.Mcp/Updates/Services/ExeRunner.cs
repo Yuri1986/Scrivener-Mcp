@@ -11,6 +11,7 @@ internal sealed class ExeRunner : IExeRunner
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(60));
+#pragma warning disable RS0030 // This class is the abstraction the ban points to (docs/decisions/0014-guardrail-checks.md).
         using var process = Process.Start(new ProcessStartInfo(path, UpdateCommand.VersionArgument)
         {
             UseShellExecute = false,
@@ -20,6 +21,7 @@ internal sealed class ExeRunner : IExeRunner
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8,
         })!;
+#pragma warning restore RS0030
         try
         {
             // Closed input also ends a version that does not know this argument and started as a server.

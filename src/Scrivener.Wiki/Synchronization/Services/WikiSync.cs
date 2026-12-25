@@ -10,7 +10,6 @@ using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
-using Scrivener.Wiki.Exchange.Models;
 using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Storage.Models;

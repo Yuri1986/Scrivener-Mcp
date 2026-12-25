@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
@@ -21,13 +22,17 @@ public sealed class IntegrityCheck : IIntegrityCheck
     private readonly IDocsChecksum _checksum;
     private readonly ISharedFileReader _files;
 
-    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum, ISharedFileReader files)
+    private readonly IFileSystem _fileSystem;
+
+    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(statistics);
         ArgumentNullException.ThrowIfNull(checksum);
         ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _rtf = rtf;
         _statistics = statistics;
         _checksum = checksum;
@@ -81,7 +86,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
     private void CheckDocument(ScrivenerProject project, BinderItem item, string data, List<IntegrityProblem> problems)
     {
         var directory = Path.Combine(data, item.Id);
-        if (!Directory.Exists(directory))
+        if (!_fileSystem.Directory.Exists(directory))
         {
             // Main folders have no data directory.
             if (item.Parent is not null)
@@ -96,7 +101,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
         TryRead(() => project.ReadComments(item), problems);
         TryRead(() => project.ReadNotes(item), problems);
         var synopsis = Path.Combine(directory, "synopsis.txt");
-        if (File.Exists(synopsis))
+        if (_fileSystem.File.Exists(synopsis))
         {
             try
             {
@@ -132,7 +137,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
             var path = Path.Combine(data, parts[0], parts[1]);
             try
             {
-                if (!File.Exists(path))
+                if (!_fileSystem.File.Exists(path))
                 {
                     Error(problems, $"{Name(item)}: the file {parts[1]} is missing, although Scrivener saved it.");
                 }
@@ -153,7 +158,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
         var path = Path.Combine(data, "docs.checksum");
         try
         {
-            if (File.Exists(path) && _checksum.Parse(_files.ReadAllBytes(path)) is { } entries)
+            if (_fileSystem.File.Exists(path) && _checksum.Parse(_files.ReadAllBytes(path)) is { } entries)
             {
                 return entries;
             }
@@ -170,13 +175,13 @@ public sealed class IntegrityCheck : IIntegrityCheck
 
     private void CheckOrphans(string data, HashSet<string> known, List<IntegrityProblem> problems)
     {
-        if (!Directory.Exists(data))
+        if (!_fileSystem.Directory.Exists(data))
         {
             Error(problems, "The Files/Data directory with the document content is missing.");
             return;
         }
 
-        foreach (var directory in Directory.EnumerateDirectories(data).Order(StringComparer.OrdinalIgnoreCase))
+        foreach (var directory in _fileSystem.Directory.EnumerateDirectories(data).Order(StringComparer.OrdinalIgnoreCase))
         {
             var name = Path.GetFileName(directory);
             if (known.Contains(name))
@@ -184,7 +189,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
                 continue;
             }
 
-            var files = Directory.EnumerateFiles(directory).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
+            var files = _fileSystem.Directory.EnumerateFiles(directory).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ToList();
             Warning(problems, $"Orphaned directory Files/Data/{name}: the binder has no such item. " +
                 (files.Count == 0 ? "It is empty." : $"Files: {string.Join(", ", files)}.") + Beginning(Path.Combine(directory, "content.rtf")));
         }
@@ -195,7 +200,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
     {
         try
         {
-            if (File.Exists(path) && _rtf.Read(_files.ReadAllBytes(path)).PlainText is { Length: > 0 } text)
+            if (_fileSystem.File.Exists(path) && _rtf.Read(_files.ReadAllBytes(path)).PlainText is { Length: > 0 } text)
             {
                 var start = _statistics.Sentences(text).First();
                 return $" The content ({_statistics.CountWords(text)} words) begins with: “{(start.Length > 120 ? start[..120] + "…" : start)}”";

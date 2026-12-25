@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.Security.Cryptography;
 
 using Scrivener.Core.Common.Exceptions;
@@ -16,13 +17,17 @@ public sealed class ChangeFiles : IChangeFiles
     private readonly ISharedFileReader _shared;
     private readonly IWikiPaths _wikiPaths;
 
-    public ChangeFiles(ServerOptions options, IFileWriter files, ISharedFileReader shared, IWikiPaths wikiPaths)
+    private readonly IFileSystem _fileSystem;
+
+    public ChangeFiles(ServerOptions options, IFileWriter files, ISharedFileReader shared, IWikiPaths wikiPaths, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(shared);
         ArgumentNullException.ThrowIfNull(wikiPaths);
+        ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _fileSystem = fileSystem;
         _options = options;
         _files = files;
         _shared = shared;
@@ -38,7 +43,7 @@ public sealed class ChangeFiles : IChangeFiles
             : _wikiPaths.Locate(_options.WikiRoot, relative[WikiPaths.Prefix.Length..]);
     }
 
-    public byte[]? ReadOrNull(string path) => File.Exists(path) ? _shared.ReadAllBytes(path) : null;
+    public byte[]? ReadOrNull(string path) => _fileSystem.File.Exists(path) ? _shared.ReadAllBytes(path) : null;
 
     public string? Hash(byte[]? content) => content is null ? null : Convert.ToHexStringLower(SHA256.HashData(content));
 
@@ -47,10 +52,10 @@ public sealed class ChangeFiles : IChangeFiles
         if (content is not null)
         {
             // A new article may go to a new wiki folder. After an undo the empty folder stays.
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            _fileSystem.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             _files.Write(path, content);
         }
-        else if (File.Exists(path))
+        else if (_fileSystem.File.Exists(path))
         {
             _files.Delete(path);
         }

@@ -10,7 +10,7 @@ public sealed class FaultyWriter : IFileWriter
 {
     private readonly int _failingWrite;
     private readonly WriteFault _fault;
-    private readonly AtomicFileWriter _inner = new(TestParts.Retry);
+    private readonly AtomicFileWriter _inner = new(TestParts.Retry, TestParts.FileSystem);
     private int _count;
 
     public FaultyWriter(int failingWrite, WriteFault fault = WriteFault.Throws)
