@@ -32,8 +32,9 @@ public sealed class ProjectTools
     private readonly IUpdateStatus _updates;
     private readonly IPager _pager;
     private readonly ITextStatistics _statistics;
+    private readonly IToolGuard _guard;
 
-    public ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager, ITextStatistics statistics)
+    public ProjectTools(ProjectSession session, ProjectAccess access, ProjectWriter writer, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager, ITextStatistics statistics, IToolGuard guard)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);
@@ -44,6 +45,7 @@ public sealed class ProjectTools
         ArgumentNullException.ThrowIfNull(updates);
         ArgumentNullException.ThrowIfNull(pager);
         ArgumentNullException.ThrowIfNull(statistics);
+        ArgumentNullException.ThrowIfNull(guard);
 
         _session = session;
         _access = access;
@@ -54,20 +56,21 @@ public sealed class ProjectTools
         _updates = updates;
         _pager = pager;
         _statistics = statistics;
+        _guard = guard;
     }
 
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Finds Scrivener projects (.scriv) in the configured ProjectRoots directories.")]
-    public IReadOnlyList<string> FindProjects() => ProjectSession.Guard(_access.FindProjects);
+    public IReadOnlyList<string> FindProjects() => _guard.Run(_access.FindProjects);
 
     [McpServerTool(Name = "open_project", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Selects the project to work on. Changes saved in Scrivener then show up by themselves, without opening it again.")]
     public ProjectInfo OpenProject([Description("Full path of the .scriv folder")] string path) =>
-        ProjectSession.Guard(() => Describe(_session.Open(path)));
+        _guard.Run(() => Describe(_session.Open(path)));
 
     [McpServerTool(Name = "server_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Server status: the current project, whether it is open in Scrivener, whether writes are enabled, directories, version and recent changes.")]
-    public ServerStatus GetServerStatus() => ProjectSession.Guard(() =>
+    public ServerStatus GetServerStatus() => _guard.Run(() =>
     {
         var o = _options.Value;
         return new ServerStatus(

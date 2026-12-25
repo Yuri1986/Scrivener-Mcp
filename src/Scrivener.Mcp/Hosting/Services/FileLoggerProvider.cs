@@ -8,13 +8,16 @@ namespace Scrivener.Mcp.Hosting.Services;
 public sealed class FileLoggerProvider : ILoggerProvider
 {
     private readonly string _directory;
+    private readonly TimeProvider _clock;
     private readonly Lock _gate = new();
 
-    public FileLoggerProvider(string directory)
+    public FileLoggerProvider(string directory, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(directory);
+        ArgumentNullException.ThrowIfNull(clock);
 
         _directory = directory;
+        _clock = clock;
     }
 
     public static string DefaultDirectory => Path.Combine(
@@ -31,7 +34,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
             try
             {
                 Directory.CreateDirectory(_directory);
-                var name = $"scrivener-mcp-{DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.log";
+                var name = $"scrivener-mcp-{_clock.GetLocalNow().ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.log";
                 File.AppendAllText(Path.Combine(_directory, name), line + Environment.NewLine);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -63,7 +66,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            var time = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture);
+            var time = _owner._clock.GetLocalNow().ToString("O", CultureInfo.InvariantCulture);
             _owner.Write($"{time} {logLevel} {_category}: {formatter(state, exception)}{(exception is null ? "" : "\n" + exception)}");
         }
     }

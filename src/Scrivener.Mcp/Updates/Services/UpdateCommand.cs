@@ -1,9 +1,8 @@
 using System.Text;
 
-using Microsoft.Extensions.Configuration;
-
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
+using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
 
@@ -13,7 +12,7 @@ namespace Scrivener.Mcp.Updates.Services;
 /// Update from a terminal, without Claude and the MCP protocol. Works regardless of CheckForUpdates and with a damaged appsettings.json,
 /// so that it can repair a server that does not start. Only here does stdout carry ordinary messages.
 /// </summary>
-internal static class UpdateCommand
+internal sealed class UpdateCommand
 {
     public const string VersionArgument = "--version";
     public const string RollbackArgument = "rollback";
@@ -29,9 +28,33 @@ internal static class UpdateCommand
           ScrivenerMcp.exe --version                 prints the version
         """;
 
-    public static bool Recognizes(string[] args) => args is [VersionArgument or RollbackArgument or UpdateArgument, ..];
+    private readonly string[] _args;
+    private readonly IUpdateSettings _settings;
+    private readonly IUpdaterFactory _updaters;
+    private readonly IAssemblyPreloader _preloader;
 
-    public static async Task<int> RunAsync(string[] args)
+    /// <param name="args">The arguments the exe was started with.</param>
+    /// <param name="settings">Loads the settings an update needs.</param>
+    /// <param name="updaters">Creates the updater once the settings are known.</param>
+    /// <param name="preloader">Runs before an updater is created, because the exe may be replaced while this process still runs.</param>
+    public UpdateCommand(string[] args, IUpdateSettings settings, IUpdaterFactory updaters, IAssemblyPreloader preloader)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(updaters);
+        ArgumentNullException.ThrowIfNull(preloader);
+
+        _args = args;
+        _settings = settings;
+        _updaters = updaters;
+        _preloader = preloader;
+    }
+
+    /// <summary>Whether the arguments ask for a terminal command rather than for the server.</summary>
+    public bool IsRequested => _args is [VersionArgument or RollbackArgument or UpdateArgument, ..];
+
+    /// <summary>Runs the command in the console, printing in UTF-8 and stopping on Ctrl+C.</summary>
+    public async Task<int> RunInConsoleAsync()
     {
         var encoding = Console.OutputEncoding;
         Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -43,7 +66,7 @@ internal static class UpdateCommand
                 e.Cancel = true;
                 stop.Cancel();
             };
-            return await RunAsync(args, LoadOptions, CreateUpdater, Console.Out, stop.Token).ConfigureAwait(false);
+            return await RunAsync(Console.Out, stop.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -51,23 +74,22 @@ internal static class UpdateCommand
         }
     }
 
-    internal static async Task<int> RunAsync(
-        string[] args, Func<TextWriter, ServerOptions> loadOptions, Func<string?, Updater> createUpdater, TextWriter output, CancellationToken cancellationToken)
+    internal async Task<int> RunAsync(TextWriter output, CancellationToken cancellationToken)
     {
         try
         {
-            switch (args)
+            switch (_args)
             {
                 case [VersionArgument]:
                     await output.WriteLineAsync(ReleaseVersion.RunningText).ConfigureAwait(false);
                     return 0;
                 case [RollbackArgument]:
                     // Without settings and network: a rollback must not depend on anything that may be broken.
-                    await output.WriteLineAsync(createUpdater(null).Rollback()).ConfigureAwait(false);
+                    await output.WriteLineAsync(CreateUpdater(null).Rollback()).ConfigureAwait(false);
                     return 0;
                 case [UpdateArgument, .. var rest] when ParseUpdate(rest) is { } request:
-                    var options = loadOptions(output);
-                    await UpdateAsync(request, options, createUpdater(options.GitHubToken), output, cancellationToken).ConfigureAwait(false);
+                    var options = _settings.Load(output);
+                    await UpdateAsync(request, options, CreateUpdater(options.GitHubToken), output, cancellationToken).ConfigureAwait(false);
                     return 0;
                 default:
                     await output.WriteLineAsync(Usage).ConfigureAwait(false);
@@ -142,35 +164,10 @@ internal static class UpdateCommand
         return request.Version is not null && request.Channel is not null ? null : request;
     }
 
-    private static Updater CreateUpdater(string? token)
+    private Updater CreateUpdater(string? token)
     {
-        UpdateInstaller.PreloadAssemblies();
-        return new Updater(new GitHubReleases(token), UpdateInstaller.ForCurrentProcess, ReleaseVersion.Running);
-    }
-
-    /// <summary>A damaged settings file must not block a repair, so what remains then are environment variables and default values.</summary>
-    private static ServerOptions LoadOptions(TextWriter output)
-    {
-        try
-        {
-            return Bind(new ConfigurationBuilder().SetBasePath(AppContext.BaseDirectory).AddJsonFile("appsettings.json", optional: true));
-        }
-        catch (Exception e) when (e is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
-        {
-            output.WriteLine("Warning: appsettings.json was skipped, because it cannot be loaded.");
-            return Bind(new ConfigurationBuilder());
-        }
-
-        // Only these two settings: an invalid value of another one does not matter here.
-        static ServerOptions Bind(IConfigurationBuilder builder)
-        {
-            var configuration = builder.AddEnvironmentVariables(prefix: "SCRIVENERMCP_").Build();
-            return new ServerOptions
-            {
-                UpdateChannel = configuration[nameof(ServerOptions.UpdateChannel)] ?? "stable",
-                GitHubToken = configuration[nameof(ServerOptions.GitHubToken)],
-            };
-        }
+        _preloader.Preload();
+        return _updaters.Create(token);
     }
 
     private sealed record Request(ReleaseVersion? Version, string? Channel, bool CheckOnly);

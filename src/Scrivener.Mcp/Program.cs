@@ -14,18 +14,20 @@ using Scrivener.Mcp.DependencyInjection;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Services;
 using Scrivener.Mcp.Updates.Abstractions;
-using Scrivener.Mcp.Updates.Models;
 using Scrivener.Mcp.Updates.Services;
 
 
 // Updating from a terminal works without MCP and regardless of the settings.
-if (UpdateCommand.Recognizes(args))
+var preloader = new AssemblyPreloader();
+var updaters = new UpdaterFactory(new UpdateInstallerFactory(new ExeVersionReader(), new ExeRunner()));
+var command = new UpdateCommand(args, new UpdateSettings(), updaters, preloader);
+if (command.IsRequested)
 {
-    return await UpdateCommand.RunAsync(args).ConfigureAwait(false);
+    return await command.RunInConsoleAsync().ConfigureAwait(false);
 }
 
 // The exe may be replaced while running, also from a terminal.
-UpdateInstaller.PreloadAssemblies();
+preloader.Preload();
 
 // Content root = the exe directory, because Claude Desktop starts the server in an unspecified working directory.
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -43,7 +45,7 @@ builder.Configuration
 // stdout belongs to the MCP protocol alone. Logs go to stderr and to a file.
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
-builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory));
+builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, TimeProvider.System));
 builder.Logging.SetMinimumLevel(LogLevel.Information);
 
 builder.Services.AddOptions<ServerOptions>().Bind(builder.Configuration)
@@ -67,8 +69,8 @@ var mcp = builder.Services
 
 if (builder.Configuration.GetValue<bool>(nameof(ServerOptions.CheckForUpdates)))
 {
-    builder.Services.AddSingleton(sp => new Updater(
-        new GitHubReleases(sp.GetRequiredService<ServerOptions>().GitHubToken), UpdateInstaller.ForCurrentProcess, ReleaseVersion.Running));
+    builder.Services.AddSingleton<IUpdaterFactory>(updaters);
+    builder.Services.AddSingleton(sp => sp.GetRequiredService<IUpdaterFactory>().Create(sp.GetRequiredService<ServerOptions>().GitHubToken));
     builder.Services.AddSingleton<UpdateMonitor>();
     builder.Services.AddSingleton<IUpdateStatus>(sp => sp.GetRequiredService<UpdateMonitor>());
     builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateMonitor>());

@@ -1,8 +1,5 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO.Compression;
-using System.Reflection;
-using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Services;
@@ -34,19 +31,9 @@ internal sealed class UpdateInstaller
         name = name.EndsWith(PreviousSuffix, StringComparison.OrdinalIgnoreCase) ? name[..^PreviousSuffix.Length] : name;
         _target = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exePath))!, name + Path.GetExtension(exePath));
         PreviousPath = Sibling(PreviousSuffix);
-        this._readVersion = readVersion;
-        this._run = run;
+        _readVersion = readVersion;
+        _run = run;
     }
-
-    public static UpdateInstaller ForCurrentProcess()
-    {
-        // There is no ScrivenerMcp.dll next to a released exe. There is one in a development build, whose exe does not work without it.
-        return OperatingSystem.IsWindows() && Environment.ProcessPath is { } path && !File.Exists(Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll"))
-            ? ForPublishedExe(path)
-            : throw new ScrivenerException("Updating works only for a released ScrivenerMcp.exe, on Windows.");
-    }
-
-    internal static UpdateInstaller ForPublishedExe(string path) => new(path, ReadFileVersion, RunVersionAsync);
 
     /// <summary>The version that will run next time.</summary>
     public ReleaseVersion? Installed => File.Exists(_target) ? _readVersion(_target) : null;
@@ -122,64 +109,6 @@ internal sealed class UpdateInstaller
             }
 
             throw;
-        }
-    }
-
-    /// <summary>
-    /// Loads all libraries of the server. The exe contains them, and .NET loads them on first use by opening the file by name.
-    /// After the swap another file has that name, and the running server used to crash, possibly in the middle of a write.
-    /// </summary>
-    public static void PreloadAssemblies()
-    {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var queue = new Queue<Assembly>([typeof(UpdateInstaller).Assembly]);
-        while (queue.TryDequeue(out var assembly))
-        {
-            foreach (var name in assembly.GetReferencedAssemblies().Where(n => seen.Add(n.Name!)))
-            {
-                try
-                {
-                    queue.Enqueue(Assembly.Load(name));
-                }
-                catch (Exception e) when (e is IOException or BadImageFormatException)
-                {
-                    // A library that is missing now will be missing later too.
-                }
-            }
-        }
-    }
-
-    private static ReleaseVersion? ReadFileVersion(string path) => ReleaseVersion.TryParse(ExeVersion.Read(path));
-
-    private static async Task<string> RunVersionAsync(string path, CancellationToken cancellationToken)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(60));
-        using var process = Process.Start(new ProcessStartInfo(path, UpdateCommand.VersionArgument)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-        })!;
-        try
-        {
-            // Closed input also ends a version that does not know this argument and started as a server.
-            process.StandardInput.Close();
-            var errors = process.StandardError.ReadToEndAsync(limit.Token);
-            var output = await process.StandardOutput.ReadToEndAsync(limit.Token).ConfigureAwait(false);
-            await errors.ConfigureAwait(false);
-            await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
-            return process.ExitCode == 0 ? output : "";
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            return "";
         }
     }
 

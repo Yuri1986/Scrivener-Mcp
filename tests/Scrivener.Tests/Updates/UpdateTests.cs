@@ -11,6 +11,7 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
 using Scrivener.Mcp.Tools.Services;
+using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 using Scrivener.Mcp.Updates.Services;
 using Scrivener.Tests.Infrastructure;
@@ -47,7 +48,7 @@ public sealed class UpdateTests : IDisposable
         path ?? Exe, file => ReleaseVersion.TryParse(File.ReadAllText(file)), (file, _) => Task.FromResult((run ?? File.ReadAllText)(file)));
 
     private Updater CreateUpdater(string running = "1.0.0", string? token = null) =>
-        new(new GitHubReleases(token, _gitHub), () => Installer(), Version(running));
+        new(new GitHubReleases(token, new HttpClient(_gitHub, disposeHandler: false)), () => Installer(), Version(running));
 
     private string[] Files() => [.. Directory.GetFiles(_directory).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
 
@@ -340,15 +341,45 @@ public sealed class UpdateTests : IDisposable
 
         async Task<int> Run(params string[] args)
         {
-            Assert.True(UpdateCommand.Recognizes(args));
-            return await UpdateCommand.RunAsync(args, _ => new ServerOptions { UpdateChannel = channel }, token => CreateUpdater(token: token), TextWriter.Null, Token);
+            var command = new UpdateCommand(
+                args, new FixedUpdateSettings(new ServerOptions { UpdateChannel = channel }), new TestUpdaterFactory(token => CreateUpdater(token: token)), new NoPreload());
+            Assert.True(command.IsRequested);
+            return await command.RunAsync(TextWriter.Null, Token);
         }
     }
 
     [Fact]
     public void Command_LeavesServerArgumentsAlone()
     {
-        Assert.False(UpdateCommand.Recognizes([]));
-        Assert.False(UpdateCommand.Recognizes(["--AllowWrites=true"]));
+        Assert.False(Command().IsRequested);
+        Assert.False(Command("--AllowWrites=true").IsRequested);
+
+        UpdateCommand Command(params string[] args) =>
+            new(args, new FixedUpdateSettings(new ServerOptions()), new TestUpdaterFactory(token => CreateUpdater(token: token)), new NoPreload());
+    }
+
+    private sealed class FixedUpdateSettings : IUpdateSettings
+    {
+        private readonly ServerOptions _options;
+
+        public FixedUpdateSettings(ServerOptions options) => _options = options;
+
+        public ServerOptions Load(TextWriter output) => _options;
+    }
+
+    private sealed class TestUpdaterFactory : IUpdaterFactory
+    {
+        private readonly Func<string?, Updater> _create;
+
+        public TestUpdaterFactory(Func<string?, Updater> create) => _create = create;
+
+        public Updater Create(string? token) => _create(token);
+    }
+
+    private sealed class NoPreload : IAssemblyPreloader
+    {
+        public void Preload()
+        {
+        }
     }
 }
