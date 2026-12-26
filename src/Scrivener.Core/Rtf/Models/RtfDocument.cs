@@ -65,10 +65,7 @@ public sealed partial class RtfDocument
             var paragraph = Paragraphs[i];
             var line = new StringBuilder();
             // The bold of a whole heading comes from its style.
-            foreach (var run in paragraph.HeadingLevel > 0 ? WithoutBold(paragraph.Runs) : paragraph.Runs)
-            {
-                AppendRun(line, run, comments, notes);
-            }
+            AppendRuns(line, paragraph.HeadingLevel > 0 ? WithoutBold(paragraph.Runs) : paragraph.Runs, comments, notes);
 
             // In Markdown, a tab at the start of a paragraph would be a code block.
             var text = line.ToString().Trim();
@@ -116,11 +113,7 @@ public sealed partial class RtfDocument
         string Cell(IEnumerable<RtfRun> runs)
         {
             var text = new StringBuilder();
-            foreach (var run in runs)
-            {
-                AppendRun(text, run, comments, notes);
-            }
-
+            AppendRuns(text, runs, comments, notes);
             return text.Replace('\n', ' ').ToString().Trim().Replace("|", "\\|", StringComparison.Ordinal);
         }
     }
@@ -204,6 +197,38 @@ public sealed partial class RtfDocument
         { IsQuote: true } => "> ",
         _ => "",
     };
+
+    /// <summary>Strikethrough or a highlight over several runs, e.g. a link and the text after it, gets one pair of marks.</summary>
+    private static void AppendRuns(
+        StringBuilder line, IEnumerable<RtfRun> runs, IReadOnlyDictionary<string, DocumentComment>? comments, List<string> notes)
+    {
+        List<RtfRun> all = [.. runs];
+        var next = 0;
+        while (next < all.Count)
+        {
+            var (strikethrough, highlight) = (all[next].Style.Strikethrough, all[next].Style.Highlight);
+            var count = strikethrough || highlight
+                ? all.Skip(next).TakeWhile(r => r.Style.Strikethrough == strikethrough && r.Style.Highlight == highlight).Count()
+                : 1;
+            if (count == 1)
+            {
+                AppendRun(line, all[next++], comments, notes);
+                continue;
+            }
+
+            var inner = new StringBuilder();
+            foreach (var run in all.GetRange(next, count))
+            {
+                AppendRun(inner, run with { Style = run.Style with { Strikethrough = false, Highlight = false } }, comments, notes);
+            }
+
+            next += count;
+            var text = inner.ToString();
+            var core = text.Trim();
+            var mark = core.Length == 0 ? "" : (strikethrough ? Mark(core, '~') : "") + (highlight ? Mark(core, '=') : "");
+            line.Append(core.Length == 0 ? text : text.Replace(core, mark + core + string.Concat(mark.Reverse()), StringComparison.Ordinal));
+        }
+    }
 
     private static void AppendRun(
         StringBuilder line, RtfRun run, IReadOnlyDictionary<string, DocumentComment>? comments, List<string> notes)

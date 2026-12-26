@@ -6,4 +6,5 @@
   Scrivener's own save.
 - When the text itself contains `~~` or `==`, or starts or ends with that character, reading drops the mark, because it would be read back differently.
 - A pull turns highlights of another color yellow.
-- Not verified yet: how Scrivener shows the text the server writes (`docs/MANUAL-TEST.md`, stage 7, part 4, step 7).
+- Manual test of 1.0.0-rc.4 (stage 7, part 4, step 7): Scrivener shows both as expected. It found that a push split one mark around a link and the
+  text after it into two; fixed after that version.

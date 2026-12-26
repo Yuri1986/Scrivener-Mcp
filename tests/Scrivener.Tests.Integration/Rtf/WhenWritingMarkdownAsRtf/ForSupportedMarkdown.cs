@@ -16,6 +16,7 @@ public sealed class ForSupportedMarkdown : MarkdownRoundTripTestBase
     [Arguments("| a | b |\n\nnot a table")]
     [Arguments("**`bold code *x*`** and ``a`b``")]
     [Arguments("~~struck ż~~, ==marked== and par==t==ial, **~~==all==~~**")]
+    [Arguments("==[page](https://example.com/) with **bold** and `code`== and ~~==[a](https://example.com/) b==~~")]
     [Arguments("~~one~~~~==two==~~ ==`code`==")]
     [Arguments("| ~~a~~ | ==b== |\n| --- | --- |\n| ==c== | ~~d~~ |")]
     [Arguments("a == b, c == d, ~x~, ~~~x~~~, ===x===, ~~ x ~~ and ~~unclosed")]

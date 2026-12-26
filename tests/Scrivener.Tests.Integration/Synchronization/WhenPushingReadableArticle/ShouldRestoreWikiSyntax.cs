@@ -56,7 +56,7 @@ public sealed class ShouldRestoreWikiSyntax : ArticleViewTestBase
 
         Edit(id, text => text.Replace("daily", "~~daily~~ weekly", StringComparison.Ordinal));
 
-        await Assert.That(await Pushed(id)).IsEqualTo("Sails ~~with~~ ~~[[Borys|him]]~~ to ==[[Gród Żmijowy#Gate|the gród]]== ~~daily~~ weekly.\n");
+        await Assert.That(await Pushed(id)).IsEqualTo("Sails ~~with [[Borys|him]]~~ to ==[[Gród Żmijowy#Gate|the gród]]== ~~daily~~ weekly.\n");
     }
 
     [Test]
