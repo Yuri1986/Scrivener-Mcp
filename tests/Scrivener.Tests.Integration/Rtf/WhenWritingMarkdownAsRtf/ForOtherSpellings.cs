@@ -7,6 +7,7 @@ public sealed class ForOtherSpellings : MarkdownRoundTripTestBase
     [Arguments("__a__ _b_ \\_c\\_", "**a** *b* _c_")]
     [Arguments("**a *b* c** d", "**a** ***b*** **c** d")]
     [Arguments("***a** b*", "***a*** *b*")]
+    [Arguments("~~**a** b~~ ==*c*==", "**~~a~~** ~~b~~ *==c==*")]
     [Arguments("* a\n\n* b\n  more", "- a\n- b more")]
     [Arguments("- a\n\n1. b", "- a\n1. b")]
     [Arguments("~~~csharp\n# *not* a heading\n~~~\n# yes", "```\n# *not* a heading\n```\n\n# yes")]

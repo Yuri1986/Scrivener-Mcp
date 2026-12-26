@@ -1,5 +1,6 @@
 using Scrivener.Tests.Common.Project.Services;
 using Scrivener.Tests.Integration.Exchange;
+using Scrivener.Wiki.Synchronization.Models;
 
 namespace Scrivener.Tests.Integration.Synchronization.WhenPushingReadableArticle;
 
@@ -43,6 +44,19 @@ public sealed class ShouldRestoreWikiSyntax : ArticleViewTestBase
 
         Edit(id, text => text.Replace("[gród]", "[city]", StringComparison.Ordinal));
         await Assert.That(await Pushed(id)).Contains("| [[Borys\\|he]] | [[Gród Żmijowy#Gate\\|city]] |\n");
+    }
+
+    [Test]
+    public async Task OfStruckAndHighlightedText()
+    {
+        Write(Ala, "Sails ~~with [[Borys|him]]~~ to ==[[Gród Żmijowy#Gate|the gród]]== daily.\n");
+        var id = ImportAll().Ala;
+        await Assert.That(Read(id).PlainText).IsEqualTo("Sails with him to the gród daily.");
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, false));
+
+        Edit(id, text => text.Replace("daily", "~~daily~~ weekly", StringComparison.Ordinal));
+
+        await Assert.That(await Pushed(id)).IsEqualTo("Sails ~~with~~ ~~[[Borys|him]]~~ to ==[[Gród Żmijowy#Gate|the gród]]== ~~daily~~ weekly.\n");
     }
 
     [Test]

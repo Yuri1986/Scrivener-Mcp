@@ -166,8 +166,10 @@ Przykład Testowy.scriv/
 - **[V] Tables:** a row is `\trowd…\cellxN`, cells `\pard\plain \intbl\itap1{…}\cell`, and at the end a group with the definition repeated and `\row`.
   The last row has `\lastrow`. A table has no header row.
 - **[V] Image in the text:** `{\*\shppict{\pict{\*\nisusfilename …}\picwN\pichN\picwgoalN\pichgoalN\jpegblip <hex>}}`; the target dimensions are pixels × 15.
-- **[?] PNG image:** the server writes it the same way, with `\pngblip`. This follows the RTF specification but has not been checked in Scrivener.
-- **[?]** Highlighting and strikethrough did not occur.
+- **[V] PNG image:** the server writes it the same way, with `\pngblip`. Scrivener displays it and keeps it after its own save (2026-12-26).
+- **[V] Strikethrough** is `\strike\strikec0` in the group of the text, after `\b0\i0` (2026-12-26).
+- **[V] Highlight** is `\cb5\highlight5` in the same place, both with the number of the color in `\colortbl`. The yellow of the toolbar is
+  `\red255\green250\blue145`. A text color is `\cfN` (2026-12-26).
 
 ### 3.3. Links, comments, footnotes, annotations
 

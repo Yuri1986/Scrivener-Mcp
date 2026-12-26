@@ -64,7 +64,7 @@ it can change files directly, bypassing `WritePolicy`. So do not attach the proj
 only pages created this way. It refuses when the author has changed the page since the server's last write (unless `overwrite=true`), and always when
 the page has comments or footnotes.
 
-Supported: paragraphs, lists, tables, bold, italics, `http(s)` links, and also headings, quotes and code if the project has styles for them
+Supported: paragraphs, lists, tables, bold, italics, `~~strikethrough~~`, `==highlights==`, `http(s)` links, and also headings, quotes and code if the project has styles for them
 ("Heading 1", "Heading 2", "Block Quote", "Code Block" and "Code Span" by default). Every non-empty line is a separate paragraph. Other syntax, such as images,
 `[[links]]` and `###`, stays in the text literally. Wiki articles have more formatting: [docs/WIKI-FORMAT.md](docs/WIKI-FORMAT.md).
 

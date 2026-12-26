@@ -16,7 +16,7 @@ namespace Scrivener.Mcp.Tools.Services;
 public sealed class WritingTools
 {
     private const string Requirements = " Requires AllowWrites=true and the project closed in Scrivener. Can be undone with undo_last_change.";
-    private const string Markdown = "Markdown: paragraphs, headings # and ##, lists, quotes >, tables, code, **bold**, *italics* and http(s) links. " +
+    private const string Markdown = "Markdown: paragraphs, headings # and ##, lists, quotes >, tables, code, **bold**, *italics*, ~~strikethrough~~, ==highlight== and http(s) links. " +
         "Every line is a separate paragraph. Other syntax stays in the text literally";
     private const string DocumentDescription = "UUID, title or path in the binder";
 

@@ -123,6 +123,8 @@ On a copy of the test project and of the `wikilinks` wiki, with Scrivener closed
 5. In the wiki, add a table to any linked article and pull the change:
    `| Kto | Gdzie |`, `| --- | --- |`, `| [[Borys]] | [[Gród Żmijowy\|gród]] |`. Expected: a table with clickable links in the cells.
 6. In Scrivener change one word in another paragraph of these documents and close the project. Expected: the push preview shows only that word.
+7. In the wiki, add the paragraph `Was ~~struck out~~ and ==highlighted==.` to a linked article and pull the change. Expected: strikethrough and a yellow
+   background, without the characters. Then strike out another word in Scrivener and close the project. Expected: the push preview shows that word in `~~…~~`.
 
 ## Stage 7, part 5: images
 

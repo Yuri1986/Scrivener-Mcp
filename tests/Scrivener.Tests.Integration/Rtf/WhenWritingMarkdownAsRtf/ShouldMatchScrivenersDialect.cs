@@ -42,4 +42,20 @@ public sealed class ShouldMatchScrivenersDialect : MarkdownRoundTripTestBase
             return text[start..text.IndexOf(to, start, StringComparison.Ordinal)];
         }
     }
+
+    /// <summary>The codes and the color of the toolbar highlighter (docs/FORMAT.md, 3.2).</summary>
+    [Test]
+    [Arguments("{\\colortbl;\\red0\\green0\\blue0;}", "{\\colortbl;\\red0\\green0\\blue0;\\red255\\green250\\blue145;}", 2)]
+    [Arguments("{\\colortbl;\\red255\\green250\\blue145;\\red0\\green0\\blue0;}", "{\\colortbl;\\red255\\green250\\blue145;\\red0\\green0\\blue0;}", 1)]
+    [Arguments("", "{\\colortbl;\\red255\\green250\\blue145;}", 1)]
+    public async Task InStrikethroughAndHighlight(string colors, string expectedColors, int number)
+    {
+        var template = Encoding.Latin1.GetBytes("{\\rtf1\\ansi{\\fonttbl{\\f0\\fcharset238 A;}}" + colors + "\\f0\\fs24\\pard x}");
+
+        var rtf = Encoding.Latin1.GetString(TestParts.Writer.FromMarkdown("~~a~~ ==b==", template, Styles).Rtf);
+
+        await Assert.That(rtf).Contains(expectedColors);
+        await Assert.That(rtf).Contains(@"{\f0\fs24\b0\i0\strike\strikec0 a}");
+        await Assert.That(rtf).Contains($@"{{\f0\fs24\b0\i0\cb{number}\highlight{number} b}}");
+    }
 }

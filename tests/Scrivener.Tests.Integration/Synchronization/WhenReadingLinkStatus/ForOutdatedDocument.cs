@@ -31,6 +31,22 @@ public sealed class ForOutdatedDocument : ArticleViewTestBase
         await Assert.That(Status(id).IsOutdated).IsTrue();
     }
 
+    /// <summary>A document from a server version that did not know strikethrough and highlights.</summary>
+    [Test]
+    [Arguments("Was ~~old~~.")]
+    [Arguments("Is ==new==.")]
+    public async Task LiteralMarksAreSyncedButOutdated(string text)
+    {
+        Write(Ala, text + "\n");
+        var id = Import(Ala);
+        File.WriteAllBytes(Fixture.DataFile(id, "content.rtf"), TestParts.Writer.Append(null, null, [new PlainParagraph(text, false)]));
+        await Assert.That(Read(id).PlainText).IsEqualTo(text);
+
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, true));
+        Sync.Pull(Opened, Store, id, OtherSideChanges.Protect);
+        await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, false));
+    }
+
     /// <summary>A document from a server version that showed all syntax literally.</summary>
     [Test]
     public async Task LiteralDocumentIsSyncedButOutdated()

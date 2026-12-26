@@ -236,15 +236,15 @@ public sealed partial class ArticleView : IMarkdownView
 
             string Wrapped(Shown link)
             {
-                var marks = TextOf(link) == label ? "" : label[..label.TakeWhile(c => c == '*').Count()];
-                return marks + link.Source + marks;
+                var marks = TextOf(link) == label ? "" : OpeningMarks().Match(label).Value;
+                return marks + link.Source + string.Concat(marks.Reverse());
             }
         }
     }
 
     private static string TextOf(Shown link) => link.Text[1..link.Text.LastIndexOf("](", StringComparison.Ordinal)];
 
-    /// <summary>Text without bold and italics.</summary>
+    /// <summary>Text without bold, italics, strikethrough and highlights.</summary>
     private static string Plain(string text) => Marks().Replace(text, m => m.Groups["escaped"].Value);
 
     private static string Escape(string text) => Special().Replace(text, @"\$0");
@@ -287,8 +287,11 @@ public sealed partial class ArticleView : IMarkdownView
     [GeneratedRegex(@"\*{3}(?<text>[^*]+)\*{3}")]
     private static partial Regex BoldItalic();
 
-    [GeneratedRegex(@"\\(?<escaped>[\\`*_{}\[\]()#+.!>|~-])|\*")]
+    [GeneratedRegex(@"\\(?<escaped>[\\`*_{}\[\]()#+.!>|~-])|\*|~~|==")]
     private static partial Regex Marks();
+
+    [GeneratedRegex(@"^(?:\*|~~|==)*")]
+    private static partial Regex OpeningMarks();
 
     // Version 1.0.0-rc.1 and earlier wrote the Polish marker, which may still be in articles.
     [GeneratedRegex(@"!\[(?:image|obraz)\](?!\()")]
