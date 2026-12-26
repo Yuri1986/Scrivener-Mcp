@@ -18,7 +18,7 @@ public sealed class ShouldSurviveBothDirections : ArticleViewTestBase
             "", "", "plain ł", "with [[Borys]] and [[Borys|him]]", "**[[Borys]]** *[[Gród Żmijowy|gród]]*", "[Borys](Borys.md) [[Nobody]]", "# Heading ł [[Borys]]",
             "### Third", "##### *Fifth ą* [[Borys]]", "> [!note]", "> [!tip]+ Title ł [[Borys]]", "> quote", "- [ ] task", "* [X] [[Borys]]", "- item",
             "    - [ ] deeper ę", "1. [x] number", "```sql", "```", "~~~", "| [[Borys]] | x |", "|a|[[Borys\\|him]]|", "|:--|--:|", "| --- | --- |", "| --- |", "| too | many | cells ó |", "| 1 |", "with `code` and `` `x` ``", "<b>[[Borys]]</b>", "`[[Borys]]`", "%% [[Borys]] %%", "---", "☐ sign", "  indented ę [[Borys]]",
-            "<!--", "-->", "![[map.png]]", "with ![[map.png|20]] and ![m](../map.png)", "**![[map.png]]**", "- ![[map.png]]", "| ![[map.png\\|20]] | [[Borys]] |",
+            "<!--", "-->", "![[map.png]]", "with ![[map.png|20]] and ![m](../map.png)", "**![[map.png]]**", "- ![[map.png]]", "~~struck~~ and ==marked ł==", "~~[[Borys]]~~ ==**[[Borys|him]]**==", "### ~~Old~~ ==new==", "a == b ~~ c", "| ~~x~~ | ==[[Borys]]== |", "| ![[map.png\\|20]] | [[Borys]] |",
         ];
         var linked = new LinkedArticles(Opened, Store, TestParts.Merge);
         var comments = new Dictionary<string, DocumentComment>();

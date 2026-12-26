@@ -10,8 +10,9 @@ using Scrivener.Core.Text.Models;
 namespace Scrivener.Core.Text.Services;
 
 /// <summary>
-/// A subset of Markdown: paragraphs, headings, lists, quotes, code blocks, bold, italics and links. Every non-empty line is a separate
-/// paragraph, so that lines the author kept apart are not joined. Syntax outside the subset stays in the text literally.
+/// A subset of Markdown: paragraphs, headings, lists, quotes, code blocks, bold, italics, strikethrough, highlights and links. Every
+/// non-empty line is a separate paragraph, so that lines the author kept apart are not joined. Syntax outside the subset stays in the
+/// text literally.
 /// </summary>
 public sealed partial class MarkdownParser : IMarkdownParser
 {
@@ -325,6 +326,18 @@ public sealed partial class MarkdownParser : IMarkdownParser
                 Inline(text[(i + size)..close], style with { Bold = style.Bold || size >= 2, Italic = style.Italic || size != 2 }, runs, codeSpans);
                 i = close + size;
             }
+            else if (c is '~' or '=')
+            {
+                var length = RunLength(text, i);
+                if (FindPairClose(text, i, length) is not (> 0 and var close))
+                {
+                    Copy(i + length);
+                    continue;
+                }
+
+                Inline(text[(i + 2)..close], c == '~' ? style with { Strikethrough = true } : style with { Highlight = true }, runs, codeSpans);
+                i = close + 2;
+            }
             else
             {
                 Copy(i + 1);
@@ -360,6 +373,46 @@ public sealed partial class MarkdownParser : IMarkdownParser
         }
 
         return default;
+    }
+
+    /// <summary>Position where <c>~~</c> or <c>==</c> closes; -1 = these are ordinary characters.</summary>
+    private static int FindPairClose(string text, int start, int length)
+    {
+        var from = start + length;
+        if (length != 2 || from >= text.Length || char.IsWhiteSpace(text[from]))
+        {
+            return -1;
+        }
+
+        var i = from;
+        while (i < text.Length)
+        {
+            if (text[i] == '\\')
+            {
+                i += 2;
+            }
+            else if (text[i] == '`' && CodeEnd(text, i) is var code and > 0)
+            {
+                i = code;
+            }
+            else if (text[i] == text[start])
+            {
+                // Four characters close one fragment and open the next one.
+                var run = RunLength(text, i);
+                if (run is 2 or 4 && !char.IsWhiteSpace(text[i - 1]))
+                {
+                    return i;
+                }
+
+                i += run;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return -1;
     }
 
     private static int FindClose(string text, int from, char mark, int size)

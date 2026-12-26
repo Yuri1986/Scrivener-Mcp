@@ -22,6 +22,9 @@ public sealed partial class RtfWriter : IRtfWriter
         _markdown = markdown;
     }
 
+    // The color of Scrivener's own yellow highlighter.
+    private const string HighlightColor = "\\red255\\green250\\blue145;";
+
     private const string DefaultHeader =
         "{\\rtf1\\ansi\\ansicpg1252\\uc1\\deff0\n{\\fonttbl{\\f0\\fnil\\fcharset238\\fprq2 Calibri;}}\n" +
         "{\\colortbl;\\red0\\green0\\blue0;\\red255\\green255\\blue255;}\n\\paperw12240\\paperh15840\\margl1800\\margr1800\\margt1440\\margb1440\\f0\\fs24\\cf0\n";
@@ -65,7 +68,8 @@ public sealed partial class RtfWriter : IRtfWriter
             Header(headerSource is null ? null : Encoding.Latin1.GetString(headerSource)) ?? DefaultHeader, "{\\*\\listtable"), "{\\*\\listoverridetable");
         var size = FontSize().Match(header) is { Success: true } match ? int.Parse(match.ValueSpan[3..], CultureInfo.InvariantCulture) : 24;
         var tables = ListTables(blocks, size);
-        var spans = blocks.SelectMany(b => b.Runs.Concat(b.Cells.SelectMany(c => c))).Any(r => r.Style.Code);
+        List<RtfRun> inline = [.. blocks.SelectMany(b => b.Runs.Concat(b.Cells.SelectMany(c => c)))];
+        var spans = inline.Any(r => r.Style.Code);
         var codeFont = 0;
         if (spans || blocks.Any(b => b.Kind == BlockKind.Code))
         {
@@ -73,6 +77,12 @@ public sealed partial class RtfWriter : IRtfWriter
         }
 
         var border = Math.Min(3, Colors().Match(header).Value.Count(c => c == ';') - 1);
+        var highlight = 0;
+        if (inline.Any(r => r.Style.Highlight))
+        {
+            (header, highlight) = WithHighlightColor(header);
+        }
+
         var page = header.IndexOf("\\paperw", StringComparison.Ordinal);
         var text = new StringBuilder(tables.Length == 0 ? header : page < 0 ? header + tables : header.Insert(page, tables));
         var used = new List<string>();
@@ -155,7 +165,8 @@ public sealed partial class RtfWriter : IRtfWriter
                     (runFont, runSize, content) = (codeFont, span.FontSize ?? fontSize, $"<$Scr_Cs::{index}>{value}<!$Scr_Cs::{index}>");
                 }
 
-                var codes = $"\\f{runFont}\\fs{runSize}\\b{(bold || style.Bold ? 1 : 0)}\\i{(italic || style.Italic ? 1 : 0)} ";
+                var codes = $"\\f{runFont}\\fs{runSize}\\b{(bold || style.Bold ? 1 : 0)}\\i{(italic || style.Italic ? 1 : 0)}" +
+                    (style.Strikethrough ? "\\strike\\strikec0" : "") + (style.Highlight ? $"\\cb{highlight}\\highlight{highlight}" : "") + " ";
                 text.Append(style.Link is null
                     ? $"{{{codes}{Escape(content)}}}"
                     : $"{{\\field{{\\*\\fldinst HYPERLINK \"{Escape(style.Link)}\"}}{{\\fldrslt{codes}{Escape(content)}}}}}");
@@ -234,6 +245,22 @@ public sealed partial class RtfWriter : IRtfWriter
         var table = GroupEnd(header, header.IndexOf("{\\fonttbl", StringComparison.Ordinal));
         var number = 1 + FontNumber().Matches(header[..table]).Max(m => int.Parse(m.ValueSpan[3..], CultureInfo.InvariantCulture));
         return (header.Insert(table, $"{{\\f{number}\\fmodern\\fcharset238\\fprq2 {name};}}"), number);
+    }
+
+    /// <summary>Adds the highlight color to the color table, unless it is there. Also returns its number.</summary>
+    private static (string Header, int Number) WithHighlightColor(string header)
+    {
+        if (Colors().Match(header) is not { Success: true } table)
+        {
+            var fonts = GroupEnd(header, header.IndexOf("{\\fonttbl", StringComparison.Ordinal)) + 1;
+            return (header.Insert(fonts, $"\n{{\\colortbl;{HighlightColor}}}"), 1);
+        }
+
+        // The table starts with the default color, which has number 0 and no codes.
+        var known = table.Value.IndexOf(HighlightColor, StringComparison.Ordinal);
+        return known >= 0
+            ? (header, table.Value[..known].Count(c => c == ';'))
+            : (header.Insert(table.Index + table.Length - 1, HighlightColor), table.Value.Count(c => c == ';'));
     }
 
     private static string Picture(RtfImage image)

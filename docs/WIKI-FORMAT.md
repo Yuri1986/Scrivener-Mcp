@@ -70,12 +70,14 @@ Syntax that would be hard to read in Scrivener is shown differently in the docum
 | `> [!note] Title` | a quote with a bold title; without a title, the kind of the callout, e.g. "Note" |
 | heading of a level the project has no style for | a bold paragraph |
 | `- [ ]`, `- [x]` | an item with ☐ or ☑ |
+| `~~text~~`, `==text==` | strikethrough, highlighted text |
 
 - Push restores the notation of the article: character for character in an unchanged paragraph, and in a changed one together with the link anchor, the kind of callout,
   the heading level and the code language. A new link to a document that is linked to the wiki gets the syntax of the dialect.
 - New text in place of a callout title or a heading stays a title if all of it is bold. Without bold it becomes an ordinary paragraph.
 - An article imported later becomes a link target only after a refresh: `link_status` shows such documents as in sync
   with a look that can be refreshed, and `pull_from_wiki` refreshes them.
+- Markdown has one kind of highlight. The server writes it in yellow, so a pull turns highlights of another color yellow; a push does not touch the document.
 - Without the "Code Block" and "Code Span" styles in the project, code stays literal.
 - In a table, push changes only the edited rows and keeps the column alignment. A table without `|` at the start of its rows, or with a row
   longer than the header, stays as text. Several paragraphs in one cell are joined into one.
@@ -90,7 +92,7 @@ Syntax that would be hard to read in Scrivener is shown differently in the docum
 - An image inserted in Scrivener appears in the article as `![image]`, because the server does not write image files. While it is in the document,
   `pull_from_wiki` refuses to replace the content, even with `force=true`.
 
-Embedded notes, comments, highlights (`==…==`, `~~…~~`) and HTML stay in the document literally, as text.
+Embedded notes, comments and HTML stay in the document literally, as text.
 
 An internal Scrivener link to a document outside the wiki appears in the article as `[text](scrivlnk://UUID)`. It does not work outside Scrivener,
 but an import restores it without loss.

@@ -40,7 +40,7 @@ internal sealed class RtfReader
         }
     }
 
-    private record struct State(Destination Destination, bool Bold, bool Italic, int Font, int UnicodeSkip, Field? Field, bool InResult);
+    private record struct State(Destination Destination, bool Bold, bool Italic, bool Strikethrough, bool Highlight, int Font, int UnicodeSkip, Field? Field, bool InResult);
 
     private readonly Stack<State> _stack = new();
     private readonly Dictionary<int, int> _fontCodePages = [];
@@ -51,7 +51,7 @@ internal sealed class RtfReader
     private int _listLevel;
     private bool _inRow;
     private bool _isLastRow;
-    private State _state = new(Destination.Body, false, false, 0, 1, null, false);
+    private State _state = new(Destination.Body, false, false, false, false, 0, 1, null, false);
     private int _ansiCodePage = 1252;
     private int _toSkip;
     private bool _ignorable;
@@ -203,8 +203,14 @@ internal sealed class RtfReader
             case "i":
                 _state.Italic = on;
                 break;
+            case "strike":
+                _state.Strikethrough = on;
+                break;
+            case "highlight":
+                _state.Highlight = on;
+                break;
             case "plain":
-                _state.Bold = _state.Italic = false;
+                _state.Bold = _state.Italic = _state.Strikethrough = _state.Highlight = false;
                 break;
             case "f":
                 _state.Font = parameter ?? 0;
@@ -370,7 +376,11 @@ internal sealed class RtfReader
         else if (_state.Destination == Destination.Body)
         {
             var link = _state.InResult ? _state.Field?.Target : null;
-            _runs.Append(value, new RtfStyle(_state.Bold, _state.Italic, link, Annotation: false));
+            _runs.Append(value, new RtfStyle(_state.Bold, _state.Italic, link, Annotation: false)
+            {
+                Strikethrough = _state.Strikethrough,
+                Highlight = _state.Highlight,
+            });
         }
     }
 

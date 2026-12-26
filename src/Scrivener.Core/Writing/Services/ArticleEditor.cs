@@ -112,7 +112,7 @@ public sealed class ArticleEditor
             // Fewer images mean that their files are gone from the wiki, and a refresh would remove them from the document too.
             && better.ImageCount >= now.ImageCount && Look(now) != Look(better);
 
-        (string, int) Look(RtfDocument document) => (_markers.ToEnglish(document.ToMarkdown()), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code))));
+        (string, int) Look(RtfDocument document) => (_markers.ToEnglish(document.ToMarkdown()), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code || r.Style.Strikethrough || r.Style.Highlight))));
     }
 
     public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => _history.LastExchange(project, item.Id);

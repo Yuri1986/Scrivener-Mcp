@@ -217,7 +217,8 @@ public sealed partial class RtfDocument
         }
 
         var start = text.IndexOf(core, StringComparison.Ordinal);
-        var mark = (style.Bold ? "**" : "") + (style.Italic ? "*" : "");
+        var mark = (style.Bold ? "**" : "") + (style.Italic ? "*" : "")
+            + (style.Strikethrough ? Mark(core, '~') : "") + (style.Highlight ? Mark(core, '=') : "");
         var formatted = mark + (style.Code ? CodeSpan(core) : core.Replace("*", "\\*", StringComparison.Ordinal)) + new string([.. mark.Reverse()]);
         if (style.Annotation)
         {
@@ -239,6 +240,13 @@ public sealed partial class RtfDocument
 
         formatted = formatted.Replace(ImageCharacter.ToString(), ImageText, StringComparison.Ordinal);
         line.Append(text, 0, start).Append(formatted).Append(text, start + core.Length, text.Length - start - core.Length);
+    }
+
+    /// <summary>A pair of characters around the text; empty when the same characters in the text would make the pair ambiguous.</summary>
+    private static string Mark(string text, char mark)
+    {
+        var pair = new string(mark, 2);
+        return text[0] == mark || text[^1] == mark || text.Contains(pair, StringComparison.Ordinal) ? "" : pair;
     }
 
     private static string CodeSpan(string text)
