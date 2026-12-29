@@ -37,6 +37,8 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ProjectAccess>();
         services.AddSingleton<ICodePages, CodePages>();
         services.AddSingleton<IRtfDocumentReader, RtfDocumentReader>();
+        services.AddSingleton<IRtfStructure, RtfStructure>();
+        services.AddSingleton<IRtfTextEditor, RtfTextEditor>();
         services.AddSingleton<ITextStatistics, TextStatistics>();
         services.AddSingleton<IFileSystem, FileSystem>();
         services.AddSingleton<ISystemEnvironment, SystemEnvironment>();
@@ -88,6 +90,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<IArticleStates, ArticleStates>();
         services.AddSingleton<ProjectEditor>();
         services.AddSingleton<PageEditor>();
+        services.AddSingleton<ManuscriptEditor>();
         services.AddSingleton<ArticleEditor>();
         services.AddSingleton<WikiExchange>();
         services.AddSingleton<IArticleDifferences, ArticleDifferences>();

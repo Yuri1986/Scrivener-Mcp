@@ -10,4 +10,8 @@ public sealed record ServerStatus(
     IReadOnlyList<string> WikiWarnings,
     IReadOnlyList<ChangeSummary> RecentChanges,
     string? Update,
-    string? UpdateCheckError);
+    string? UpdateCheckError)
+{
+    /// <summary>Whether the text of the manuscript may be edited. Works only together with AllowWrites.</summary>
+    public bool AllowManuscriptEdits { get; init; }
+}

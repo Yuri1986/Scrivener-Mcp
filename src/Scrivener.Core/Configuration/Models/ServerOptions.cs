@@ -12,6 +12,11 @@ public sealed class ServerOptions
     /// <summary>Whether writes are allowed at all. Off by default.</summary>
     public bool AllowWrites { get; init; }
 
+    /// <summary>
+    /// Whether the text of the manuscript may be edited. Off by default, and works only together with <see cref="AllowWrites"/>.
+    /// </summary>
+    public bool AllowManuscriptEdits { get; init; }
+
     /// <summary>Title of the binder folder (outside Draft) for new pages from Claude.</summary>
     public string InboxFolderTitle { get; init; } = "Claude Folder";
 

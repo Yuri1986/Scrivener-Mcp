@@ -4,7 +4,7 @@ This document is the binding set of engineering rules for Claude Code in this re
 
 ## About the server
 
-Scrivener MCP is an MCP server (stdio, .NET 10) for Scrivener 3 projects on Windows. It reads a project, writes outside the manuscript, and exchanges articles with a wiki kept as Markdown files.
+Scrivener MCP is an MCP server (stdio, .NET 10) for Scrivener 3 projects on Windows. It reads a project, writes outside the manuscript, edits the text of the manuscript only when a separate setting allows it, and exchanges articles with a wiki kept as Markdown files.
 
 - **Behaviour:** `docs/spec.md`, and for the user `README.md`. Update both in the same change when behaviour changes.
 - **Building and testing:** `docs/testing.md`.
@@ -21,7 +21,7 @@ Everything in this repository and on GitHub is in English: code, comments, tool 
 
 These six rules come before every other rule in this document.
 
-1. **The Draft/Manuscript is untouchable.** The server never changes the content of documents in the Draft folder (recognised by the type of the binder item, not by its title). `WritePolicy` enforces this in code; every write operation goes through `WritePolicy`. Tests cover every refusal path.
+1. **The Draft/Manuscript is untouchable unless the author opens it.** Without `AllowManuscriptEdits=true` the server never changes the content of documents in the Draft folder (recognised by the type of the binder item, not by its title), also with `AllowWrites=true`. With both settings on, only `edit_manuscript` may change it, and only the text: formatting, links, comments, footnotes and images stay byte for byte, or the edit is refused (ADR 0016). `WritePolicy` enforces this in code; every write operation goes through `WritePolicy`. Tests cover every refusal path.
 2. **The wiki is the source of truth** for articles about the story world. `pull_from_wiki` is routine; `push_to_wiki` to an existing article requires `confirm=true` and shows a diff first. A conflict overwrites nothing.
 3. **Only synthetic content in the repository.** Never add files from the author's real project, wiki, backups, logs, change journal or state files, not even "temporarily" for debugging. The repo must be ready to be made public without a review of its history (see "Machine-agnostic code").
 4. **stdout belongs to the MCP protocol.** Logs go only to stderr and to a file (`%LOCALAPPDATA%\ScrivenerMcp\logs`). No `Console.WriteLine` in server code. Exception: `UpdateCommand`, that is the terminal commands, which finish before MCP starts.

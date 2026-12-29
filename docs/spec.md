@@ -13,12 +13,14 @@ When behaviour changes, this file and the README change in the same pull request
 
 ## Purpose and limits
 
-The server helps a novelist work with an MCP client such as Claude Desktop. It reads the whole project. It writes only
-supporting information: synopses, notes, metadata, and its own pages outside the manuscript. It exchanges articles
+The server helps a novelist work with an MCP client such as Claude Desktop. It reads the whole project. It writes
+supporting information: synopses, notes, metadata, and its own pages outside the manuscript. It edits the text of the
+manuscript only when a separate setting allows it. It exchanges articles
 about the story world with the wiki.
 
-1. **The manuscript is never changed.** No tool changes the content of a document in the Draft folder, which is
-   recognised by the type of the binder item, not by its title. `WritePolicy` refuses, whatever the tool.
+1. **The manuscript is changed only when the author allows it.** Without `AllowManuscriptEdits=true` no tool changes the
+   content of a document in the Draft folder, which is recognised by the type of the binder item, not by its title. With
+   it, only `edit_manuscript` does, and only the text. `WritePolicy` refuses everything else, whatever the tool.
 2. **The wiki is the source of truth** for articles. Pulling from it is routine; pushing to an existing article needs
    `confirm=true` after a preview. A conflict overwrites nothing.
 3. **No network and no API keys**, except the update from this repository's Releases, which is off by default.
@@ -33,6 +35,7 @@ Settings come from `appsettings.json` beside the exe, and each can be overridden
 | --- | --- | --- |
 | `ProjectRoots` | folders in which projects may be opened; nothing outside them is read | none |
 | `AllowWrites` | whether any writing tool may write | `false` |
+| `AllowManuscriptEdits` | whether `edit_manuscript` may change the text of the manuscript; needs `AllowWrites` too | `false` |
 | `InboxFolderTitle` | the binder folder for pages the server creates | `Claude Folder` |
 | `BackupDirectory` | backups and the change journal, per project; a full path outside the project and the wiki | under `%LOCALAPPDATA%\ScrivenerMcp\backups` |
 | `MaxResultChars` | the size of one page of a long result | `40000` |
@@ -59,7 +62,7 @@ A write happens only when all of these hold; otherwise the tool refuses and chan
 - `AllowWrites=true`;
 - the project is closed in Scrivener: while `Files\user.lock` exists the server refuses, also after a Scrivener
   crash. The server never deletes the lock;
-- the target passes `WritePolicy`: not in the Draft folder, and for `update_page` only a page the server created.
+- the target passes `WritePolicy`: not the content of a document in the Draft folder, except for `edit_manuscript`, and for `update_page` only a page the server created.
 
 Every write is one transaction: the change is prepared in memory, the files to be changed are backed up, written
 atomically and validated, and an entry goes to the change journal. If any step fails, the files are restored from the
@@ -69,6 +72,11 @@ backup. A write interrupted by the server stopping is rolled back before the nex
 - `undo_last_change` restores the files of the last change, and refuses when they are newer than the server's write.
 - `update_page` refuses when the author changed the page after the server's last write, unless `overwrite=true`, and
   always when the page has comments or footnotes.
+- `edit_manuscript` replaces a passage that occurs exactly once in a document of the Draft folder. It needs
+  `AllowManuscriptEdits=true` as well, and so does undoing it. Only the characters that differ change in the RTF file. It
+  is refused when anything but text would change, when all the text of a link, comment, footnote or annotation would go,
+  when the replaced words differ in formatting, and when list items, table rows or paragraphs of a different layout or
+  style would be added, removed or joined. The result is the changed paragraphs as Markdown, before and after.
 - Only new keywords are created automatically; labels, statuses and custom fields must exist.
 - Backups and the journal contain text from the project and are never deleted by the server.
 

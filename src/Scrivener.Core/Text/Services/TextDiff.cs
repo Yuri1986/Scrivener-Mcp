@@ -101,11 +101,10 @@ public sealed partial class TextDiff : ITextDiff
 
     private List<DiffPiece>? CompareWords(List<string> removed, List<string> added)
     {
-        string[] before = [.. Tokens().Matches(string.Join('\n', removed)).Select(m => m.Value)];
-        string[] after = [.. Tokens().Matches(string.Join('\n', added)).Select(m => m.Value)];
-        var pieces = Compare(before, after);
+        var pieces = CompareWords(string.Join('\n', removed), string.Join('\n', added));
         var common = 2.0 * pieces.Where(p => p.Kind == DiffKind.Same && !string.IsNullOrWhiteSpace(p.Text)).Sum(p => p.Text.Length);
-        var total = before.Concat(after).Where(t => !string.IsNullOrWhiteSpace(t)).Sum(t => t.Length);
+        // An unchanged piece is in both texts.
+        var total = common + pieces.Where(p => p.Kind != DiffKind.Same && !string.IsNullOrWhiteSpace(p.Text)).Sum(p => p.Text.Length);
         return total > 0 && common / total >= MinSimilarity ? Smooth(pieces) : null;
     }
 
@@ -164,6 +163,13 @@ public sealed partial class TextDiff : ITextDiff
                 output.Append(open).Append(text.Replace("\n", "¶", StringComparison.Ordinal)).Append(close);
             }
         }
+    }
+
+    public List<DiffPiece> CompareWords(string before, string after)
+    {
+        return Compare(Words(before), Words(after));
+
+        static string[] Words(string text) => [.. Tokens().Matches(text).Select(m => m.Value)];
     }
 
     /// <summary>Longest common subsequence, after cutting off the common beginning and end.</summary>

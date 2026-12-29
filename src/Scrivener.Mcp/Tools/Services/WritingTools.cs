@@ -25,20 +25,23 @@ public sealed class WritingTools
     private readonly ProjectEditor _editor;
     private readonly WikiReminder _reminder;
     private readonly PageEditor _pages;
+    private readonly ManuscriptEditor _manuscript;
 
-    public WritingTools(ProjectSession session, ProjectWriter writer, ProjectEditor editor, WikiReminder reminder, PageEditor pages)
+    public WritingTools(ProjectSession session, ProjectWriter writer, ProjectEditor editor, WikiReminder reminder, PageEditor pages, ManuscriptEditor manuscript)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(reminder);
         ArgumentNullException.ThrowIfNull(pages);
+        ArgumentNullException.ThrowIfNull(manuscript);
 
         _session = session;
         _writer = writer;
         _editor = editor;
         _reminder = reminder;
         _pages = pages;
+        _manuscript = manuscript;
     }
 
     [McpServerTool(Name = "set_synopsis", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -100,6 +103,17 @@ public sealed class WritingTools
         [Description("The whole new content. " + Markdown)] string content,
         [Description("true overwrites the author's changes; only with their consent")] bool overwrite = false) =>
         _session.Use(project => PageWriteResult.From(_pages.UpdatePage(project, document, content, overwrite ? AuthorChanges.Overwrite : AuthorChanges.Protect)));
+
+    [McpServerTool(Name = "edit_manuscript", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+    [Description("Replaces one passage in the text of a manuscript document (Draft folder). Only for changes the author asked for. Give the shortest passage " +
+        "that occurs once. Only the words that differ change; formatting, comments, footnotes, links and images stay, and new words look like the ones they replace. " +
+        "Refuses when that is not possible. The result shows the changed paragraphs as Markdown: check them. " +
+        "Requires AllowManuscriptEdits=true in addition to AllowWrites=true, and the project closed in Scrivener. Can be undone with undo_last_change.")]
+    public WriteResult EditManuscript(
+        [Description(DocumentDescription)] string document,
+        [Description("The passage exactly as in the text, without Markdown marks such as **, #, > or [^1]. A line break is a paragraph boundary")] string find,
+        [Description("The new passage, plain text: Markdown marks would stay in the text literally. Empty removes the passage")] string replace) =>
+        _session.Use(project => WriteResult.From(_manuscript.Edit(project, document, find, replace)));
 
     [McpServerTool(Name = "undo_last_change", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Undoes the last change this server wrote to the project. Does not undo the author's changes in Scrivener, and refuses " +

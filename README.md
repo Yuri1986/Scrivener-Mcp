@@ -2,11 +2,11 @@
 
 A local [MCP](https://modelcontextprotocol.io) server (stdio transport) for Scrivener 3 projects on Windows.
 It helps a novelist work with Claude Desktop: it reads the whole project, but writes only supporting information
-(synopses, notes, metadata, new pages outside the manuscript). It also exchanges articles about the story world
+(synopses, notes, metadata, new pages outside the manuscript) unless you also allow it to edit the text. It also exchanges articles about the story world
 with a local Markdown wiki.
 
-**The server never modifies the prose in the manuscript (the Draft/Manuscript folder).**
-This rule is enforced in code (`WritePolicy`), not just in the tool descriptions.
+**The server does not modify the prose in the manuscript (the Draft/Manuscript folder) unless you set `AllowManuscriptEdits` to `true`.**
+`AllowWrites` alone is not enough. This rule is enforced in code (`WritePolicy`), not just in the tool descriptions.
 
 The server uses no API keys and makes no network connections by default. The only exception is [updating](#updating) from GitHub.
 
@@ -30,6 +30,7 @@ The server uses no API keys and makes no network connections by default. The onl
 | `set_synopsis`, `append_note` | a new synopsis; a dated section appended to the notes |
 | `set_label`, `set_status`, `add_keywords`, `remove_keywords`, `set_custom_metadata` | metadata; only new keywords can be created automatically |
 | `create_page`, `update_page` | Markdown pages in "Claude Folder" (`InboxFolderTitle`), always outside the manuscript |
+| `edit_manuscript` | replaces one passage in the text of a manuscript document; works only with `AllowManuscriptEdits=true` ([details](#editing-the-manuscript)) |
 | `import_from_wiki`, `export_to_wiki`, `unlink` | a document from an article, a new article from a document outside the manuscript, removing a link |
 | `link_status` | state of the links: in sync, to pull, to push, conflict, broken |
 | `pull_from_wiki`, `push_to_wiki` | updating a linked pair; push shows a preview first, and a conflict overwrites nothing |
@@ -57,6 +58,26 @@ They contain text from the project. The server never deletes them.
 
 The write rules apply only when Claude uses this server's tools. If you give Claude access to the project folder,
 it can change files directly, bypassing `WritePolicy`. So do not attach the project folder to a conversation.
+
+### Editing the manuscript
+
+`edit_manuscript` is off by default. It needs **both** `"AllowWrites": true` and `"AllowManuscriptEdits": true`; a missing setting counts as `false`.
+It works only on documents in the Draft/Manuscript folder. The text of your other documents (Research, your own folders) is not edited by any tool,
+apart from the server's own pages and documents linked to the wiki.
+
+Claude gives a passage that occurs once in the document and its new wording. The server changes only the words that differ, directly in
+Scrivener's file, and leaves everything else as it was: fonts, bold and italics, styles, links, comments, footnotes, annotations, images and tables.
+New words look like the ones they replace. The result shows the changed paragraphs before and after.
+
+The server refuses instead of guessing when the change would:
+
+- remove an image, or all the text a link, comment, footnote or annotation is attached to;
+- replace in one go words with different formatting;
+- add or remove items of a list or rows of a table, or join paragraphs with a different layout or style.
+
+It cannot change formatting, and it cannot write into a document that has no text yet.
+`undo_last_change` works as for other changes, but also needs `AllowManuscriptEdits`, because it changes the text too.
+The server takes no snapshot in Scrivener; the previous version is in `BackupDirectory`.
 
 ### Pages and Markdown
 
@@ -87,6 +108,8 @@ has blocked the file, and it does not allow an exception for a single program.
 {
   "ProjectRoots": [ "C:\\Writing" ],
   "AllowWrites": false,
+  // true = Claude may also edit the text of the manuscript; works only together with "AllowWrites": true
+  "AllowManuscriptEdits": false,
   "InboxFolderTitle": "Claude Folder",
   "BackupDirectory": "C:\\WritingBackup\\ScrivenerMcp",
   "MaxResultChars": 40000,

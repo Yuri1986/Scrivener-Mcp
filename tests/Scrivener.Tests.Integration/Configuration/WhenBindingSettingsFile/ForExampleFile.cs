@@ -18,6 +18,7 @@ public sealed class ForExampleFile
 
         await Assert.That(options).IsNotNull();
         await Assert.That(options.AllowWrites).IsFalse();
+        await Assert.That(options.AllowManuscriptEdits).IsFalse();
         await Assert.That(options.CheckForUpdates).IsFalse();
         await Assert.That(options.UpdateChannel).IsEqualTo("stable");
         await Assert.That(options.ProjectRoots).IsEquivalentTo(["C:\\Writing"], CollectionOrdering.Matching);

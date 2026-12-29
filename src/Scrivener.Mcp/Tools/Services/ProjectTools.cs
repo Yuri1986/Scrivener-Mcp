@@ -83,7 +83,10 @@ public sealed class ProjectTools
             _wiki.Warnings(),
             _session.Current is { } opened ? [.. _history.History(opened).TakeLast(5).Select(ChangeSummary.From)] : [],
             _updates.Status,
-            _updates.Failure);
+            _updates.Failure)
+        {
+            AllowManuscriptEdits = o.AllowManuscriptEdits,
+        };
     });
 
     [McpServerTool(Name = "project_overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]

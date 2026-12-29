@@ -41,6 +41,10 @@ public static class TestParts
 
     public static IRtfWriter Writer { get; } = new RtfWriter(Markdown);
 
+    public static IRtfTextEditor TextEditor { get; } = new RtfTextEditor(new CodePages(), Rtf, Diff);
+
+    public static IRtfStructure Structure { get; } = new RtfStructure(new CodePages());
+
     public static IScrivenerXml Xml { get; } = new ScrivenerXml();
 
     public static IDocsChecksum Checksum { get; } = new DocsChecksum();

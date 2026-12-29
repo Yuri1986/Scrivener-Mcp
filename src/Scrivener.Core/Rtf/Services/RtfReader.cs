@@ -249,36 +249,12 @@ internal sealed class RtfReader
                 }
 
                 break;
-            case "line":
-                AppendChar('\n');
-                break;
             case "cell":
                 AppendChar('\t');
                 break;
             case "tab":
                 // In a table row a tab separates cells.
                 AppendChar(_inRow ? ' ' : '\t');
-                break;
-            case "emdash":
-                AppendChar('—');
-                break;
-            case "endash":
-                AppendChar('–');
-                break;
-            case "bullet":
-                AppendChar('•');
-                break;
-            case "lquote":
-                AppendChar('‘');
-                break;
-            case "rquote":
-                AppendChar('’');
-                break;
-            case "ldblquote":
-                AppendChar('“');
-                break;
-            case "rdblquote":
-                AppendChar('”');
                 break;
             case "field":
                 _state.Field = new Field();
@@ -311,11 +287,16 @@ internal sealed class RtfReader
             case "shppict":
                 // A starred group, but with an image inside. Its nonshppict counterpart is the same image a second time.
                 break;
-            case "colortbl" or "stylesheet" or "info" or "nonshppict" or "header" or "footer" or "listtable" or "listoverridetable":
-                _state.Destination = Destination.Skip;
-                break;
             default:
-                if (isIgnorable)
+                if (RtfVocabulary.Characters.TryGetValue(word, out var character))
+                {
+                    AppendChar(character);
+                }
+                else if (RtfVocabulary.SkippedGroups.Contains(word))
+                {
+                    _state.Destination = Destination.Skip;
+                }
+                else if (isIgnorable)
                 {
                     _state.Destination = Destination.Skip;
                 }
@@ -391,22 +372,5 @@ internal sealed class RtfReader
         _paragraphs.Add(new RtfParagraph(_runs.Build()) { ListMarker = marker.Length > 0 ? marker : null, ListLevel = _listLevel, IsRow = _inRow, IsLastRow = _inRow && _isLastRow });
     }
 
-    private int CodePageOf(int charset) => charset switch
-    {
-        0 => 1252,
-        128 => 932,
-        129 => 949,
-        134 => 936,
-        136 => 950,
-        161 => 1253,
-        162 => 1254,
-        163 => 1258,
-        177 => 1255,
-        178 => 1256,
-        186 => 1257,
-        204 => 1251,
-        222 => 874,
-        238 => 1250,
-        _ => _ansiCodePage,
-    };
+    private int CodePageOf(int charset) => RtfVocabulary.CodePages.GetValueOrDefault(charset, _ansiCodePage);
 }

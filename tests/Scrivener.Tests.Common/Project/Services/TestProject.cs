@@ -43,6 +43,10 @@ public sealed class TestProject : IDisposable
     public ServerOptions WritableOptions(string? wikiRoot = null) =>
         new() { ProjectRoots = [Root], AllowWrites = true, BackupDirectory = BackupDirectory, WikiRoot = wikiRoot };
 
+    /// <summary>Options that also allow editing the text of the manuscript.</summary>
+    public ServerOptions ManuscriptOptions() =>
+        new() { ProjectRoots = [Root], AllowWrites = true, AllowManuscriptEdits = true, BackupDirectory = BackupDirectory };
+
     /// <summary>
     /// Creates the data directory of every binder item. Scrivener creates one for an empty document too, but git does not
     /// store empty directories, so the integrity check would report them as missing.
