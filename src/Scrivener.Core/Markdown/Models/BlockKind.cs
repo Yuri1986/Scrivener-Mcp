@@ -1,4 +1,4 @@
-namespace Scrivener.Core.Text.Models;
+namespace Scrivener.Core.Markdown.Models;
 
 public enum BlockKind
 {

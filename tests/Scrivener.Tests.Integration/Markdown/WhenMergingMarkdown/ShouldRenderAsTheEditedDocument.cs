@@ -2,7 +2,7 @@ using Scrivener.Tests.Common.Composition.Services;
 
 using TUnit.Assertions.Enums;
 
-namespace Scrivener.Tests.Integration.Text.WhenMergingMarkdown;
+namespace Scrivener.Tests.Integration.Markdown.WhenMergingMarkdown;
 
 public sealed class ShouldRenderAsTheEditedDocument : MarkdownMergeTestBase
 {

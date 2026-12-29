@@ -1,6 +1,6 @@
 using Scrivener.Core.Rtf.Models;
 
-namespace Scrivener.Core.Text.Models;
+namespace Scrivener.Core.Markdown.Models;
 
 /// <summary>
 /// A Markdown paragraph. <c>Level</c> is the heading level from 1 or the list nesting from 0, <c>List</c> the number of the list

@@ -3,10 +3,10 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
+using Scrivener.Core.Markdown.Abstractions;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Abstractions;

@@ -1,6 +1,7 @@
+using Scrivener.Core.Markdown.Models;
 using Scrivener.Core.Rtf.Models;
 
-namespace Scrivener.Core.Rtf.Abstractions;
+namespace Scrivener.Core.Markdown.Abstractions;
 
 /// <summary>Creates RTF laid out like Scrivener's (docs/FORMAT.md, 3.2) and appends to existing RTF, keeping its content byte for byte.</summary>
 public interface IRtfWriter

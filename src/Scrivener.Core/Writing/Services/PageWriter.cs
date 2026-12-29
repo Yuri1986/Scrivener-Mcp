@@ -1,10 +1,9 @@
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Markdown.Abstractions;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 

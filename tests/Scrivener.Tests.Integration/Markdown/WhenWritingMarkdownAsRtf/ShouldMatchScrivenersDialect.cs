@@ -3,7 +3,7 @@ using System.Text;
 using Scrivener.Tests.Common.Composition.Services;
 using Scrivener.Tests.Common.Project.Services;
 
-namespace Scrivener.Tests.Integration.Rtf.WhenWritingMarkdownAsRtf;
+namespace Scrivener.Tests.Integration.Markdown.WhenWritingMarkdownAsRtf;
 
 public sealed class ShouldMatchScrivenersDialect : MarkdownRoundTripTestBase
 {

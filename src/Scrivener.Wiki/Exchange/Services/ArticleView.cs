@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Markdown.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 using Scrivener.Core.Text.Services;
 using Scrivener.Wiki.Dialects.Models;

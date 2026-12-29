@@ -2,7 +2,7 @@ using Scrivener.Core.Rtf.Models;
 using Scrivener.Tests.Common.Composition.Services;
 using Scrivener.Tests.Common.Project.Services;
 
-namespace Scrivener.Tests.Integration.Rtf;
+namespace Scrivener.Tests.Integration.Markdown;
 
 public abstract class MarkdownRoundTripTestBase : IDisposable
 {

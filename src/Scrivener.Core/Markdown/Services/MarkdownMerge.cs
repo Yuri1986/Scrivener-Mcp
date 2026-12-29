@@ -1,13 +1,15 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Markdown.Abstractions;
+using Scrivener.Core.Markdown.Models;
 using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
 
-namespace Scrivener.Core.Text.Services;
+namespace Scrivener.Core.Markdown.Services;
 
 /// <summary>
 /// Transfers document content to existing Markdown. Paragraphs that did not change in the document stay in the file character

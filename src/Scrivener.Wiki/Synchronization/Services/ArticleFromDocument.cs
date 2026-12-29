@@ -1,6 +1,6 @@
+using Scrivener.Core.Markdown.Abstractions;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Models;
 using Scrivener.Wiki.Synchronization.Models;

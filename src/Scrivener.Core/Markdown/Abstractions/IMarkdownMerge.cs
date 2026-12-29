@@ -1,6 +1,6 @@
 using Scrivener.Core.Rtf.Models;
 
-namespace Scrivener.Core.Text.Abstractions;
+namespace Scrivener.Core.Markdown.Abstractions;
 
 /// <summary>
 /// Transfers changes between a document and its Markdown source, so that paragraphs the author did not change keep their original Markdown.

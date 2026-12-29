@@ -1,7 +1,7 @@
 using Scrivener.Tests.Common.Composition.Services;
 using Scrivener.Tests.Common.Project.Services;
 
-namespace Scrivener.Tests.Integration.Text.WhenMergingMarkdown;
+namespace Scrivener.Tests.Integration.Markdown.WhenMergingMarkdown;
 
 public sealed class ForUnchangedText : MarkdownMergeTestBase
 {

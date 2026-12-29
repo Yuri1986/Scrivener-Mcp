@@ -1,6 +1,6 @@
 using Scrivener.Core.Rtf.Models;
 
-namespace Scrivener.Tests.Integration.Rtf.WhenWritingMarkdownAsRtf;
+namespace Scrivener.Tests.Integration.Markdown.WhenWritingMarkdownAsRtf;
 
 public sealed class ForProjectWithoutStyles : MarkdownRoundTripTestBase
 {

@@ -1,4 +1,4 @@
-namespace Scrivener.Tests.Integration.Text.WhenMergingMarkdown;
+namespace Scrivener.Tests.Integration.Markdown.WhenMergingMarkdown;
 
 public sealed class ForEditedText : MarkdownMergeTestBase
 {

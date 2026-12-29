@@ -2,6 +2,8 @@ using System.IO.Abstractions;
 
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Markdown.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;

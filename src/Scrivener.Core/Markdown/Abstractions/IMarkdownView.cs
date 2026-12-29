@@ -1,4 +1,4 @@
-namespace Scrivener.Core.Text.Abstractions;
+namespace Scrivener.Core.Markdown.Abstractions;
 
 /// <summary>
 /// The difference between the text in the file and what the document shows, e.g. a wiki link shown as an internal link.

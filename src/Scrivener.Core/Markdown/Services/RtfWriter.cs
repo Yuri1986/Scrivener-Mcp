@@ -2,13 +2,14 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.Markdown.Abstractions;
+using Scrivener.Core.Markdown.Models;
 using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
 
-namespace Scrivener.Core.Rtf.Services;
+namespace Scrivener.Core.Markdown.Services;
 
 /// <summary>Creates RTF laid out like Scrivener's (docs/FORMAT.md, 3.2) and appends to existing RTF, keeping its content byte for byte.</summary>
 public sealed partial class RtfWriter : IRtfWriter

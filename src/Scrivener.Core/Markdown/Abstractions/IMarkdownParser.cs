@@ -1,7 +1,7 @@
+using Scrivener.Core.Markdown.Models;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Models;
 
-namespace Scrivener.Core.Text.Abstractions;
+namespace Scrivener.Core.Markdown.Abstractions;
 
 /// <summary>Parser of the subset of Markdown the server writes to documents.</summary>
 public interface IMarkdownParser

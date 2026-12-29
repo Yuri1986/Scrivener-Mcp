@@ -1,4 +1,4 @@
-namespace Scrivener.Core.Rtf.Models;
+namespace Scrivener.Core.Markdown.Models;
 
 /// <summary>A document made from Markdown.</summary>
 /// <param name="Rtf">The document's content.</param>
