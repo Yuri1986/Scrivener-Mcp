@@ -47,7 +47,7 @@ Corner cases that now follow the one rule of their fact (no other behaviour chan
 
 ## 3. Layers and interfaces
 
-- F-04, decided by the author: the code that writes a wiki file stays in `Scrivener.Core`. The rule in `CLAUDE.md` changes and a new ADR
+- F-04, decided by the author: the code that writes a wiki file stays in `Scrivener.Core`. The rule in `CLAUDE.md` changes and ADR 0017
   says that Core knows the wiki file its write transaction covers.
 - F-09: waits for the author's choice between removing the interfaces nobody substitutes and keeping them as an approved exception.
 
