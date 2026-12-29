@@ -8,6 +8,9 @@ namespace Scrivener.Core.Rtf.Models;
 /// </summary>
 internal sealed partial class RtfTextView
 {
+    /// <summary>What stands between two paragraphs, as a regular expression: line feeds with the spaces and tabs around them.</summary>
+    public const string Gaps = @"(?:[^\S\n]*\n)+[^\S\n]*";
+
     public RtfTextView(RtfTextMap map)
     {
         Map = map;
@@ -53,9 +56,6 @@ internal sealed partial class RtfTextView
     /// <summary>What a new paragraph starts with, so that it looks like the others: the most common gap between the paragraphs of the document.</summary>
     public string Gap { get; }
 
-    /// <summary>Puts a text given from outside into the same form.</summary>
-    public static string Normalize(string text) => GapPattern().Replace(text.ReplaceLineEndings("\n"), "\n");
-
-    [GeneratedRegex(@"(?:[^\S\n]*\n)+[^\S\n]*")]
+    [GeneratedRegex(Gaps)]
     private static partial Regex GapPattern();
 }

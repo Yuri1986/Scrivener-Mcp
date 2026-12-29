@@ -1,21 +1,26 @@
-using System.Xml;
 using System.Xml.Linq;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 
-
 namespace Scrivener.Core.Project.Services;
 
 /// <summary>Parser of the <c>.scrivx</c> file (docs/FORMAT.md, 2).</summary>
 public sealed class ScrivxParser : IScrivxParser
 {
+    private readonly IXmlLoader _loader;
+
+    public ScrivxParser(IXmlLoader loader)
+    {
+        ArgumentNullException.ThrowIfNull(loader);
+
+        _loader = loader;
+    }
+
     public ScrivxContent Parse(byte[] xml)
     {
-        using var stream = new MemoryStream(xml);
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-        var root = XDocument.Load(reader).Root;
+        var root = _loader.Load(xml).Root;
         return root?.Name != "ScrivenerProject" || root.Element("Binder") is not { } binder
             ? throw new ScrivenerException("The .scrivx file has no ScrivenerProject/Binder element. Is this really a Scrivener 3 project?")
             : new ScrivxContent(

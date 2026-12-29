@@ -1,7 +1,6 @@
-using System.Globalization;
-using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
 
 namespace Scrivener.Core.Rtf.Services;
@@ -16,8 +15,16 @@ internal sealed class RtfPatchPlanner
     private sealed record Place(string Text, RtfUnit Beside, int Position);
 
     private readonly RtfTextView _view;
+    private readonly IRtfEncoder _encoder;
 
-    public RtfPatchPlanner(RtfTextView view) => _view = view;
+    public RtfPatchPlanner(RtfTextView view, IRtfEncoder encoder)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        ArgumentNullException.ThrowIfNull(encoder);
+
+        _view = view;
+        _encoder = encoder;
+    }
 
     public IEnumerable<RtfPatch> Plan(RtfHunk hunk)
     {
@@ -163,22 +170,7 @@ internal sealed class RtfPatchPlanner
             ? unit
             : null;
 
-    private string Encode(string text, int unicodeSkip)
-    {
-        var fallback = unicodeSkip == 0 ? " " : string.Concat(Enumerable.Repeat("\\'3F", unicodeSkip));
-        var code = new StringBuilder();
-        foreach (var c in text.Replace("\n", _view.Gap, StringComparison.Ordinal))
-        {
-            _ = c switch
-            {
-                '\n' => code.Append("\\par "),
-                '\t' => code.Append("\\tab "),
-                '\\' or '{' or '}' => code.Append('\\').Append(c),
-                < '\u007F' => code.Append(c),
-                _ => code.Append(CultureInfo.InvariantCulture, $"\\u{(int)c}{fallback}"),
-            };
-        }
-
-        return code.ToString();
-    }
+    /// <summary>The source of new text. A line feed becomes a paragraph break that looks like the other ones of the document.</summary>
+    private string Encode(string text, int unicodeSkip) =>
+        string.Join("\\par ", text.Replace("\n", _view.Gap, StringComparison.Ordinal).Split('\n').Select(line => _encoder.Encode(line, unicodeSkip)));
 }

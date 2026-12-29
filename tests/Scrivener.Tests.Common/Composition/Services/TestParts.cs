@@ -39,13 +39,17 @@ public static class TestParts
 
     public static ITextDiff Diff { get; } = new TextDiff();
 
-    public static IRtfWriter Writer { get; } = new RtfWriter(Markdown);
+    public static IRtfEncoder Encoder { get; } = new RtfEncoder();
 
-    public static IRtfTextEditor TextEditor { get; } = new RtfTextEditor(new CodePages(), Rtf, Diff);
+    public static IRtfWriter Writer { get; } = new RtfWriter(Markdown, Encoder);
+
+    public static IRtfTextEditor TextEditor { get; } = new RtfTextEditor(new CodePages(), Rtf, Diff, Encoder);
 
     public static IRtfStructure Structure { get; } = new RtfStructure(new CodePages());
 
-    public static IScrivenerXml Xml { get; } = new ScrivenerXml();
+    public static IXmlLoader XmlLoader { get; } = new XmlLoader();
+
+    public static IScrivenerXml Xml { get; } = new ScrivenerXml(XmlLoader);
 
     public static IDocsChecksum Checksum { get; } = new DocsChecksum();
 
@@ -76,8 +80,7 @@ public static class TestParts
 
     private static ProjectLoader CreateLoader()
     {
-        var xml = new XmlLoader();
         var comments = new CommentsParser(Rtf);
-        return new ProjectLoader(new ScrivxParser(), new SnapshotIndexParser(xml, comments), Rtf, comments, xml, Files, new ThreadPause(), FileSystem, Names, Ids);
+        return new ProjectLoader(new ScrivxParser(XmlLoader), new SnapshotIndexParser(XmlLoader, comments), Rtf, comments, XmlLoader, Files, new ThreadPause(), FileSystem, Names, Ids);
     }
 }

@@ -9,6 +9,9 @@ public interface IWikiPaths
     /// <summary>Whether two normalized paths name the same article. Case does not count, as on the disk the wiki lies on.</summary>
     bool Same(string a, string b);
 
+    /// <summary>Whether the path has the extension of an article.</summary>
+    bool IsArticle(string path);
+
     bool IsImage(string path);
 
     /// <summary>The normalized path of a file to create. A name Windows does not allow is refused.</summary>

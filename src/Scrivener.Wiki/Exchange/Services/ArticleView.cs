@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
+using Scrivener.Core.IO.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Models;
 using Scrivener.Core.Text.Services;
 using Scrivener.Wiki.Dialects.Models;
 
@@ -134,7 +136,7 @@ public sealed partial class ArticleView : IMarkdownView
 
         // Size in pixels, e.g. ![[map.png|300]] or ![caption|300x200](map.png).
         var size = ImageSize().Match(image.Text) is { Success: true } match ? "?" + match.Groups["width"].Value : "";
-        return $"![](scrivimg://{Uri.EscapeDataString(file)}{size})";
+        return $"![]({MarkdownGrammar.ImageScheme}{Uri.EscapeDataString(file)}{size})";
     }
 
     private string ShowLine(string line)
@@ -170,7 +172,7 @@ public sealed partial class ArticleView : IMarkdownView
     {
         // The article name alone, without the folder, is more readable than the link target.
         var text = link.Text == link.Target ? Escape(NameOf(link.Target)) : link.Text;
-        return text.Trim().Length > 0 && _linked.Document(link, _path) is { } id ? new Shown(source, $"[{text}](scrivlnk://{id})", id) : null;
+        return text.Trim().Length > 0 && _linked.Document(link, _path) is { } id ? new Shown(source, $"[{text}]({MarkdownGrammar.DocumentScheme}{id})", id) : null;
     }
 
     private List<Shown> Links(string? markdown)
@@ -198,7 +200,7 @@ public sealed partial class ArticleView : IMarkdownView
     /// </summary>
     private string RestoreLinks(string text, string? original)
     {
-        if (!text.Contains("(scrivlnk://", StringComparison.Ordinal))
+        if (!text.Contains("(" + MarkdownGrammar.DocumentScheme, StringComparison.Ordinal))
         {
             return text;
         }
@@ -253,7 +255,7 @@ public sealed partial class ArticleView : IMarkdownView
     private static string NameOf(string target)
     {
         var name = target[(target.LastIndexOf('/') + 1)..];
-        return name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? name[..^3] : name;
+        return name.EndsWith(WikiPaths.Extension, StringComparison.OrdinalIgnoreCase) ? name[..^WikiPaths.Extension.Length] : name;
     }
 
     /// <summary>Text without the bold markers; <c>null</c> when only a part is bold.</summary>
@@ -270,16 +272,16 @@ public sealed partial class ArticleView : IMarkdownView
     [GeneratedRegex(@"^\s*>\s*(?<mark>\[!(?<kind>[^\[\]\s][^\[\]]*)\][+-]?)(?:\s+(?<title>.*))?$")]
     private static partial Regex Callout();
 
-    [GeneratedRegex(@"^(?<indent>\s*)(?<marks>#{1,6})[ \t]+(?<text>.+?)(?:[ \t]+#+)?\s*$")]
+    [GeneratedRegex(@"^(?<indent>\s*)" + MarkdownGrammar.Heading + @"\s*$")]
     private static partial Regex Heading();
 
-    [GeneratedRegex(@"^(?<marker>\s*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[(?<box>[ xX])\](?=\s)")]
+    [GeneratedRegex(@"^(?<marker>\s*" + MarkdownGrammar.ListMarker + @")\[(?<box>[ xX])\](?=\s)")]
     private static partial Regex Task();
 
-    [GeneratedRegex(@"^(?<marker>\s*(?:[-*+]|\d{1,9}[.)])[ \t]+)(?<box>[☐☑])(?=\s)")]
+    [GeneratedRegex(@"^(?<marker>\s*" + MarkdownGrammar.ListMarker + @")(?<box>[☐☑])(?=\s)")]
     private static partial Regex ShownTask();
 
-    [GeneratedRegex(@"\[(?<text>[^\[\]]+)\]\(scrivlnk://(?<id>[^\s()]+)\)")]
+    [GeneratedRegex(@"\[(?<text>[^\[\]]+)\]\(" + MarkdownGrammar.DocumentScheme + @"(?<id>[^\s()]+)\)")]
     private static partial Regex InternalLink();
 
     [GeneratedRegex(@"\[\*\*(?<text>[^\[\]*]+)\*\*\]\((?<url>[^\s()]+)\)")]

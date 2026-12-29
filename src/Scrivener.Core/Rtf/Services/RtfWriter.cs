@@ -14,12 +14,15 @@ namespace Scrivener.Core.Rtf.Services;
 public sealed partial class RtfWriter : IRtfWriter
 {
     private readonly IMarkdownParser _markdown;
+    private readonly IRtfEncoder _encoder;
 
-    public RtfWriter(IMarkdownParser markdown)
+    public RtfWriter(IMarkdownParser markdown, IRtfEncoder encoder)
     {
         ArgumentNullException.ThrowIfNull(markdown);
+        ArgumentNullException.ThrowIfNull(encoder);
 
         _markdown = markdown;
+        _encoder = encoder;
     }
 
     // The color of Scrivener's own yellow highlighter.
@@ -154,7 +157,7 @@ public sealed partial class RtfWriter : IRtfWriter
                 if (style.Image is { } key)
                 {
                     var image = images?.Invoke(key);
-                    text.Insert(text.Length, image is null ? $"{{\\f{font}\\fs{fontSize} {Escape($"![](scrivimg://{key})")}}}" : Picture(image), value.Length);
+                    text.Insert(text.Length, image is null ? $"{{\\f{font}\\fs{fontSize} {Escape($"![]({MarkdownGrammar.ImageScheme}{key})")}}}" : Picture(image), value.Length);
                     continue;
                 }
 
@@ -305,32 +308,8 @@ public sealed partial class RtfWriter : IRtfWriter
         return end > 0 && rtf!.StartsWith("{\\rtf", StringComparison.Ordinal) && rtf.Contains("{\\f0", StringComparison.Ordinal) ? rtf[..end] : null;
     }
 
-    private static string Escape(string text)
-    {
-        var result = new StringBuilder();
-        foreach (var c in text)
-        {
-            switch (c)
-            {
-                case '\\' or '{' or '}':
-                    result.Append('\\').Append(c);
-                    break;
-                case '\t':
-                    result.Append("\\tab ");
-                    break;
-                case < ' ':
-                    break;
-                case < '\u007F':
-                    result.Append(c);
-                    break;
-                default:
-                    result.Append(CultureInfo.InvariantCulture, $"\\u{(int)c}\\'3F");
-                    break;
-            }
-        }
-
-        return result.ToString();
-    }
+    /// <summary>The files this server writes declare <c>\\uc1</c>, as Scrivener's do.</summary>
+    private string Escape(string text) => _encoder.Encode(text, 1);
 
     [GeneratedRegex(@"\\fs\d+(?=[^{}]*\z)")]
     private static partial Regex FontSize();

@@ -494,17 +494,17 @@ public sealed partial class MarkdownParser : IMarkdownParser
     [GeneratedRegex(@"^([-*_])(\s*\1){2,}$")]
     private static partial Regex Rule();
 
-    [GeneratedRegex(@"^(?<indent>[ \t]*)(?:[-*+]|(?<number>\d{1,9})[.)])[ \t]+(?<text>.+)$")]
+    [GeneratedRegex(@"^(?<indent>[ \t]*)" + MarkdownGrammar.ListMarker + "(?<text>.+)$")]
     private static partial Regex ListItem();
 
-    [GeneratedRegex(@"^(?<marks>#{1,6})[ \t]+(?<text>.+?)(?:[ \t]+#+)?$")]
+    [GeneratedRegex("^" + MarkdownGrammar.Heading + "$")]
     private static partial Regex Heading();
 
     // The server gives this address to an image whose file it has already found.
-    [GeneratedRegex(@"\G!\[\]\(scrivimg://(?<key>[^\s()]+)\)")]
+    [GeneratedRegex(@"\G!\[\]\(" + MarkdownGrammar.ImageScheme + @"(?<key>[^\s()]+)\)")]
     private static partial Regex Image();
 
     // A relative address does not work as a link in Scrivener, so it stays text.
-    [GeneratedRegex(@"\G\[(?<text>[^\[\]]+)\]\((?<url>(?:https?://|mailto:|scrivlnk://)(?:[^\s()""\\{}]|\([^\s()""\\{}]*\))+)\)")]
+    [GeneratedRegex(@"\G\[(?<text>[^\[\]]+)\]\((?<url>(?:https?://|mailto:|" + MarkdownGrammar.DocumentScheme + @")(?:[^\s()""\\{}]|\([^\s()""\\{}]*\))+)\)")]
     private static partial Regex Link();
 }

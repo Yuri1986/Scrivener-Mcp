@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Xml;
 using System.Xml.Linq;
 
 namespace Scrivener.Core.Rtf.Models;
@@ -39,12 +38,12 @@ public sealed partial class StyleSheet
         };
 
     /// <summary>Styles written in a way the server does not understand are skipped.</summary>
-    public static StyleSheet Parse(byte[] xml)
+    public static StyleSheet Parse(XDocument xml)
     {
-        using var stream = new MemoryStream(xml);
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+        ArgumentNullException.ThrowIfNull(xml);
+
         var result = new Dictionary<string, TextStyle>(StringComparer.OrdinalIgnoreCase);
-        foreach (var style in XDocument.Load(reader).Root?.Elements("Style") ?? [])
+        foreach (var style in xml.Root?.Elements("Style") ?? [])
         {
             var id = (string?)style.Attribute("ID");
             var format = Format().Match((string?)style.Element("Format") ?? "");

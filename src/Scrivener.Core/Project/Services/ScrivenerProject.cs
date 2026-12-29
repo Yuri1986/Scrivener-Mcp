@@ -134,7 +134,7 @@ public sealed class ScrivenerProject
 
     /// <summary>Project styles; an empty set when the file does not exist.</summary>
     public StyleSheet Styles =>
-        _files.Read(Path.Combine(DirectoryPath, "Files", "styles.xml"), StyleSheet.Parse, "styles.xml") ?? StyleSheet.Empty;
+        _files.Read(Path.Combine(DirectoryPath, "Files", "styles.xml"), b => StyleSheet.Parse(_xml.Load(b)), "styles.xml") ?? StyleSheet.Empty;
 
     public RtfDocument ReadContent(BinderItem item) => Cached(item, "content.rtf", b =>
     {

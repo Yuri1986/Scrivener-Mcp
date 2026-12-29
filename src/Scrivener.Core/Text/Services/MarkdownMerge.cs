@@ -93,7 +93,7 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
                     && (isChanged || previousChanged) && last.Text.StartsWith('|') && text.StartsWith('|');
                 output.Append(sourceIndex > 0 && previousSource == sourceIndex - 1 && !mayFormTable
                     ? markdown[source[previousSource].End..source[sourceIndex].Start]
-                    : MarkdownLine.Separator(last, line).Replace("\n", newLine, StringComparison.Ordinal));
+                    : last.SeparatorBefore(line).Replace("\n", newLine, StringComparison.Ordinal));
             }
 
             output.Append(text);
@@ -241,6 +241,6 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
     [GeneratedRegex(@"\r\n|[\r\n\f\u0085\u2028\u2029]")]
     private static partial Regex LineEnd();
 
-    [GeneratedRegex(@"\A[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]+")]
+    [GeneratedRegex(@"\A[ \t]*" + MarkdownGrammar.ListMarker)]
     private static partial Regex ListMarker();
 }

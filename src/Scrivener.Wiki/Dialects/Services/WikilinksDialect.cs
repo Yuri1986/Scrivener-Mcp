@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 
 using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.IO.Services;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
 
@@ -35,7 +36,7 @@ public sealed partial class WikilinksDialect : IWikiDialect
     public string ReplaceLinks(string body, Func<WikiLink, string, string?> replace)
     {
         var masked = _mask.Mask(body);
-        return _replacer.Replace(body, Matches(masked).Concat(MarkdownDialect.Matches(masked)), replace);
+        return _replacer.Replace(body, Matches(masked).Concat(_markdown.Matches(masked)), replace);
     }
 
     public string ReplaceImages(string body, Func<WikiLink, string, string?> replace)
@@ -55,7 +56,7 @@ public sealed partial class WikilinksDialect : IWikiDialect
     /// <summary>The name alone if it leads to this article, otherwise the whole path.</summary>
     public string Write(string target, string text, string fromPath, IReadOnlyList<string> articles)
     {
-        var path = target[..^".md".Length];
+        var path = target[..^WikiPaths.Extension.Length];
         var name = path[(path.LastIndexOf('/') + 1)..];
         var shortest = Resolve(new WikiLink(name, name), fromPath, articles) == target ? name : path;
         return shortest == text ? $"[[{shortest}]]" : $"[[{shortest}|{text}]]";
@@ -77,7 +78,7 @@ public sealed partial class WikilinksDialect : IWikiDialect
     public string? Resolve(WikiLink link, string fromPath, IReadOnlyList<string> articles)
     {
         var target = link.Target.TrimStart('/');
-        var suffix = target.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? target : target + ".md";
+        var suffix = _paths.IsArticle(target) ? target : target + WikiPaths.Extension;
         return BySuffix(suffix, articles) ?? _markdown.Resolve(link, fromPath, articles);
     }
 
