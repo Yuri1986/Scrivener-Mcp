@@ -1,7 +1,7 @@
 # 0016 — Editing the text of the manuscript behind its own setting
 
 - Date: 2026-12-29
-- Status: the setting was decided by the author (2026-12-29); how the edit works is proposed in the pull request
+- Status: the setting was decided by the author (2026-12-29); how the edit works was merged at the author's request the same day, before the manual test (`docs/MANUAL-TEST.md`, stage 8)
 
 ## Context
 
@@ -26,5 +26,6 @@ Until now the server never changed the content of a document in the Draft folder
 ## Consequences
 
 - Formatting cannot be changed, and an empty document cannot be filled.
+- The policy's own check proves that every byte that is not text is the same before and after. It does not check where in the document the text changed or how many paragraphs there are; only the editor keeps those. A bug in the editor could therefore put text in the wrong place, but could not touch formatting, links, comments, footnotes or images.
 - Some edits have to be made in parts, or in Scrivener: across a footnote anchor, in the structure of a list or a table.
 - An older version of the server does not know the journal entries of these edits and skips them, so its `undo_last_change` would look at an earlier change. It still refuses when the files are newer than that change.

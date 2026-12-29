@@ -22,7 +22,7 @@ public sealed class FaultyWriter : IFileWriter
     public void Write(string path, byte[] content)
     {
         _count++;
-        if (_count == _failingWrite && _fault == WriteFault.WritesWrongContent)
+        if ((_count == _failingWrite && _fault == WriteFault.WritesWrongContent) || (_count >= _failingWrite && _fault == WriteFault.KeepsWritingWrongContent))
         {
             _inner.Write(path, [.. content, 0]);
             return;

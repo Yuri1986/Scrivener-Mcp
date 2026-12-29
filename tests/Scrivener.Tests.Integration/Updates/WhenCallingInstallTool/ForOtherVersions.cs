@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Options;
 
-using ModelContextProtocol;
-
+using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Mcp.Tools.Services;
 
@@ -20,7 +19,7 @@ public sealed class ForOtherVersions : UpdateTestBase
         GitHub.Add("1.2.0-rc.1").Add("0.9.0").Add("1.0.0").Add("1.1.0");
         var tool = new UpdateTools(CreateUpdater(), Options.Create(new ServerOptions()));
 
-        await Assert.That((await Assert.ThrowsAsync<McpException>(() => tool.InstallUpdate(version, Token)))!.Message).Contains(expected);
+        await Assert.That((await Assert.ThrowsAsync<ScrivenerException>(() => tool.InstallUpdate(version, Token)))!.Message).Contains(expected);
         await Assert.That(File.ReadAllText(Exe)).IsEqualTo("1.0.0");
 
         await Assert.That(await tool.InstallUpdate("1.1.0", Token)).Contains("Installed");

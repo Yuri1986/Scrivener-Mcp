@@ -9,6 +9,7 @@ using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -26,8 +27,11 @@ public sealed partial class WritePolicy
     private readonly IFrontMatter _frontMatter;
     private readonly IWikiPaths _wikiPaths;
     private readonly IRtfStructure _structure;
+    private readonly IDocsChecksum _checksum;
 
-    public WritePolicy(ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths, IRtfStructure structure)
+    public WritePolicy(
+        ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths, IRtfStructure structure,
+        IDocsChecksum checksum)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);
@@ -35,7 +39,9 @@ public sealed partial class WritePolicy
         ArgumentNullException.ThrowIfNull(frontMatter);
         ArgumentNullException.ThrowIfNull(wikiPaths);
         ArgumentNullException.ThrowIfNull(structure);
+        ArgumentNullException.ThrowIfNull(checksum);
 
+        _checksum = checksum;
         _options = options;
         _access = access;
         _rtf = rtf;
@@ -104,10 +110,24 @@ public sealed partial class WritePolicy
             {
                 DemandArticle(operation, documentId, change, after);
             }
-            else if (change.Path != DocsChecksum.Path)
+            else if (change.Path == DocsChecksum.Path)
+            {
+                DemandChecksums(change, changes);
+            }
+            else
             {
                 DemandDocumentFile(operation, change, before, after, isServerPage);
             }
+        }
+    }
+
+    /// <summary>The checksum file follows from the other changes. It is never created, deleted or given any other content.</summary>
+    private void DemandChecksums(FileChange change, IReadOnlyList<FileChange> changes)
+    {
+        if (change.Before is null || change.After is null
+            || !_checksum.Update(change.Before, changes.Where(c => c.Path != DocsChecksum.Path)).AsSpan().SequenceEqual(change.After))
+        {
+            throw Denied($"the file {DocsChecksum.Path} may only get the checksums of the files this change writes");
         }
     }
 

@@ -34,7 +34,7 @@ internal sealed class RtfPatchPlanner
             return cuts;
         }
 
-        var place = removed.Exists(u => u.IsWord) ? InPlaceOf([.. removed.Where(u => u.IsWord)], hunk.Added) : Between(hunk);
+        var place = removed.Exists(u => u.IsWord) ? InPlaceOf(removed, hunk.Added) : Between(hunk);
         return cuts.Prepend(new RtfPatch(place.Position, place.Position, Encode(place.Text, place.Beside.UnicodeSkip)));
     }
 
@@ -96,12 +96,13 @@ internal sealed class RtfPatchPlanner
         }
     }
 
-    private Place InPlaceOf(List<RtfUnit> words, string added)
+    private Place InPlaceOf(List<RtfUnit> removed, string added)
     {
+        List<RtfUnit> words = [.. removed.Where(u => u.IsWord)];
         var first = words[0];
         return !words.TrueForAll(u => u.Format.SequenceEqual(first.Format) && (u.Link, u.Annotation) == (first.Link, first.Annotation))
             ? throw new ScrivenerException(
-                $"The words “{string.Concat(words.Select(u => u.Value))}” have more than one formatting or are only partly a link, comment or footnote, " +
+                $"The words “{string.Concat(removed.Select(u => u.Value)).ReplaceLineEndings(" ")}” have more than one formatting or are only partly a link, comment or footnote, " +
                 "so it is unclear what the new words should look like. Replace them in smaller parts.")
             : IsSplittable(added, first)
                 ? new Place(added, first, first.Start)

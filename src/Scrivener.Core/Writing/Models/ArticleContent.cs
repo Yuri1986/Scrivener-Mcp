@@ -9,7 +9,7 @@ namespace Scrivener.Core.Writing.Models;
 /// <param name="Summary">Synopsis.</param>
 /// <param name="Tags">Keywords; unknown ones are created in the project.</param>
 /// <param name="Base">Article without the <c>scrivener:</c> block.</param>
-/// <param name="Content">Article file with the link written in it.</param>
+/// <param name="File">Article file: as read, and with the link written in it.</param>
 /// <param name="Images">Images that <paramref name="Shown"/> refers to.</param>
-public sealed record ArticleContent(string WikiPath, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string Base, byte[] Content,
+public sealed record ArticleContent(string WikiPath, string Body, string Shown, string Summary, IReadOnlyList<string> Tags, string Base, ArticleFile File,
     Func<string, RtfImage?>? Images = null);

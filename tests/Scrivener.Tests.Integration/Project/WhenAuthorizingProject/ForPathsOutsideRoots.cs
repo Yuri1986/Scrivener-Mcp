@@ -16,7 +16,7 @@ public sealed class ForPathsOutsideRoots : ProjectAccessTestBase
         await Assert.That(access.Authorize(Fixture.DirectoryPath)).IsEqualTo(Fixture.DirectoryPath);
         Assert.Throws<ScrivenerException>(() => access.Authorize(Path.Combine(Fixture.Root, "..", "other.scriv")));
         Assert.Throws<ScrivenerException>(() => access.Authorize(Fixture.Root + "-neighbor ą"));
-        Assert.Throws<ScrivenerException>(() => new ProjectAccess(new ServerOptions(), new FakeProcessDetector(false), TestParts.Guard, TestParts.FileSystem).Authorize(Fixture.DirectoryPath));
+        Assert.Throws<ScrivenerException>(() => new ProjectAccess(new ServerOptions(), new FakeProcessDetector(false), TestParts.Guard, TestParts.Files, TestParts.FileSystem).Authorize(Fixture.DirectoryPath));
     }
 
     [Test]
@@ -25,7 +25,7 @@ public sealed class ForPathsOutsideRoots : ProjectAccessTestBase
         Skip.When(OperatingSystem.IsWindows(), "Creating links on Windows requires privileges.");
         var root = Directory.CreateDirectory(Path.Combine(Fixture.Root, "allowed")).FullName;
         Directory.CreateSymbolicLink(Path.Combine(root, "link.scriv"), Fixture.DirectoryPath);
-        var access = new ProjectAccess(new ServerOptions { ProjectRoots = [root] }, new FakeProcessDetector(false), TestParts.Guard, TestParts.FileSystem);
+        var access = new ProjectAccess(new ServerOptions { ProjectRoots = [root] }, new FakeProcessDetector(false), TestParts.Guard, TestParts.Files, TestParts.FileSystem);
 
         Assert.Throws<ScrivenerException>(() => access.Authorize(Path.Combine(root, "link.scriv")));
         await Assert.That(access.FindProjects()).IsEmpty();

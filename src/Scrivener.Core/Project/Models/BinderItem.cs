@@ -34,8 +34,11 @@ public sealed class BinderItem
     /// <summary>The top-level item that contains this item.</summary>
     public BinderItem Root => Parent?.Root ?? this;
 
-    /// <summary>Whether the item belongs to the manuscript. The type of the root decides, never the title.</summary>
-    public bool IsInDraft => Root.Type == BinderItemTypes.Draft;
+    /// <summary>
+    /// Whether the item belongs to the manuscript. The type decides, never the title: the item or anything above it is a Draft folder.
+    /// Scrivener keeps that folder at the top level; one found deeper, in a damaged binder, protects what is in it just the same.
+    /// </summary>
+    public bool IsInDraft => Type == BinderItemTypes.Draft || Parent is { IsInDraft: true };
 
     /// <summary>Whether the content is text; <c>false</c> for imported files such as Image or PDF.</summary>
     public bool HasReadableText =>

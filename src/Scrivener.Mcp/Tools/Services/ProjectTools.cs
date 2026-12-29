@@ -31,10 +31,9 @@ public sealed class ProjectTools
     private readonly IUpdateStatus _updates;
     private readonly IPager _pager;
     private readonly ITextStatistics _statistics;
-    private readonly IToolGuard _guard;
     private readonly ChangeHistory _history;
 
-    public ProjectTools(ProjectSession session, ProjectAccess access, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager, ITextStatistics statistics, IToolGuard guard, ChangeHistory history)
+    public ProjectTools(ProjectSession session, ProjectAccess access, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options, IUpdateStatus updates, IPager pager, ITextStatistics statistics, ChangeHistory history)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);
@@ -44,7 +43,6 @@ public sealed class ProjectTools
         ArgumentNullException.ThrowIfNull(updates);
         ArgumentNullException.ThrowIfNull(pager);
         ArgumentNullException.ThrowIfNull(statistics);
-        ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(history);
 
         _session = session;
@@ -55,22 +53,21 @@ public sealed class ProjectTools
         _updates = updates;
         _pager = pager;
         _statistics = statistics;
-        _guard = guard;
         _history = history;
     }
 
     [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Finds Scrivener projects (.scriv) in the configured ProjectRoots directories.")]
-    public IReadOnlyList<string> FindProjects() => _guard.Run(_access.FindProjects);
+    public IReadOnlyList<string> FindProjects() => _access.FindProjects();
 
     [McpServerTool(Name = "open_project", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Selects the project to work on. Changes saved in Scrivener then show up by themselves, without opening it again.")]
     public ProjectInfo OpenProject([Description("Full path of the .scriv folder")] string path) =>
-        _guard.Run(() => Describe(_session.Open(path)));
+        Describe(_session.Open(path));
 
     [McpServerTool(Name = "server_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Server status: the current project, whether it is open in Scrivener, whether writes are enabled, directories, version and recent changes.")]
-    public ServerStatus GetServerStatus() => _guard.Run(() =>
+    public ServerStatus GetServerStatus()
     {
         var o = _options.Value;
         return new ServerStatus(
@@ -87,7 +84,7 @@ public sealed class ProjectTools
         {
             AllowManuscriptEdits = o.AllowManuscriptEdits,
         };
-    });
+    }
 
     [McpServerTool(Name = "project_overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Project overview: the structure with the word count, label, status, synopsis and first sentence of each document. Without the trash.")]
@@ -176,6 +173,11 @@ public sealed class ProjectTools
             _ => "closed",
         },
         project.Items().Count(),
-        _access.GetWarnings(project.DirectoryPath),
+        [.. _access.GetWarnings(project.DirectoryPath), .. UnfinishedChange(project)],
         _reminder.Pending(project));
+
+    private IEnumerable<string> UnfinishedChange(ScrivenerProject project) => !_history.HasUnfinishedChange(project)
+        ? []
+        : ["The server's last write to this project was interrupted, so the project may hold a part of it. The next write by the server first returns " +
+            "the project to the state from before that write. Tell the author not to edit the project in Scrivener until then."];
 }

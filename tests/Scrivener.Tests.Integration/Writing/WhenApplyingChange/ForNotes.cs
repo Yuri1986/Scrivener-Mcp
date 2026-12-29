@@ -12,7 +12,7 @@ public sealed class ForNotes : ProjectWriterTestBase
     {
         var path = Data(TestProject.Scene1, "notes.rtf");
         await AssertDenied("appended to", () => Writer().Apply(Fixture.Open(), Request(WriteOperation.AppendNote), p => p.Write(path, Rtf)));
-        await AssertDenied("", () => Writer().Apply(Fixture.Open(), Request(WriteOperation.AppendNote), p => p.Write(path, null)));
+        await AssertDenied("appended to", () => Writer().Apply(Fixture.Open(), Request(WriteOperation.AppendNote), p => p.Write(path, null)));
 
         var old = Fixture.Open().ReadNotes(Fixture.Open().Find(TestProject.Scene1)).PlainText;
         Writer().Apply(Fixture.Open(), Request(WriteOperation.AppendNote), p =>

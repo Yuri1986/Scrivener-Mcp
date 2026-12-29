@@ -1,3 +1,4 @@
+using Scrivener.Core.Common.Exceptions;
 using Scrivener.Mcp.Hosting.Services;
 
 namespace Scrivener.Tests.Unit.Hosting.WhenPagingText;
@@ -20,6 +21,6 @@ public sealed class ShouldReturnTheWholeText
         }
 
         await Assert.That(string.Concat(pages)).IsEqualTo(source);
-        Assert.Throws<ArgumentException>(() => new Pager().Page(source, 999, 300));
+        Assert.Throws<ScrivenerException>(() => new Pager().Page(source, 999, 300));
     }
 }

@@ -33,14 +33,19 @@ public abstract class ProjectWriterTestBase : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    protected ProjectWriter Writer(IFileWriter? io = null, bool allowWrites = true, bool running = false, string? backups = null)
+    protected ProjectWriter Writer(IFileWriter? io = null, bool allowWrites = true, bool running = false, string? backups = null, IDurableFiles? records = null)
     {
         var options = new ServerOptions { ProjectRoots = [Fixture.Root], AllowWrites = allowWrites, BackupDirectory = backups ?? Backups };
-        return new TestServices(options, io, new FakeProcessDetector(running)).Get<ProjectWriter>();
+        return new TestServices(options, io, new FakeProcessDetector(running), records: records).Get<ProjectWriter>();
     }
 
-    protected IReadOnlyList<ChangeEntry> History() =>
-        new TestServices(new ServerOptions { ProjectRoots = [Fixture.Root], AllowWrites = true, BackupDirectory = Backups }).Get<ChangeHistory>().History(Fixture.Open());
+    protected IReadOnlyList<ChangeEntry> History() => Changes().History(Fixture.Open());
+
+    protected ChangeHistory Changes() =>
+        new TestServices(new ServerOptions { ProjectRoots = [Fixture.Root], AllowWrites = true, BackupDirectory = Backups }).Get<ChangeHistory>();
+
+    /// <summary>The backup folders of single changes; none before the first write.</summary>
+    protected string[] ChangeFolders() => !Directory.Exists(Backups) ? [] : [.. Directory.GetDirectories(Backups).SelectMany(Directory.GetDirectories)];
 
     protected static ChangeRequest Request(WriteOperation operation, string id = TestProject.Scene1) =>
         new("test", operation, id, "document", "field", "before", "after ąę");

@@ -47,5 +47,5 @@ public sealed class ForWords : RtfEditingTestBase
     [Arguments(@"{one }{\fs36 two}")]
     [Arguments(@"{one }{\super two}")]
     public async Task WordsWithDifferentFormatting_AreNotReplacedTogether(string body) =>
-        await Assert.That(Refusal(body, "one two", "three")).Contains("more than one formatting");
+        await Assert.That(Refusal(body, "one two", "three")).Contains("The words “one two” have more than one formatting");
 }

@@ -18,13 +18,26 @@ public sealed class ChangeStore
 
     private readonly string _directory;
     private readonly IChangeFiles _files;
+    private readonly ISharedFileReader _shared;
+    private readonly IDurableFiles _durable;
 
     private readonly IFileSystem _fileSystem;
 
-    internal ChangeStore(string root, string projectName, string identifier, IChangeFiles files, ISharedFileReader shared, IFileSystem fileSystem)
+    internal ChangeStore(
+        string root, string projectName, string identifier, IChangeFiles files, ISharedFileReader shared, IDurableFiles durable, IFileSystem fileSystem)
     {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(projectName);
+        ArgumentNullException.ThrowIfNull(identifier);
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(shared);
+        ArgumentNullException.ThrowIfNull(durable);
+        ArgumentNullException.ThrowIfNull(fileSystem);
+
         _fileSystem = fileSystem;
         _files = files;
+        _shared = shared;
+        _durable = durable;
         // The identifier comes from a file, so before it becomes part of a path it must prove to be a GUID.
         var key = Guid.TryParseExact(identifier, "D", out var guid)
             ? guid.ToString("D")[..8]
@@ -32,7 +45,7 @@ public sealed class ChangeStore
         // Renaming a project must not cut it off from its history.
         _directory = (_fileSystem.Directory.Exists(root) ? _fileSystem.Directory.EnumerateDirectories(root, $"*-{key}").Order(StringComparer.Ordinal).FirstOrDefault() : null)
             ?? Path.Combine(root, $"{projectName}-{key}");
-        Journal = new ChangeJournal(Path.Combine(_directory, "changelog.jsonl"), shared, fileSystem);
+        Journal = new ChangeJournal(Path.Combine(_directory, "changelog.jsonl"), shared, durable, fileSystem);
     }
 
     internal ChangeJournal Journal { get; }
@@ -70,11 +83,12 @@ public sealed class ChangeStore
             {
                 var file = InBackup(target, path);
                 _fileSystem.Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                WriteDurable(file, content);
+                _durable.Create(file, content);
             }
         }
 
-        WriteDurable(Path.Combine(target, PendingFile), JsonSerializer.SerializeToUtf8Bytes(entry, ChangeJournal.Json));
+        // The mark comes last: once it is there, the backup is complete, and nothing has reached the project yet.
+        _durable.Create(Path.Combine(target, PendingFile), JsonSerializer.SerializeToUtf8Bytes(entry, ChangeJournal.Json));
     }
 
     public byte[]? ReadBackup(ChangeEntry entry, ChangedFile file)
@@ -90,26 +104,51 @@ public sealed class ChangeStore
             : throw new ScrivenerException($"The backup of {file.Path} in {BackupPath(entry.Backup)} is damaged or missing.");
     }
 
-    public IReadOnlyList<ChangeEntry> Pending() => [.. _fileSystem.Directory.EnumerateDirectories(_directory)
-        .Select(d => Path.Combine(d, PendingFile)).Where(_fileSystem.File.Exists).Order(StringComparer.Ordinal)
-        .Select(f => JsonSerializer.Deserialize<ChangeEntry>(_fileSystem.File.ReadAllBytes(f), ChangeJournal.Json)).OfType<ChangeEntry>()];
+    /// <summary>Changes that started and were not settled. A mark that cannot be read stops the server, because it cannot tell what that change did.</summary>
+    public IReadOnlyList<ChangeEntry> Pending() => [.. PendingFiles().Select(f => ReadPending(f) ?? throw new ScrivenerException(
+        $"The record of an unfinished change cannot be read: {f}. The server cannot tell whether that change reached the project, so writing is on hold. " +
+        $"Compare the project with the files in that folder, then delete the file {PendingFile} there."))];
+
+    /// <summary>Whether a change of this project started and was neither finished nor rolled back, so the project may hold a part of it.</summary>
+    public bool HasUnfinished(string projectDirectory)
+    {
+        var journal = Journal.Read();
+        return PendingFiles().Select(ReadPending).Any(e =>
+            e is null || (ProjectAccess.SamePath(e.Project, projectDirectory) && !journal.Any(written => written.Id == e.Id)));
+    }
 
     public void Complete(ChangeEntry entry) => _fileSystem.File.Move(
         Path.Combine(BackupPath(entry.Backup), PendingFile), Path.Combine(BackupPath(entry.Backup), CompletedFile), overwrite: true);
 
     /// <summary>Deletes the backup of a change that is not in the project. The project is then byte for byte the same as in the backup.</summary>
-    public void Discard(ChangeEntry entry) => _fileSystem.Directory.Delete(BackupPath(entry.Backup), recursive: true);
+    public void Discard(ChangeEntry entry)
+    {
+        if (_fileSystem.Directory.Exists(BackupPath(entry.Backup)))
+        {
+            _fileSystem.Directory.Delete(BackupPath(entry.Backup), recursive: true);
+        }
+    }
+
+    private IEnumerable<string> PendingFiles() => !_fileSystem.Directory.Exists(_directory)
+        ? []
+        : _fileSystem.Directory.EnumerateDirectories(_directory).Select(d => Path.Combine(d, PendingFile)).Where(_fileSystem.File.Exists).Order(StringComparer.Ordinal);
+
+    /// <summary>The change a mark describes; <c>null</c> when the mark is empty, cut short or not a change.</summary>
+    private ChangeEntry? ReadPending(string path)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ChangeEntry>(_shared.ReadAllBytes(path), ChangeJournal.Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Wiki files are backed up in the <c>wiki</c> subdirectory, because a colon cannot be part of a name.</summary>
     private static string InBackup(string backup, string path) => Path.Combine(
         [backup, .. (path.StartsWith(WikiPaths.Prefix, StringComparison.Ordinal) ? $"wiki/{path[WikiPaths.Prefix.Length..]}" : path).Split('/')]);
-
-    private static void WriteDurable(string path, byte[] content)
-    {
-        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        stream.Write(content);
-        stream.Flush(flushToDisk: true);
-    }
 
     /// <summary>Changes of one project, from the oldest. One backup directory may hold the journal of a project that was moved.</summary>
     public IReadOnlyList<ChangeEntry> History(string projectDirectory) =>

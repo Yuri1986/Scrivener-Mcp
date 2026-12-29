@@ -6,5 +6,5 @@ namespace Scrivener.Tests.Integration.Project;
 
 public abstract class ProjectAccessTestBase : ProjectTestBase
 {
-    protected ProjectAccess Access(bool running = false) => new(Fixture.Options, new FakeProcessDetector(running), TestParts.Guard, TestParts.FileSystem);
+    protected ProjectAccess Access(bool running = false) => new(Fixture.Options, new FakeProcessDetector(running), TestParts.Guard, TestParts.Files, TestParts.FileSystem);
 }

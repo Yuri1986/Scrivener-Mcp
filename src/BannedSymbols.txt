@@ -21,6 +21,45 @@ M:System.Environment.GetEnvironmentVariables;Use ISystemEnvironment so the code 
 M:System.Environment.GetEnvironmentVariables(System.EnvironmentVariableTarget);Use ISystemEnvironment so the code can be tested
 M:System.Threading.Thread.Sleep(System.Int32);Use IPause so the code can be tested
 M:System.Threading.Thread.Sleep(System.TimeSpan);Use IPause so the code can be tested
-M:System.Console.WriteLine;stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
-M:System.Console.WriteLine(System.String);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.OpenStandardOutput;stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.OpenStandardOutput(System.Int32);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.SetOut(System.IO.TextWriter);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Boolean);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Char);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Char[]);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Double);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Decimal);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Single);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Int32);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.UInt32);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Int64);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.UInt64);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Object);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
 M:System.Console.Write(System.String);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.ReadOnlySpan{System.Char});stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.String,System.Object);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.String,System.Object[]);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.String,System.ReadOnlySpan{System.Object});stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.String,System.Object,System.Object);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.Char[],System.Int32,System.Int32);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.Write(System.String,System.Object,System.Object,System.Object);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine;stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Boolean);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Char);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Char[]);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Decimal);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Double);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Single);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Int32);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.UInt32);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Int64);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.UInt64);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Object);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.String);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.ReadOnlySpan{System.Char});stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.String,System.Object);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.String,System.Object[]);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.String,System.ReadOnlySpan{System.Object});stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.Char[],System.Int32,System.Int32);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.String,System.Object,System.Object);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger
+M:System.Console.WriteLine(System.String,System.Object,System.Object,System.Object);stdout belongs to the MCP protocol (CLAUDE.md, rule 4); log through ILogger

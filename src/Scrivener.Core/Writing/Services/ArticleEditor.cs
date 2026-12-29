@@ -77,25 +77,25 @@ public sealed class ArticleEditor
                 plan.Write($"Files/Data/{article.DocumentId}/synopsis.txt", Encoding.UTF8.GetBytes(synopsis));
             }
 
-            plan.Write(WikiPaths.Prefix + article.WikiPath, article.Content);
+            WriteFile(plan, article.WikiPath, article.File);
         });
         return new PageResult(article.DocumentId, path, entry, created) { CreatedKeywords = [.. names.Where(n => !known.Any(k => _text.Same(k.Title, n)))] };
     }
 
     /// <summary>Writes a new wiki article made from a document, and the link in the project.</summary>
-    public ChangeEntry? ExportArticle(ScrivenerProject project, BinderItem item, string wikiPath, byte[] content, string article)
+    public ChangeEntry? ExportArticle(ScrivenerProject project, BinderItem item, string wikiPath, ArticleFile file, string article)
     {
         var state = _states.Current(project, item, wikiPath, article);
-        return EditLink(project, item, "export_to_wiki", WriteOperation.ExportToWiki, wikiPath, wikiPath, content, state);
+        return EditLink(project, item, "export_to_wiki", WriteOperation.ExportToWiki, wikiPath, wikiPath, file, state);
     }
 
     /// <summary>Removes the link to the wiki. The content stays on both sides.</summary>
     /// <param name="project">Project.</param>
     /// <param name="item">Linked document.</param>
     /// <param name="wikiPath">Article path.</param>
-    /// <param name="content">Article without the link; <c>null</c> = do not change it.</param>
-    public ChangeEntry? Unlink(ScrivenerProject project, BinderItem item, string wikiPath, byte[]? content) =>
-        EditLink(project, item, "unlink", WriteOperation.UnlinkFromWiki, null, wikiPath, content, null);
+    /// <param name="file">Article without the link; <c>null</c> = do not change it.</param>
+    public ChangeEntry? Unlink(ScrivenerProject project, BinderItem item, string wikiPath, ArticleFile? file) =>
+        EditLink(project, item, "unlink", WriteOperation.UnlinkFromWiki, null, wikiPath, file, null);
 
     /// <summary>Whether writing the article again would improve the look of the document, e.g. because new link targets have appeared.</summary>
     public bool IsOutdated(ScrivenerProject project, BinderItem item, string shown)
@@ -161,19 +161,19 @@ public sealed class ArticleEditor
                 plan.Write(item.DataFile("synopsis.txt"), state.Synopsis.Length == 0 ? null : Encoding.UTF8.GetBytes(state.Synopsis));
             }
 
-            plan.Write(WikiPaths.Prefix + article.WikiPath, article.Content);
+            WriteFile(plan, article.WikiPath, article.File);
         });
         return new PageResult(item.Id, item.Path, entry, []) { CreatedKeywords = created };
     }
 
     /// <summary>Writes changes from a document to an existing article. The project does not change.</summary>
-    public ChangeEntry? PushArticle(ScrivenerProject project, BinderItem item, string wikiPath, string before, string after, byte[] content) => _plans.Write(
+    public ChangeEntry? PushArticle(ScrivenerProject project, BinderItem item, string wikiPath, string before, string after, ArticleFile file) => _plans.Write(
         project,
         new ChangeRequest("push_to_wiki", WriteOperation.PushToWiki, item.Id, item.Path, "wiki article", before, after, _states.Current(project, item, wikiPath, after)),
-        plan => plan.Write(WikiPaths.Prefix + wikiPath, content));
+        plan => WriteFile(plan, wikiPath, file));
 
     private ChangeEntry? EditLink(
-        ScrivenerProject project, BinderItem item, string tool, WriteOperation operation, string? link, string wikiPath, byte[]? content, WikiState? state)
+        ScrivenerProject project, BinderItem item, string tool, WriteOperation operation, string? link, string wikiPath, ArticleFile? file, WikiState? state)
     {
         var request = new ChangeRequest(
             tool, operation, item.Id, item.Path, "wiki link", project.Definitions.WikiPath(item) ?? "", link ?? "", state);
@@ -184,11 +184,25 @@ public sealed class ArticleEditor
             SetWikiPath(project, editor, item.Id, link);
             editor.Touch(item.Id, _clock.GetLocalNow());
             plan.Write(scrivx, editor.ToBytes());
-            if (content is not null)
+            if (file is not null)
             {
-                plan.Write(WikiPaths.Prefix + wikiPath, content);
+                WriteFile(plan, wikiPath, file);
             }
         });
+    }
+
+    /// <summary>The wiki is the author's, and they may save an article at any moment: what the server writes was made from what it read, so that has to be still there.</summary>
+    private static void WriteFile(ChangePlan plan, string wikiPath, ArticleFile file)
+    {
+        var path = WikiPaths.Prefix + wikiPath;
+        var now = plan.Read(path);
+        var unchanged = now is null ? file.Read is null : file.Read is not null && now.AsSpan().SequenceEqual(file.Read);
+        if (!unchanged)
+        {
+            throw new ScrivenerException($"The article {wikiPath} was saved in the wiki while the server was working on it. Nothing was written. Call the tool again.");
+        }
+
+        plan.Write(path, file.Written);
     }
 
     private static void SetWikiPath(ScrivenerProject project, ScrivxEditor editor, string id, string? path)

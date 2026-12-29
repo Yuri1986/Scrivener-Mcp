@@ -158,7 +158,9 @@ public sealed class ProjectEditor
                 "Checkbox" => throw new ScrivenerException($"The field “{field.Title}” accepts only “yes” or “no”."),
                 "List" => field.Options.FirstOrDefault(o => _text.Same(o.Title, value))?.Id ?? throw new ScrivenerException(
                                     $"The field “{field.Title}” has no option “{value}”. Available: {string.Join(", ", field.Options.Select(o => o.Title))}."),
-                "Date" when DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var date) => ScrivxEditor.FormatDate(new DateTimeOffset(date)),
+                // Midnight of that day where the author is, which the clock knows.
+                "Date" when DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) =>
+                    ScrivxEditor.FormatDate(new DateTimeOffset(date, _clock.LocalTimeZone.GetUtcOffset(date))),
                 "Date" => throw new ScrivenerException($"The field “{field.Title}” is a date. Give it as yyyy-mm-dd."),
                 _ => throw new ScrivenerException($"The field “{field.Title}” has the unknown type {field.Type}, so the server does not change it."),
             };

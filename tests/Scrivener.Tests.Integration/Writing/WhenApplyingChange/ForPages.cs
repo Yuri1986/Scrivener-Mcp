@@ -31,4 +31,15 @@ public sealed class ForPages : ProjectWriterTestBase
         writer.UndoLast(Fixture.Open());
         await Assert.That(State()).IsEquivalentTo(before);
     }
+
+    /// <summary>A page of the server may get new content, but the server never deletes content.</summary>
+    [Test]
+    public async Task ContentOfServerPage_IsNeverDeleted()
+    {
+        var writer = Writer();
+        CreatePage(writer);
+
+        await AssertDenied("is not among the pages this operation may change", () => writer.Apply(
+            Fixture.Open(), Request(WriteOperation.UpdatePage, Page), p => p.Write(Data(Page, "content.rtf"), null)));
+    }
 }

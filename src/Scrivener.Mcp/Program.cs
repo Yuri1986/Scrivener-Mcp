@@ -69,7 +69,10 @@ var mcp = builder.Services
         "When both sides have changed, neither is right by default: list the differences with resolve_differences and ask the author which side to keep for each one. " +
         "When a tool result has a reminder field, pass it on to the author.")
     .WithStdioServerTransport()
-    .WithToolsFromAssembly(serializerOptions: toolJsonOptions);
+    .WithToolsFromAssembly(serializerOptions: toolJsonOptions)
+    // A refusal becomes the tool's result here, before the SDK would log it together with its text.
+    .WithRequestFilters(filters => filters.AddCallToolFilter(next => (context, cancellationToken) =>
+        context.Services!.GetRequiredService<ToolRefusals>().RunAsync(context, next, cancellationToken)));
 
 if (builder.Configuration.GetValue<bool>(nameof(ServerOptions.CheckForUpdates)))
 {

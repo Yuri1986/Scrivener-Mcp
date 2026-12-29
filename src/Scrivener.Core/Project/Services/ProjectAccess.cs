@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
@@ -16,15 +17,18 @@ public sealed class ProjectAccess
     private readonly IScrivenerProcessDetector _processes;
     private readonly IPathGuard _paths;
 
+    private readonly ISharedFileReader _files;
     private readonly IFileSystem _fileSystem;
 
-    public ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes, IPathGuard paths, IFileSystem fileSystem)
+    public ProjectAccess(ServerOptions options, IScrivenerProcessDetector processes, IPathGuard paths, ISharedFileReader files, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(processes);
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(fileSystem);
 
+        _files = files;
         _fileSystem = fileSystem;
         _options = options;
         _processes = processes;
@@ -106,7 +110,7 @@ public sealed class ProjectAccess
     internal bool HasKnownFormat(string projectDirectory)
     {
         var version = Path.Combine(projectDirectory, "Files", "version.txt");
-        return _fileSystem.File.Exists(version) && _fileSystem.File.ReadAllText(version).Trim() == "23";
+        return _fileSystem.File.Exists(version) && Encoding.UTF8.GetString(_files.ReadAllBytes(version)).Trim() == "23";
     }
 
     internal static bool SamePath(string a, string b) => string.Equals(a, b, PathGuard.Comparison);
