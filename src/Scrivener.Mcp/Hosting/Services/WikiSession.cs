@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
@@ -12,12 +11,12 @@ namespace Scrivener.Mcp.Hosting.Services;
 /// <summary>The configured wiki. Only a tool that uses it reports a configuration error, so that work on the project is not blocked.</summary>
 public sealed class WikiSession
 {
-    private readonly IOptions<ServerOptions> _options;
+    private readonly ServerOptions _options;
     private readonly IWikiStoreFactory _stores;
     private readonly IWikiDialects _dialects;
     private readonly IPathGuard _paths;
 
-    public WikiSession(IOptions<ServerOptions> options, IWikiStoreFactory stores, IWikiDialects dialects, IPathGuard paths)
+    public WikiSession(ServerOptions options, IWikiStoreFactory stores, IWikiDialects dialects, IPathGuard paths)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(stores);
@@ -31,13 +30,13 @@ public sealed class WikiSession
     }
 
     public T Use<T>(Func<IWikiStore, T> operation) =>
-        string.IsNullOrWhiteSpace(_options.Value.WikiRoot)
+        string.IsNullOrWhiteSpace(_options.WikiRoot)
             ? throw new ScrivenerException("WikiRoot is not configured, so the wiki is not available.")
-            : operation(_stores.Open(_options.Value.WikiRoot, _dialects.Named(_options.Value.WikiDialect)));
+            : operation(_stores.Open(_options.WikiRoot, _dialects.Named(_options.WikiDialect)));
 
     public IReadOnlyList<string> Warnings()
     {
-        if (_options.Value.WikiRoot is not { } root || string.IsNullOrWhiteSpace(root))
+        if (_options.WikiRoot is not { } root || string.IsNullOrWhiteSpace(root))
         {
             return [];
         }
@@ -46,7 +45,7 @@ public sealed class WikiSession
         try
         {
             _ = _stores.Open(root, _dialects.Plain);
-            _dialects.Named(_options.Value.WikiDialect);
+            _dialects.Named(_options.WikiDialect);
         }
         catch (ScrivenerException e)
         {

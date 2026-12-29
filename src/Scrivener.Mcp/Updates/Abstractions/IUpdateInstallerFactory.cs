@@ -1,11 +1,9 @@
-using Scrivener.Mcp.Updates.Services;
-
 namespace Scrivener.Mcp.Updates.Abstractions;
 
 internal interface IUpdateInstallerFactory
 {
-    /// <summary>The installer for the running server. Refuses when it is not a released exe on Windows.</summary>
-    UpdateInstaller ForCurrentProcess();
+    /// <summary>The installer for the running server; <c>null</c> when it cannot be updated, because it is not a released exe on Windows.</summary>
+    IUpdateInstaller? ForCurrentProcess();
 
-    UpdateInstaller ForPublishedExe(string path);
+    IUpdateInstaller ForPublishedExe(string path);
 }

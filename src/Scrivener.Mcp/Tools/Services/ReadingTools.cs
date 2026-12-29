@@ -1,6 +1,5 @@
 using System.ComponentModel;
 
-using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
@@ -22,12 +21,12 @@ public sealed class ReadingTools
         "all = the whole project without the trash (default), draft = manuscript, research = research, or the UUID, title or path of a folder";
 
     private readonly ProjectSession _session;
-    private readonly IOptions<ServerOptions> _options;
+    private readonly ServerOptions _options;
     private readonly IPager _pager;
     private readonly IDocumentTexts _texts;
     private readonly IProjectSearch _search;
 
-    public ReadingTools(ProjectSession session, IOptions<ServerOptions> options, IPager pager, IDocumentTexts texts, IProjectSearch search)
+    public ReadingTools(ProjectSession session, ServerOptions options, IPager pager, IDocumentTexts texts, IProjectSearch search)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
@@ -93,5 +92,5 @@ public sealed class ReadingTools
         [Description("Page number of the result, from 1")] int page = 1) =>
         _session.Use(project => Page(_texts.WordCounts(project, scope), page));
 
-    private string Page(string text, int page) => _pager.Page(text.TrimEnd(), page, _options.Value.MaxResultChars);
+    private string Page(string text, int page) => _pager.Page(text.TrimEnd(), page, _options.MaxResultChars);
 }

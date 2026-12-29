@@ -76,12 +76,9 @@ public sealed class WikiSync
 
         DemandNoOwnImages(project, item, last, view);
         _editor.PullArticle(project, item, Content(project, item, article, article, view));
-        if (status.State == LinkState.Synced)
-        {
-            return Result(SyncOutcome.Refreshed, pair, "");
-        }
-
-        return Result(SyncOutcome.Updated, pair, _diff.Render(last.Article, article.Unlinked)) with { ArticleTitle = article.Title == item.Title ? null : article.Title };
+        return status.State == LinkState.Synced
+            ? Result(SyncOutcome.Refreshed, pair, "")
+            : (Result(SyncOutcome.Updated, pair, _diff.Render(last.Article, article.Unlinked)) with { ArticleTitle = article.Title == item.Title ? null : article.Title });
     }
 
     /// <summary>

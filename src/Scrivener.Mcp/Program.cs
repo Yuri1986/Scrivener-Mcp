@@ -1,4 +1,3 @@
-using System.IO.Abstractions;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
@@ -8,29 +7,24 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 using ModelContextProtocol;
-using ModelContextProtocol.Protocol;
 
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.IO.Services;
 using Scrivener.Mcp.DependencyInjection;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Services;
-using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Services;
 
 
 // Updating from a terminal works without MCP and regardless of the settings.
-var preloader = new AssemblyPreloader();
-var fileSystem = new FileSystem();
-var updaters = new UpdaterFactory(new UpdateInstallerFactory(new ExeVersionReader(new SharedFileReader()), new ExeRunner(), new FileRetry(new ThreadPause()), fileSystem));
-var command = new UpdateCommand(args, new UpdateSettings(AppContext.BaseDirectory), updaters, preloader);
+var startup = new StartupServices();
+var command = new UpdateCommand(args, new UpdateSettings(AppContext.BaseDirectory), startup.Updaters, startup.Preloader);
 if (command.IsRequested)
 {
     return await command.RunInConsoleAsync().ConfigureAwait(false);
 }
 
 // The exe may be replaced while running, also from a terminal.
-preloader.Preload();
+startup.Preloader.Preload();
 
 // Content root = the exe directory, because Claude Desktop starts the server in an unspecified working directory.
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -48,13 +42,13 @@ builder.Configuration
 // stdout belongs to the MCP protocol alone. Logs go to stderr and to a file.
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
-builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, TimeProvider.System, fileSystem));
+builder.Logging.AddProvider(new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, TimeProvider.System, startup.FileSystem));
 builder.Logging.SetMinimumLevel(LogLevel.Information);
 
 builder.Services.AddOptions<ServerOptions>().Bind(builder.Configuration)
     .Validate(o => o.MaxResultChars >= 200, "MaxResultChars must be at least 200.")
     .ValidateOnStart();
-builder.Services.AddScrivenerServices();
+builder.Services.AddScrivenerServices(startup);
 
 // Tool results do not escape Polish characters (\u0105 etc.), so that Claude sees plain text.
 var toolJsonOptions = new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
@@ -74,28 +68,17 @@ var mcp = builder.Services
     .WithRequestFilters(filters => filters.AddCallToolFilter(next => (context, cancellationToken) =>
         context.Services!.GetRequiredService<ToolRefusals>().RunAsync(context, next, cancellationToken)));
 
+// The list of tools is fixed before the container exists, so this one setting is read from the configuration and not from ServerOptions.
 if (builder.Configuration.GetValue<bool>(nameof(ServerOptions.CheckForUpdates)))
 {
-    builder.Services.AddSingleton<IUpdaterFactory>(updaters);
-    builder.Services.AddSingleton(sp => sp.GetRequiredService<IUpdaterFactory>().Create(sp.GetRequiredService<ServerOptions>().GitHubToken));
-    builder.Services.AddSingleton<UpdateMonitor>();
-    builder.Services.AddSingleton<IUpdateStatus>(sp => sp.GetRequiredService<UpdateMonitor>());
-    builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateMonitor>());
+    builder.Services.AddScrivenerUpdates(startup);
     mcp.WithTools<UpdateTools>(toolJsonOptions)
-        .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
-        {
-            var result = await next(context, cancellationToken).ConfigureAwait(false);
-            if (context.Services?.GetService<UpdateMonitor>()?.TakeNotice() is { } notice)
-            {
-                result.Content.Add(new TextContentBlock { Text = notice });
-            }
-
-            return result;
-        }));
+        .WithRequestFilters(filters => filters.AddCallToolFilter(next => (context, cancellationToken) =>
+            context.Services!.GetRequiredService<UpdateNotices>().RunAsync(context, next, cancellationToken)));
 }
 else
 {
-    builder.Services.AddSingleton<IUpdateStatus, NoUpdateStatus>();
+    builder.Services.AddScrivenerWithoutUpdates();
 }
 
 await builder.Build().RunAsync().ConfigureAwait(false);

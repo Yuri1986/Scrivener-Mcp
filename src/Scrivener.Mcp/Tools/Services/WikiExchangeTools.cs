@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Text;
 
-using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
@@ -34,12 +33,12 @@ public sealed class WikiExchangeTools
     private readonly WikiSync _sync;
     private readonly WikiLinks _links;
     private readonly WikiReminder _reminder;
-    private readonly IOptions<ServerOptions> _options;
+    private readonly ServerOptions _options;
     private readonly IPager _pager;
 
     public WikiExchangeTools(
         ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiLinks links, WikiReminder reminder,
-        IOptions<ServerOptions> options, IPager pager)
+        ServerOptions options, IPager pager)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(wiki);
@@ -106,7 +105,7 @@ public sealed class WikiExchangeTools
             }).Append('\n').AppendJoin("", group.Select(p => $"- {p.Document} ↔ {p.WikiPath}{(p.Detail.Length > 0 ? $" — {p.Detail}" : "")}\n"));
         }
 
-        return _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
+        return _pager.Page(text.ToString().TrimEnd(), page, _options.MaxResultChars);
     });
 
     [McpServerTool(Name = ToolNames.PullFromWiki, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -144,7 +143,7 @@ public sealed class WikiExchangeTools
         Use((project, store) =>
         {
             var result = _sync.Push(project, store, document, confirm ? PushStep.Write : PushStep.Preview, force ? OtherSideChanges.Discard : OtherSideChanges.Protect);
-            return confirm ? Describe(result) : _pager.Page(Text(result), page, _options.Value.MaxResultChars);
+            return confirm ? Describe(result) : _pager.Page(Text(result), page, _options.MaxResultChars);
         });
 
     [McpServerTool(Name = ToolNames.ResolveDifferences, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -161,7 +160,7 @@ public sealed class WikiExchangeTools
     {
         int[] wiki = fromWiki ?? [], scrivener = fromScrivener ?? [];
         return string.IsNullOrWhiteSpace(version) && wiki.Length + scrivener.Length == 0
-            ? _pager.Page(Text(_sync.Compare(project, store, document)), page, _options.Value.MaxResultChars)
+            ? _pager.Page(Text(_sync.Compare(project, store, document)), page, _options.MaxResultChars)
             : Describe(_sync.Resolve(project, store, document, version, wiki, scrivener));
     });
 
@@ -204,9 +203,9 @@ public sealed class WikiExchangeTools
     private string Describe(SyncResult result) => Shortened(Text(result));
 
     /// <summary>The result of a write has no pages: asking for the next one would repeat the write.</summary>
-    private string Shortened(string text) => text.Length <= _options.Value.MaxResultChars
+    private string Shortened(string text) => text.Length <= _options.MaxResultChars
         ? text
-        : text[.._options.Value.MaxResultChars] + "\n… (shortened; the whole text is in the change journal)";
+        : text[.._options.MaxResultChars] + "\n… (shortened; the whole text is in the change journal)";
 
     private static string Text(SyncResult result) =>
         $"{result.Document} ↔ {result.WikiPath}\n{Outcome(result)}" + (result.Difference.Length > 0 ? $"\n\nChanges in the article:\n{result.Difference}" : "");

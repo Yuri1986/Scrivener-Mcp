@@ -3,8 +3,8 @@ using System.Text.Json;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 

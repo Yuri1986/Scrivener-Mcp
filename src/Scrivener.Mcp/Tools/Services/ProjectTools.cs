@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
 
-using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
@@ -28,14 +27,14 @@ public sealed class ProjectTools
     private readonly ProjectState _state;
     private readonly WikiSession _wiki;
     private readonly WikiReminder _reminder;
-    private readonly IOptions<ServerOptions> _options;
+    private readonly ServerOptions _options;
     private readonly IUpdateStatus _updates;
     private readonly IPager _pager;
     private readonly IBinderTexts _binder;
     private readonly ChangeHistory _history;
 
     public ProjectTools(
-        ProjectSession session, ProjectAccess access, ProjectState state, WikiSession wiki, WikiReminder reminder, IOptions<ServerOptions> options,
+        ProjectSession session, ProjectAccess access, ProjectState state, WikiSession wiki, WikiReminder reminder, ServerOptions options,
         IUpdateStatus updates, IPager pager, IBinderTexts binder, ChangeHistory history)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -74,7 +73,7 @@ public sealed class ProjectTools
     [Description("Server status: the current project, whether it is open in Scrivener, whether writes are enabled, directories, version and recent changes.")]
     public ServerStatus GetServerStatus()
     {
-        var o = _options.Value;
+        var o = _options;
         return new ServerStatus(
             typeof(ProjectTools).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?",
             _session.Current is { } project ? Describe(project) : null,
@@ -94,7 +93,7 @@ public sealed class ProjectTools
     [McpServerTool(Name = ToolNames.ProjectOverview, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Project overview: the structure with the word count, label, status, synopsis and first sentence of each document. Without the trash.")]
     public string ProjectOverview([Description("Page number of the result, from 1")] int page = 1) =>
-        _session.Use(project => _pager.Page(_binder.Overview(project), page, _options.Value.MaxResultChars));
+        _session.Use(project => _pager.Page(_binder.Overview(project), page, _options.MaxResultChars));
 
     [McpServerTool(Name = ToolNames.GetBinder, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Binder tree: titles, types and UUIDs. Shows the trash too.")]
@@ -102,7 +101,7 @@ public sealed class ProjectTools
         [Description("UUID, title or path of a folder; empty = the whole project")] string? folder = null,
         [Description("How many levels deep; 0 = no limit")] int depth = 0,
         [Description("Page number of the result, from 1")] int page = 1) =>
-        _session.Use(project => _pager.Page(_binder.Tree(project, folder, depth), page, _options.Value.MaxResultChars));
+        _session.Use(project => _pager.Page(_binder.Tree(project, folder, depth), page, _options.MaxResultChars));
 
     private ProjectInfo Describe(ScrivenerProject project) => new(
         project.Name,

@@ -1,6 +1,5 @@
 using System.ComponentModel;
 
-using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
@@ -21,11 +20,11 @@ public sealed class WikiTools
 
     private readonly WikiSession _wiki;
     private readonly ProjectSession _session;
-    private readonly IOptions<ServerOptions> _options;
+    private readonly ServerOptions _options;
     private readonly IPager _pager;
     private readonly IWikiCatalog _catalog;
 
-    public WikiTools(WikiSession wiki, ProjectSession session, IOptions<ServerOptions> options, IPager pager, IWikiCatalog catalog)
+    public WikiTools(WikiSession wiki, ProjectSession session, ServerOptions options, IPager pager, IWikiCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(wiki);
         ArgumentNullException.ThrowIfNull(session);
@@ -64,5 +63,5 @@ public sealed class WikiTools
         [Description("Page number of the result, from 1")] int page = 1) => _wiki.Use(store =>
             Page(_catalog.Search(store, query, folder, caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase), page));
 
-    private string Page(string text, int page) => _pager.Page(text.TrimEnd(), page, _options.Value.MaxResultChars);
+    private string Page(string text, int page) => _pager.Page(text.TrimEnd(), page, _options.MaxResultChars);
 }

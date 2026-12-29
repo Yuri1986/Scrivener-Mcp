@@ -1,6 +1,5 @@
 using System.ComponentModel;
 
-using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
@@ -20,12 +19,12 @@ namespace Scrivener.Mcp.Tools.Services;
 public sealed class MetadataTools
 {
     private readonly ProjectSession _session;
-    private readonly IOptions<ServerOptions> _options;
+    private readonly ServerOptions _options;
     private readonly IPager _pager;
     private readonly MetadataQuery _query;
     private readonly IOutlineExport _outline;
 
-    public MetadataTools(ProjectSession session, IOptions<ServerOptions> options, IPager pager, MetadataQuery query, IOutlineExport outline)
+    public MetadataTools(ProjectSession session, ServerOptions options, IPager pager, MetadataQuery query, IOutlineExport outline)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
@@ -73,7 +72,7 @@ public sealed class MetadataTools
         [Description("markdown or csv")] string format = "markdown",
         [Description("draft (default), research, all, or the UUID, title or path of a folder")] string scope = "draft",
         [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
-            _pager.Page(_outline.Export(project, _outline.Format(format), scope).TrimEnd(), page, _options.Value.MaxResultChars));
+            _pager.Page(_outline.Export(project, _outline.Format(format), scope).TrimEnd(), page, _options.MaxResultChars));
 
     private static DocumentMetadata Describe(ScrivenerProject project, BinderItem item) => new(
         item.Id, item.Path, item.Type, project.Definitions.Label(item), project.Definitions.Status(item),

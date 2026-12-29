@@ -1,4 +1,4 @@
-using Scrivener.Core.Configuration.Models;
+using Scrivener.Mcp.Updates.Models;
 using Scrivener.Mcp.Updates.Services;
 
 namespace Scrivener.Tests.Integration.Updates.WhenLoadingUpdateSettings;
@@ -36,7 +36,7 @@ public sealed class ForDamagedFile : IDisposable
     {
         var (options, _) = Load("{ \"UpdateChannel\": \"rc\"");
 
-        await Assert.That(options.UpdateChannel).IsEqualTo("stable");
+        await Assert.That(options).IsEqualTo(UpdateOptions.Default);
     }
 
     [Test]
@@ -44,11 +44,11 @@ public sealed class ForDamagedFile : IDisposable
     {
         var (options, output) = Load("{\n  // a comment\n  \"UpdateChannel\": \"rc\",\n}");
 
-        await Assert.That(options.UpdateChannel).IsEqualTo("rc");
+        await Assert.That(options.Channel).IsEqualTo("rc");
         await Assert.That(output).IsEmpty();
     }
 
-    private (ServerOptions Options, string Output) Load(string json)
+    private (UpdateOptions Options, string Output) Load(string json)
     {
         File.WriteAllText(Path.Combine(_folder, "appsettings.json"), json);
         using var output = new StringWriter();

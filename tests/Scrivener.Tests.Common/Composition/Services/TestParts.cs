@@ -27,7 +27,9 @@ public static class TestParts
 
     public static ISharedFileReader Files { get; } = new SharedFileReader();
 
-    public static IPathGuard Guard { get; } = new PathGuard(FileSystem, new SystemEnvironment());
+    public static ISystemEnvironment Environment { get; } = new SystemEnvironment();
+
+    public static IPathGuard Guard { get; } = new PathGuard(FileSystem, Environment);
 
     public static IWikiPaths WikiPaths { get; } = new WikiPaths(Guard);
 

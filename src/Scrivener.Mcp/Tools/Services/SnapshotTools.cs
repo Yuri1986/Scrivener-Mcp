@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 
-using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
@@ -25,13 +24,13 @@ public sealed class SnapshotTools
 
     private readonly ProjectSession _session;
     private readonly ProjectState _state;
-    private readonly IOptions<ServerOptions> _options;
+    private readonly ServerOptions _options;
     private readonly IPager _pager;
     private readonly IIntegrityCheck _integrity;
     private readonly ISnapshotTexts _snapshots;
 
     public SnapshotTools(
-        ProjectSession session, ProjectState state, IOptions<ServerOptions> options, IPager pager, IIntegrityCheck integrity, ISnapshotTexts snapshots)
+        ProjectSession session, ProjectState state, ServerOptions options, IPager pager, IIntegrityCheck integrity, ISnapshotTexts snapshots)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(state);
@@ -99,5 +98,5 @@ public sealed class SnapshotTools
         }
     });
 
-    private string Page(string text, int page) => _pager.Page(text.TrimEnd(), page, _options.Value.MaxResultChars);
+    private string Page(string text, int page) => _pager.Page(text.TrimEnd(), page, _options.MaxResultChars);
 }

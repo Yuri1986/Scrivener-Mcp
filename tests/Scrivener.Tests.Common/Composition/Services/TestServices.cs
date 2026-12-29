@@ -23,7 +23,7 @@ public sealed class TestServices
         var services = new ServiceCollection();
         services.AddSingleton(Options.Create(options));
         services.AddLogging();
-        services.AddScrivenerServices();
+        services.AddScrivenerServices(new StartupServices());
         services.Replace(ServiceDescriptor.Singleton(processes ?? new FakeProcessDetector(false)));
         if (files is not null)
         {

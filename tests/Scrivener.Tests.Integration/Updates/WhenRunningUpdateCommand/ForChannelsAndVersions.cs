@@ -1,4 +1,4 @@
-using Scrivener.Core.Configuration.Models;
+using Scrivener.Mcp.Updates.Models;
 using Scrivener.Mcp.Updates.Services;
 using Scrivener.Tests.Common.Updates.Services;
 
@@ -29,7 +29,7 @@ public sealed class ForChannelsAndVersions : UpdateTestBase
         async Task<int> Run(params string[] args)
         {
             var command = new UpdateCommand(
-                args, new FixedUpdateSettings(new ServerOptions { UpdateChannel = channel }), new ScriptedUpdaterFactory(token => CreateUpdater(token: token)), new NoPreload());
+                args, new FixedUpdateSettings(new UpdateOptions(channel, null)), new ScriptedUpdaterFactory(options => CreateUpdater(options)), new NoPreload());
             await Assert.That(command.IsRequested).IsTrue();
             return await command.RunAsync(TextWriter.Null, Token);
         }

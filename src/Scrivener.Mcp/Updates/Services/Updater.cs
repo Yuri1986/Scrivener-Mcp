@@ -1,40 +1,54 @@
-
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
 namespace Scrivener.Mcp.Updates.Services;
 
-/// <summary>Update path shared by the install_update tool and the <c>ScrivenerMcp.exe update</c> command.</summary>
-internal sealed class Updater
+internal sealed class Updater : IUpdater
 {
-    private readonly GitHubReleases _releases;
-    private readonly Func<UpdateInstaller> _installer;
+    internal const string Restart = "It takes effect after Claude Desktop is closed completely (also from the tray) and started again.";
 
-    public Updater(GitHubReleases releases, Func<UpdateInstaller> installer, ReleaseVersion running)
+    private readonly GitHubReleases _releases;
+    private readonly Func<IUpdateInstaller?> _installer;
+    private readonly Lazy<UpdateChannel> _channel;
+
+    /// <param name="releases">The releases of this repository.</param>
+    /// <param name="installer">The installer of the running server; gives <c>null</c> when this process cannot be updated.</param>
+    /// <param name="running">The version of the running server.</param>
+    /// <param name="channel">The channel from the settings, read on first use and refused then when it is unknown.</param>
+    public Updater(GitHubReleases releases, Func<IUpdateInstaller?> installer, ReleaseVersion running, Lazy<UpdateChannel> channel)
     {
         ArgumentNullException.ThrowIfNull(releases);
         ArgumentNullException.ThrowIfNull(installer);
         ArgumentNullException.ThrowIfNull(running);
+        ArgumentNullException.ThrowIfNull(channel);
 
         _releases = releases;
         _installer = installer;
         Running = running;
+        _channel = channel;
     }
 
     public ReleaseVersion Running { get; }
 
-    /// <summary>The newest release in the channel, even when it is not newer than the running one; <c>null</c> when the channel is empty.</summary>
-    public async Task<Release?> FindLatestAsync(ReleaseKind channel, CancellationToken cancellationToken) =>
-        (await _releases.ListAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(r => r.Version.Kind >= channel);
+    public ReleaseVersion? WaitingForRestart =>
+        _installer() is { Installed: { } installed } && installed != Running ? installed : null;
+
+    public async Task<Release?> FindLatestAsync(CancellationToken cancellationToken)
+    {
+        var channel = _channel.Value;
+        return (await _releases.ListAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(r => channel.Covers(r.Version));
+    }
 
     public async Task<Release> FindAsync(ReleaseVersion version, CancellationToken cancellationToken) =>
         (await _releases.ListAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(r => r.Version == version)
         ?? throw new ScrivenerException($"There is no release {version}. Releases rc and dev disappear once the stable version is released.");
 
-    /// <summary>Downloads and installs a release. Returns information for the author.</summary>
     public async Task<string> InstallAsync(Release release, CancellationToken cancellationToken)
     {
-        var target = _installer();
+        ArgumentNullException.ThrowIfNull(release);
+
+        var target = Installer();
         if (release.Version == target.Installed)
         {
             return $"Version {release.Version} is already installed. {Restart}";
@@ -46,49 +60,41 @@ internal sealed class Updater
             $"To return to it, run that file in a terminal with the argument {UpdateCommand.RollbackArgument}.";
     }
 
+    public async Task<string> InstallNewerAsync(ReleaseVersion version, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+
+        var channel = _channel.Value;
+        return !channel.Covers(version)
+            ? throw new ScrivenerException($"Version {version} is outside the “{channel}” channel. " +
+                "The author can change the channel in appsettings.json (UpdateChannel) or install the version with the command ScrivenerMcp.exe update.")
+            : !version.IsNewerThan(Running)
+            ? throw new ScrivenerException($"Version {version} is not newer than the running one ({Running}). " +
+                "The author can return to an older one in a terminal: ScrivenerMcp.exe rollback.")
+            : await InstallAsync(await FindAsync(version, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+    }
+
     public string Rollback()
     {
-        var target = _installer();
+        var target = Installer();
         target.Rollback();
         return $"Restored the previous version ({target.Installed?.ToString() ?? "number unknown"}). {Restart}\n" +
             $"The version you are returning from was kept as {target.PreviousPath}.";
     }
 
-    /// <summary>The version that replaces the running one after a restart; <c>null</c> when there is none.</summary>
-    public ReleaseVersion? WaitingForRestart
-    {
-        get
-        {
-            try
-            {
-                return _installer().Installed is { } installed && installed != Running ? installed : null;
-            }
-            catch (ScrivenerException)
-            {
-                return null; // A development build is not updated this way.
-            }
-        }
-    }
-
-    /// <summary>Whether a release is worth offering: it is newer, does not wait for a restart and the author has not rolled back from it.</summary>
     public bool ShouldOffer(Release release)
     {
+        ArgumentNullException.ThrowIfNull(release);
+
         if (!release.Version.IsNewerThan(Running))
         {
             return false;
         }
 
-        try
-        {
-            var target = _installer();
-            return release.Version != target.Installed && release.Version != target.Previous;
-        }
-        catch (ScrivenerException)
-        {
-            // A development build: the installation will fail, but the information about the version is true.
-            return true;
-        }
+        // A process that cannot be updated still learns of the version: installing it will be refused, but the news is true.
+        return _installer() is not { } target || (release.Version != target.Installed && release.Version != target.Previous);
     }
 
-    internal const string Restart = "It takes effect after Claude Desktop is closed completely (also from the tray) and started again.";
+    private IUpdateInstaller Installer() =>
+        _installer() ?? throw new ScrivenerException("Updating works only for a released ScrivenerMcp.exe, on Windows.");
 }
