@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
@@ -131,7 +132,7 @@ public sealed class ProjectWriter
             ? [.. changes.Prepend(new FileChange(SearchIndex.Path, index, store.ReadBackup(last, saved)))]
             : _committer.WithIndex(project, changes, written, restored);
 
-        var request = new ChangeRequest("undo_last_change", last.Operation, last.DocumentId, last.Document, last.Field, last.After, last.Before);
+        var request = new ChangeRequest(ToolNames.UndoLastChange, last.Operation, last.DocumentId, last.Document, last.Field, last.After, last.Before);
         return _committer.Commit(project, store, all, _committer.NewEntry(project, request, all) with
         {
             Undoes = last.Id,

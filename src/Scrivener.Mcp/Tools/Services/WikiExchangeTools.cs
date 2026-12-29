@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
@@ -54,7 +55,7 @@ public sealed class WikiExchangeTools
         _pager = pager;
     }
 
-    [McpServerTool(Name = "import_from_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ImportFromWiki, ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a document in the project from a wiki article (in the WikiFolderTitle folder) and links it to the article. " +
         "The summary becomes the synopsis, and the tags become keywords. Links to articles that are already in the project become clickable. Only the scrivener block in front matter is added to the article." + Requirements)]
     public ImportSummary Import(
@@ -67,19 +68,19 @@ public sealed class WikiExchangeTools
             return result with { Reminder = _reminder.Pending(project) };
         });
 
-    [McpServerTool(Name = "export_to_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ExportToWiki, ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a new wiki article from a document outside the manuscript and links the two. Does not overwrite an existing article." + Requirements)]
     public ExportResult Export(
         [Description(DocumentDescription)] string document,
         [Description("Path of the new article; empty = the document title in the main wiki directory")] string? wikiPath = null) =>
         Use((project, store) => _exchange.Export(project, store, document, wikiPath));
 
-    [McpServerTool(Name = "unlink", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.Unlink, ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes the link between a document and its wiki article. The content stays on both sides." + Requirements)]
     public ExportResult Unlink([Description(DocumentDescription)] string document) =>
         Use((project, store) => _exchange.Unlink(project, store, document));
 
-    [McpServerTool(Name = "link_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.LinkStatus, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("State of the links to the wiki: in sync, to pull (the wiki changed), to push deliberately (Scrivener changed), conflict, broken.")]
     public string Status(
         [Description(DocumentDescription + "; empty = all")] string? document = null,
@@ -103,7 +104,7 @@ public sealed class WikiExchangeTools
         return _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
     });
 
-    [McpServerTool(Name = "pull_from_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.PullFromWiki, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Updates a linked document from its wiki article: content, synopsis and keywords. Give document or all=true. " +
         "When both sides have changed, it overwrites nothing and shows the difference; then use resolve_differences." + Requirements)]
     public string Pull(
@@ -141,7 +142,7 @@ public sealed class WikiExchangeTools
         return text.Length > 0 ? Shortened(text.ToString().TrimEnd()) : "There is nothing to pull from the wiki.";
     });
 
-    [McpServerTool(Name = "push_to_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.PushToWiki, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Transfers changes from a document to its existing wiki article. The wiki is the source of truth, so call it without confirm first, " +
         "show the author the preview and repeat with confirm=true only once they agree. Unchanged paragraphs keep their form from the wiki." + Requirements)]
     public string Push(
@@ -155,7 +156,7 @@ public sealed class WikiExchangeTools
             return confirm ? Describe(result) : _pager.Page(Text(result), page, _options.Value.MaxResultChars);
         });
 
-    [McpServerTool(Name = "resolve_differences", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ResolveDifferences, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Settles the differences between a linked document and its wiki article one by one. Call it first with the document alone: it writes nothing and returns " +
         "a numbered list with both versions of each place, and the version of the list. Show the author the whole list and ask which side to keep for each number. " +
         "Never choose for them: sometimes the wiki is current, sometimes Scrivener. Then call it again with version and every number in fromWiki or fromScrivener; " +

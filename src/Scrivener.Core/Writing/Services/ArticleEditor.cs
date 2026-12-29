@@ -1,6 +1,7 @@
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Models;
@@ -64,7 +65,7 @@ public sealed class ArticleEditor
         List<string> keywords = [.. names.Select(n => known.FirstOrDefault(k => _text.Same(k.Title, n))?.Title ?? n)];
         List<string> created = [];
         var state = new WikiState(article.WikiPath, article.Base, _pages.Rendered(project, shown), synopsis, keywords, name);
-        var request = new ChangeRequest("import_from_wiki", WriteOperation.ImportFromWiki, article.DocumentId, path, "wiki article", "", body, state);
+        var request = new ChangeRequest(ToolNames.ImportFromWiki, WriteOperation.ImportFromWiki, article.DocumentId, path, "wiki article", "", body, state);
         var entry = _plans.Write(project, request, plan =>
         {
             created = _pages.AddPage(project, plan, _options.WikiFolderTitle, folder, newFolder, article.DocumentId, name, shown, editor =>
@@ -86,7 +87,7 @@ public sealed class ArticleEditor
     public ChangeEntry? ExportArticle(ScrivenerProject project, BinderItem item, string wikiPath, ArticleFile file, string article)
     {
         var state = _states.Current(project, item, wikiPath, article);
-        return EditLink(project, item, "export_to_wiki", WriteOperation.ExportToWiki, wikiPath, wikiPath, file, state);
+        return EditLink(project, item, ToolNames.ExportToWiki, WriteOperation.ExportToWiki, wikiPath, wikiPath, file, state);
     }
 
     /// <summary>Removes the link to the wiki. The content stays on both sides.</summary>
@@ -95,7 +96,7 @@ public sealed class ArticleEditor
     /// <param name="wikiPath">Article path.</param>
     /// <param name="file">Article without the link; <c>null</c> = do not change it.</param>
     public ChangeEntry? Unlink(ScrivenerProject project, BinderItem item, string wikiPath, ArticleFile? file) =>
-        EditLink(project, item, "unlink", WriteOperation.UnlinkFromWiki, null, wikiPath, file, null);
+        EditLink(project, item, ToolNames.Unlink, WriteOperation.UnlinkFromWiki, null, wikiPath, file, null);
 
     /// <summary>Whether writing the article again would improve the look of the document, e.g. because new link targets have appeared.</summary>
     public bool IsOutdated(ScrivenerProject project, BinderItem item, string shown)
@@ -121,11 +122,11 @@ public sealed class ArticleEditor
 
     /// <summary>Replaces the content, synopsis and keywords of a document with those of the article. The server does not change the title.</summary>
     public PageResult PullArticle(ScrivenerProject project, BinderItem item, ArticleContent article) =>
-        WriteArticle(project, item, article, "pull_from_wiki", WriteOperation.PullFromWiki);
+        WriteArticle(project, item, article, ToolNames.PullFromWiki, WriteOperation.PullFromWiki);
 
     /// <summary>Writes one common version to both sides, after the author has chosen a side for each difference.</summary>
     public PageResult ResolveArticle(ScrivenerProject project, BinderItem item, ArticleContent article) =>
-        WriteArticle(project, item, article, "resolve_differences", WriteOperation.ResolveDifferences);
+        WriteArticle(project, item, article, ToolNames.ResolveDifferences, WriteOperation.ResolveDifferences);
 
     private PageResult WriteArticle(ScrivenerProject project, BinderItem item, ArticleContent article, string tool, WriteOperation operation)
     {
@@ -169,7 +170,7 @@ public sealed class ArticleEditor
     /// <summary>Writes changes from a document to an existing article. The project does not change.</summary>
     public ChangeEntry? PushArticle(ScrivenerProject project, BinderItem item, string wikiPath, string before, string after, ArticleFile file) => _plans.Write(
         project,
-        new ChangeRequest("push_to_wiki", WriteOperation.PushToWiki, item.Id, item.Path, "wiki article", before, after, _states.Current(project, item, wikiPath, after)),
+        new ChangeRequest(ToolNames.PushToWiki, WriteOperation.PushToWiki, item.Id, item.Path, "wiki article", before, after, _states.Current(project, item, wikiPath, after)),
         plan => WriteFile(plan, wikiPath, file));
 
     private ChangeEntry? EditLink(

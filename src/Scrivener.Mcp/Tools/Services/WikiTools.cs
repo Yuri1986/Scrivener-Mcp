@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
@@ -40,7 +41,7 @@ public sealed class WikiTools
         _pager = pager;
     }
 
-    [McpServerTool(Name = "wiki_list", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.WikiList, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Articles in the wiki: path, title, tags, summary and link to a Scrivener document.")]
     public string List(
         [Description(FolderDescription)] string? folder = null,
@@ -80,7 +81,7 @@ public sealed class WikiTools
         return Page(text.Insert(0, $"Articles: {count}\n\n"), page);
     });
 
-    [McpServerTool(Name = "wiki_read", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.WikiRead, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("A wiki article verbatim, including front matter, preceded by a list of its links to other articles.")]
     public string Read(
         [Description("Path relative to the wiki directory, e.g. Characters/Ala.md")] string path,
@@ -104,7 +105,7 @@ public sealed class WikiTools
         return Page(text.Append('\n').Append(article.Text), page);
     });
 
-    [McpServerTool(Name = "wiki_search", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.WikiSearch, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Searches for literal text in wiki articles, including front matter and paths. Returns the matching lines.")]
     public string Search(
         [Description("Text to search for")] string query,

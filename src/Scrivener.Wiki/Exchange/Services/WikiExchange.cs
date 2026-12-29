@@ -1,6 +1,7 @@
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
@@ -85,7 +86,7 @@ public sealed partial class WikiExchange
         var target = _paths.ForNewFile(string.IsNullOrWhiteSpace(path) ? _paths.FileName(item.Title) : path);
         if (store.Exists(target))
         {
-            throw new ScrivenerException($"The article {target} already exists. Give another path or import it with import_from_wiki.");
+            throw new ScrivenerException($"The article {target} already exists. Give another path or import it with {ToolNames.ImportFromWiki}.");
         }
 
         var article = _articles.Parse(target, Encoding.UTF8.GetBytes(NewArticle(project, item, new LinkedArticles(project, store, _merge).View(target, ""))));

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
@@ -52,7 +53,7 @@ public sealed class SnapshotTools
         _diff = diff;
     }
 
-    [McpServerTool(Name = "list_snapshots", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ListSnapshots, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Snapshots of one document or the whole project, from the oldest: identifier, date, title and word count.")]
     public string ListSnapshots(
         [Description("UUID, title or path of a document; empty = the whole project")] string? document = null,
@@ -85,7 +86,7 @@ public sealed class SnapshotTools
         return Page(text.Insert(0, $"Snapshots: {count}\n"), page);
     });
 
-    [McpServerTool(Name = "read_snapshot", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ReadSnapshot, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Content of a snapshot as Markdown, with the footnotes and comments of that time.")]
     public string ReadSnapshot(
         [Description(SnapshotIdDescription)] string snapshotId,
@@ -96,7 +97,7 @@ public sealed class SnapshotTools
         return Page(new StringBuilder($"# {snapshot.Title ?? snapshot.Stamp}\n\n{content}"), page);
     });
 
-    [McpServerTool(Name = "compare_snapshot", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.CompareSnapshot, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("What has changed in a document since a snapshot. Compares the text, footnotes and comments, without formatting. " +
         "Lines: “- ” removed paragraph, “+ ” added, “~ ” changed, with [-removed-] and {+added+} inside; ¶ is a paragraph boundary.")]
     public string CompareSnapshot(
@@ -116,7 +117,7 @@ public sealed class SnapshotTools
             (difference.Length > 0 ? difference : "The text is identical. Formatting was not compared.")), page);
     });
 
-    [McpServerTool(Name = "verify_integrity", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.VerifyIntegrity, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Looks for damage in the project: missing or duplicate UUIDs, missing and unreadable files, orphaned data and snapshot directories. " +
         "Repairs nothing.")]
     public string VerifyIntegrity([Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>

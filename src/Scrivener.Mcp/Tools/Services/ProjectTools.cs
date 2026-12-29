@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
@@ -56,16 +57,16 @@ public sealed class ProjectTools
         _history = history;
     }
 
-    [McpServerTool(Name = "find_projects", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.FindProjects, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Finds Scrivener projects (.scriv) in the configured ProjectRoots directories.")]
     public IReadOnlyList<string> FindProjects() => _access.FindProjects();
 
-    [McpServerTool(Name = "open_project", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.OpenProject, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Selects the project to work on. Changes saved in Scrivener then show up by themselves, without opening it again.")]
     public ProjectInfo OpenProject([Description("Full path of the .scriv folder")] string path) =>
         Describe(_session.Open(path));
 
-    [McpServerTool(Name = "server_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ServerStatus, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Server status: the current project, whether it is open in Scrivener, whether writes are enabled, directories, version and recent changes.")]
     public ServerStatus GetServerStatus()
     {
@@ -86,7 +87,7 @@ public sealed class ProjectTools
         };
     }
 
-    [McpServerTool(Name = "project_overview", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ProjectOverview, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Project overview: the structure with the word count, label, status, synopsis and first sentence of each document. Without the trash.")]
     public string ProjectOverview([Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
@@ -128,7 +129,7 @@ public sealed class ProjectTools
         }
     });
 
-    [McpServerTool(Name = "get_binder", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.GetBinder, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Binder tree: titles, types and UUIDs. Shows the trash too.")]
     public string GetBinder(
         [Description("UUID, title or path of a folder; empty = the whole project")] string? folder = null,

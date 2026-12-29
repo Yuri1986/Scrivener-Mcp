@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
@@ -35,12 +36,12 @@ public sealed class MetadataTools
         _pager = pager;
     }
 
-    [McpServerTool(Name = "get_metadata", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.GetMetadata, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Document metadata: label, status, keywords, custom fields, inclusion in compile, dates, synopsis.")]
     public DocumentMetadata GetMetadata([Description("UUID, title or path")] string document) =>
         _session.Use(project => Describe(project, project.Find(document)));
 
-    [McpServerTool(Name = "list_metadata_definitions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ListMetadataDefinitions, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Labels, statuses, keywords and custom fields defined in the project.")]
     public MetadataDefinitions ListMetadataDefinitions() => _session.Use(project =>
     {
@@ -52,7 +53,7 @@ public sealed class MetadataTools
             [.. d.CustomFields.Select(f => new CustomField(f.Title, f.Type, [.. f.Options.Select(o => o.Title)]))]);
     });
 
-    [McpServerTool(Name = "query_by_metadata", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.QueryByMetadata, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Documents that meet all the given conditions, e.g. all scenes with a given POV label. Without the trash.")]
     public IReadOnlyList<DocumentMetadata> QueryByMetadata(
         [Description("Label name")] string? label = null,
@@ -82,7 +83,7 @@ public sealed class MetadataTools
             .Select(i => Describe(project, i))];
     });
 
-    [McpServerTool(Name = "export_outline", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ExportOutline, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Outline as a table: structure, synopses, labels, statuses, keywords, custom fields and word counts.")]
     public string ExportOutline(
         [Description("markdown or csv")] string format = "markdown",

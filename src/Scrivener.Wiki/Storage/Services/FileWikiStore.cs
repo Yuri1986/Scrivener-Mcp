@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Wiki.Dialects.Abstractions;
@@ -96,6 +97,6 @@ public sealed class FileWikiStore : IWikiStore
         var full = _paths.Locate(_root, relative);
         return _fileSystem.File.Exists(full)
             ? _articles.Parse(relative, _files.ReadAllBytes(full))
-            : throw new ScrivenerException($"There is no article {relative}. Use wiki_list to see the paths.");
+            : throw new ScrivenerException($"There is no article {relative}. Use {ToolNames.WikiList} to see the paths.");
     }
 }

@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Models;
 
@@ -84,7 +85,7 @@ public sealed class ScrivenerProject
         return matches.Count switch
         {
             1 => matches[0],
-            0 => throw new ScrivenerException($"Document “{reference}” not found. Use get_binder to see titles and UUIDs."),
+            0 => throw new ScrivenerException($"Document “{reference}” not found. Use {ToolNames.GetBinder} to see titles and UUIDs."),
             _ => throw new ScrivenerException(
                 $"“{reference}” matches {matches.Count} items. Give a UUID:\n" +
                 string.Join('\n', matches.Take(20).Select(m => $"- {m.Id}  {m.Path}"))),

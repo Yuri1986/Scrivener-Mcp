@@ -1,4 +1,5 @@
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
@@ -39,7 +40,7 @@ public sealed class ManuscriptEditor
         var item = project.Find(document);
         _policy.DemandManuscriptEdits(item);
         var before = Paragraphs(project, item);
-        var result = _plans.Apply(project, item, "edit_manuscript", WriteOperation.EditManuscript, "text", find, replace, plan =>
+        var result = _plans.Apply(project, item, ToolNames.EditManuscript, WriteOperation.EditManuscript, "text", find, replace, plan =>
         {
             var path = item.DataFile("content.rtf");
             var current = plan.Read(path) ?? throw new ScrivenerException($"“{item.Title}” has no text yet. Write the first words in Scrivener.");

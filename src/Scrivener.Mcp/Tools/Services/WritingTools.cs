@@ -2,6 +2,7 @@ using System.ComponentModel;
 
 using ModelContextProtocol.Server;
 
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
@@ -44,12 +45,12 @@ public sealed class WritingTools
         _manuscript = manuscript;
     }
 
-    [McpServerTool(Name = "set_synopsis", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.SetSynopsis, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Replaces the synopsis of a document. An empty text removes the synopsis." + Requirements)]
     public WriteResult SetSynopsis([Description(DocumentDescription)] string document, [Description("The whole new synopsis, plain text")] string text) =>
         _session.Use(project => Reminded(project, document, WriteResult.From(_editor.SetSynopsis(project, document, text))));
 
-    [McpServerTool(Name = "append_note", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.AppendNote, ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Appends a dated section at the end of a document's notes. Existing notes stay unchanged." + Requirements)]
     public WriteResult AppendNote(
         [Description(DocumentDescription)] string document,
@@ -57,28 +58,28 @@ public sealed class WritingTools
         [Description("Section heading")] string? heading = null) =>
         _session.Use(project => WriteResult.From(_editor.AppendNote(project, document, text, heading)));
 
-    [McpServerTool(Name = "set_label", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.SetLabel, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Sets the label of a document to one that exists in the project. An empty name removes the label." + Requirements)]
     public WriteResult SetLabel([Description(DocumentDescription)] string document, [Description("Label name")] string label) =>
         _session.Use(project => WriteResult.From(_editor.SetLabel(project, document, label)));
 
-    [McpServerTool(Name = "set_status", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.SetStatus, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Sets the status of a document to one that exists in the project. An empty name removes the status." + Requirements)]
     public WriteResult SetStatus([Description(DocumentDescription)] string document, [Description("Status name")] string status) =>
         _session.Use(project => WriteResult.From(_editor.SetStatus(project, document, status)));
 
-    [McpServerTool(Name = "add_keywords", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.AddKeywords, ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Adds keywords to a document. An unknown keyword is created in the project, so check the existing ones first " +
         "with list_metadata_definitions." + Requirements)]
     public WriteResult AddKeywords([Description(DocumentDescription)] string document, [Description("Keywords to add")] string[] keywords) =>
         _session.Use(project => Reminded(project, document, WriteResult.From(_editor.AddKeywords(project, document, keywords))));
 
-    [McpServerTool(Name = "remove_keywords", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.RemoveKeywords, ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Takes keywords off a document. Their definitions stay in the project." + Requirements)]
     public WriteResult RemoveKeywords([Description(DocumentDescription)] string document, [Description("Keywords to remove")] string[] keywords) =>
         _session.Use(project => Reminded(project, document, WriteResult.From(_editor.RemoveKeywords(project, document, keywords))));
 
-    [McpServerTool(Name = "set_custom_metadata", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.SetCustomMetadata, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Sets an existing custom field of a document. An empty value clears the field." + Requirements)]
     public WriteResult SetCustomMetadata(
         [Description(DocumentDescription)] string document,
@@ -86,7 +87,7 @@ public sealed class WritingTools
         [Description("Text, name of a list option, date yyyy-mm-dd or yes/no")] string value) =>
         _session.Use(project => WriteResult.From(_editor.SetCustomMetadata(project, document, field, value)));
 
-    [McpServerTool(Name = "create_page", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.CreatePage, ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a new document in the server's folder (InboxFolderTitle, “Claude Folder” by default), never in the manuscript. " +
         "The folder is created on first use." + Requirements)]
     public PageWriteResult CreatePage(
@@ -95,7 +96,7 @@ public sealed class WritingTools
         [Description("Subfolder in the server's folder: UUID, title or path. An unknown title creates a subfolder")] string? parent = null) =>
         _session.Use(project => PageWriteResult.From(_pages.CreatePage(project, title, content, parent)));
 
-    [McpServerTool(Name = "update_page", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.UpdatePage, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Replaces the whole content of a page created with create_page. Does not change other documents. " +
         "Refuses when the author has changed the page since the server last wrote it." + Requirements)]
     public PageWriteResult UpdatePage(
@@ -104,7 +105,7 @@ public sealed class WritingTools
         [Description("true overwrites the author's changes; only with their consent")] bool overwrite = false) =>
         _session.Use(project => PageWriteResult.From(_pages.UpdatePage(project, document, content, overwrite ? AuthorChanges.Overwrite : AuthorChanges.Protect)));
 
-    [McpServerTool(Name = "edit_manuscript", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.EditManuscript, ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Replaces one passage in the text of a manuscript document (Draft folder). Only for changes the author asked for. Give the shortest passage " +
         "that occurs once. Only the words that differ change; formatting, comments, footnotes, links and images stay, and new words look like the ones they replace. " +
         "Refuses when that is not possible. The result shows the changed paragraphs as Markdown: check them. " +
@@ -115,7 +116,7 @@ public sealed class WritingTools
         [Description("The new passage, plain text: Markdown marks would stay in the text literally. Empty removes the passage")] string replace) =>
         _session.Use(project => WriteResult.From(_manuscript.Edit(project, document, find, replace)));
 
-    [McpServerTool(Name = "undo_last_change", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.UndoLastChange, ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Undoes the last change this server wrote to the project. Does not undo the author's changes in Scrivener, and refuses " +
         "when the changed files are newer. Further calls undo earlier changes.")]
     public ChangeSummary UndoLastChange() => _session.Use(project =>

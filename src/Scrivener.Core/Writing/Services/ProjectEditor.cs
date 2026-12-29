@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
@@ -42,7 +43,7 @@ public sealed class ProjectEditor
     {
         var item = project.Find(document);
         var value = _text.Lines(text).Trim();
-        return _plans.Apply(project, item, "set_synopsis", WriteOperation.SetSynopsis, "synopsis", project.ReadSynopsis(item), value,
+        return _plans.Apply(project, item, ToolNames.SetSynopsis, WriteOperation.SetSynopsis, "synopsis", project.ReadSynopsis(item), value,
             // Scrivener does not keep an empty synopsis in a file.
             plan => plan.Write(item.DataFile("synopsis.txt"), value.Length == 0 ? null : Encoding.UTF8.GetBytes(value)));
     }
@@ -57,7 +58,7 @@ public sealed class ProjectEditor
         }
 
         var title = $"[{_clock.GetLocalNow().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}] {(heading is null ? "" : _text.SingleLine(heading, "heading"))}".TrimEnd();
-        return _plans.Apply(project, item, "append_note", WriteOperation.AppendNote, "appended notes section", "", $"{title}\n{body}", plan =>
+        return _plans.Apply(project, item, ToolNames.AppendNote, WriteOperation.AppendNote, "appended notes section", "", $"{title}\n{body}", plan =>
         {
             var path = item.DataFile("notes.rtf");
             var current = plan.Read(path);
@@ -76,7 +77,7 @@ public sealed class ProjectEditor
     {
         var item = project.Find(document);
         var definition = Definition(project.Definitions.Labels, label, "label");
-        return _plans.EditBinder(project, item, "set_label", "label", project.Definitions.Label(item) ?? "", definition?.Title ?? "",
+        return _plans.EditBinder(project, item, ToolNames.SetLabel, "label", project.Definitions.Label(item) ?? "", definition?.Title ?? "",
             editor => editor.SetMetadata(item.Id, "LabelID", definition?.Id));
     }
 
@@ -85,7 +86,7 @@ public sealed class ProjectEditor
     {
         var item = project.Find(document);
         var definition = Definition(project.Definitions.Statuses, status, "status");
-        return _plans.EditBinder(project, item, "set_status", "status", project.Definitions.Status(item) ?? "", definition?.Title ?? "",
+        return _plans.EditBinder(project, item, ToolNames.SetStatus, "status", project.Definitions.Status(item) ?? "", definition?.Title ?? "",
             editor => editor.SetMetadata(item.Id, "StatusID", definition?.Id));
     }
 
@@ -98,7 +99,7 @@ public sealed class ProjectEditor
         List<string> created = [.. names.Where(n => !known.Any(k => _text.Same(k.Title, n)))];
         var before = project.Definitions.KeywordsOf(item);
         List<string> added = [.. names.Select(n => known.FirstOrDefault(k => _text.Same(k.Title, n))?.Title ?? n).Where(n => !before.Any(b => _text.Same(b, n)))];
-        return _plans.EditBinder(project, item, "add_keywords", "keywords", string.Join("; ", before), string.Join("; ", before.Concat(added)), editor =>
+        return _plans.EditBinder(project, item, ToolNames.AddKeywords, "keywords", string.Join("; ", before), string.Join("; ", before.Concat(added)), editor =>
         {
             var ids = item.KeywordIds.ToList();
             foreach (var name in added)
@@ -123,7 +124,7 @@ public sealed class ProjectEditor
         }
 
         List<int> kept = [.. Enumerable.Range(0, before.Count).Where(i => !names.Exists(n => _text.Same(n, before[i])))];
-        return _plans.EditBinder(project, item, "remove_keywords", "keywords", string.Join("; ", before), string.Join("; ", kept.Select(i => before[i])),
+        return _plans.EditBinder(project, item, ToolNames.RemoveKeywords, "keywords", string.Join("; ", before), string.Join("; ", kept.Select(i => before[i])),
             editor => editor.SetKeywords(item.Id, [.. kept.Select(i => item.KeywordIds[i])]));
     }
 
@@ -143,7 +144,7 @@ public sealed class ProjectEditor
         var definition = matches[0];
         var raw = Raw(definition, value.Trim());
         var before = item.CustomMetadata.TryGetValue(definition.Id, out var old) ? definition.Display(old) : "";
-        return _plans.EditBinder(project, item, "set_custom_metadata", definition.Title, before, raw is null ? "" : definition.Display(raw),
+        return _plans.EditBinder(project, item, ToolNames.SetCustomMetadata, definition.Title, before, raw is null ? "" : definition.Display(raw),
             editor => editor.SetCustomMetadata(item.Id, definition.Id, raw));
     }
 

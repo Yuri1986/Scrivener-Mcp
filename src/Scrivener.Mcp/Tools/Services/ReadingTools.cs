@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
@@ -43,7 +44,7 @@ public sealed class ReadingTools
         _statistics = statistics;
     }
 
-    [McpServerTool(Name = "read_document", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ReadDocument, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Content of one document as Markdown, with footnotes and comments.")]
     public string ReadDocument(
         [Description("UUID, title or path in the binder, e.g. Draft/Chapter 1/Scene 1")] string document,
@@ -56,7 +57,7 @@ public sealed class ReadingTools
         return Page(text, page);
     });
 
-    [McpServerTool(Name = "read_folder", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ReadFolder, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("A chapter or folder with all its documents, in binder order, as Markdown.")]
     public string ReadFolder(
         [Description("UUID, title or path of the folder")] string folder,
@@ -76,7 +77,7 @@ public sealed class ReadingTools
         }
     });
 
-    [McpServerTool(Name = "search", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.Search, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Searches for literal text in titles, content, synopses, notes, comments and footnotes. Returns paragraphs with their location.")]
     public string Search(
         [Description("Text to search for")] string query,
@@ -121,7 +122,7 @@ public sealed class ReadingTools
         return Page(text.Insert(0, $"Paragraphs with “{query}”: {hits}\n"), page);
     });
 
-    [McpServerTool(Name = "find_mentions", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.FindMentions, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("All sentences with a given term, for checking the consistency of characters, places and names. Covers inflected endings " +
         "(Borys → Borysem), but not changes of the word stem (łódź → łodzi): in that case give only the common beginning or search for each form separately.")]
     public string FindMentions(
@@ -152,7 +153,7 @@ public sealed class ReadingTools
         return Page(text.Insert(0, $"Sentences with “{term}”: {hits}\n"), page);
     });
 
-    [McpServerTool(Name = "word_counts", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.WordCounts, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Word counts of documents and their total. Counts like the bar under Scrivener's editor; the Statistics window gives slightly different values.")]
     public string WordCounts(
         [Description(ScopeDescription)] string scope = "draft",

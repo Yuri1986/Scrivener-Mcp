@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
@@ -123,7 +124,7 @@ public sealed partial class WikiSync
         if (!force && status.State == LinkState.Push)
         {
             throw new ScrivenerException(
-                $"Only the document “{item.Title}” has changed, and a pull would discard those changes. Use push_to_wiki or, with the author's consent, force=true.");
+                $"Only the document “{item.Title}” has changed, and a pull would discard those changes. Use {ToolNames.PushToWiki} or, with the author's consent, force=true.");
         }
 
         DemandNoOwnImages(project, item, last, view);
@@ -155,7 +156,7 @@ public sealed partial class WikiSync
         if (!force && status.State == LinkState.Pull)
         {
             throw new ScrivenerException(
-                $"Only the article {article.Path} has changed, and a push would discard those changes. Use pull_from_wiki or, with the author's consent, force=true.");
+                $"Only the article {article.Path} has changed, and a push would discard those changes. Use {ToolNames.PullFromWiki} or, with the author's consent, force=true.");
         }
 
         if (!force && confirm && status.State == LinkState.Conflict)
@@ -342,7 +343,7 @@ public sealed partial class WikiSync
         var outdated = state == LinkState.Synced && _editor.IsOutdated(project, item, shown);
         var status = new LinkStatus(
             state, item.Id, item.Path, article.Path,
-            outdated ? "pull_from_wiki will improve the look, e.g. links" : changes.Count > 0 ? "changed in Scrivener: " + string.Join(", ", changes) : "")
+            outdated ? $"{ToolNames.PullFromWiki} will improve the look, e.g. links" : changes.Count > 0 ? "changed in Scrivener: " + string.Join(", ", changes) : "")
         { IsOutdated = outdated };
         return (status, new Pair(status, item, article, last, view));
 
@@ -381,7 +382,7 @@ public sealed partial class WikiSync
         var mine = FromDocument(project, item, article, last, view, force: false);
         return new SyncResult(
             "CONFLICT: both sides have changed, so nothing was overwritten. Neither side is right by default. " +
-            "List the differences with resolve_differences and ask the author which side to keep for each.",
+            $"List the differences with {ToolNames.ResolveDifferences} and ask the author which side to keep for each.",
             item.Path, article.Path, _diff.Render(article.Unlinked, mine.Unlinked));
     }
 

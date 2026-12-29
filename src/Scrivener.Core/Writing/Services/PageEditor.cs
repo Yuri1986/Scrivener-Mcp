@@ -1,4 +1,5 @@
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Abstractions;
@@ -46,7 +47,7 @@ public sealed class PageEditor
         var id = _pages.NewId();
         var path = _pages.PathOf(_options.InboxFolderTitle, folder, newFolder, name);
         List<string> created = [];
-        var entry = _plans.Write(project, new ChangeRequest("create_page", WriteOperation.CreatePage, id, path, "content", "", body), plan =>
+        var entry = _plans.Write(project, new ChangeRequest(ToolNames.CreatePage, WriteOperation.CreatePage, id, path, "content", "", body), plan =>
             created = _pages.AddPage(project, plan, _options.InboxFolderTitle, folder, newFolder, id, name, body, _ => { }));
         return new PageResult(id, path, entry, created);
     }
@@ -75,7 +76,7 @@ public sealed class PageEditor
             {
                 throw new ScrivenerException(
                     $"The page “{item.Title}” has changed since the server last wrote it, probably because the author edited it. " +
-                    "Read it with read_document and take those changes into account. With the author's consent, use overwrite=true.");
+                    $"Read it with {ToolNames.ReadDocument} and take those changes into account. With the author's consent, use overwrite=true.");
             }
 
             if (_pages.Rendered(project, body) == before)
@@ -84,7 +85,7 @@ public sealed class PageEditor
             }
         }
 
-        var entry = _plans.Write(project, new ChangeRequest("update_page", WriteOperation.UpdatePage, item.Id, item.Path, "content", before, body), plan =>
+        var entry = _plans.Write(project, new ChangeRequest(ToolNames.UpdatePage, WriteOperation.UpdatePage, item.Id, item.Path, "content", before, body), plan =>
         {
             var scrivx = Path.GetFileName(project.ScrivxPath);
             var editor = _plans.Binder(plan, scrivx);
