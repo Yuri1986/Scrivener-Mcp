@@ -188,7 +188,7 @@ public sealed partial class ChangeCommitter
     /// <summary>Items without a data directory. Main folders never have one and a git clone loses empty ones, so only the increase counts.</summary>
     private HashSet<string> MissingDirectories(ScrivenerProject project) =>
         [.. _scrivx.Parse(_shared.ReadAllBytes(project.ScrivxPath)).Items.Select(i => i.Id)
-            .Where(id => !_fileSystem.Directory.Exists(_files.FullPath(project, $"Files/Data/{id}")))];
+            .Where(id => !_fileSystem.Directory.Exists(_files.FullPath(project, new DocumentFile(id, "").Folder)))];
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The change {ChangeId} is written: {Operation} on the document {DocumentId}, {Files} files.")]
     private partial void Written(string changeId, WriteOperation operation, string documentId, int files);

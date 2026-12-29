@@ -4,6 +4,7 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Abstractions;
+using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
@@ -77,7 +78,7 @@ public sealed class ProjectWriter
         // The index is built only from accepted changes. The policy rejects a tool's plan that touches it on its own.
         changes = _committer.WithIndex(project, changes, before, after);
         var known = before.Items.Select(i => i.Id).ToHashSet();
-        List<string> directories = [.. after.Items.Where(i => !known.Contains(i.Id)).Select(i => $"Files/Data/{i.Id}")
+        List<string> directories = [.. after.Items.Where(i => !known.Contains(i.Id)).Select(i => new DocumentFile(i.Id, "").Folder)
             .Where(d => !_fileSystem.Directory.Exists(_files.FullPath(project, d)))];
         return _committer.Commit(project, store, changes, _committer.NewEntry(project, request, changes) with { CreatedDirectories = directories });
     }

@@ -6,9 +6,6 @@ public interface IEditText
     /// <summary>The text with <c>\n</c> line endings.</summary>
     string Lines(string text);
 
-    /// <summary>Whether two names are the same: without regard to case and surrounding spaces.</summary>
-    bool Same(string a, string b);
-
     /// <summary>The trimmed value. A value of several lines is refused.</summary>
     string SingleLine(string value, string name);
 

@@ -37,7 +37,7 @@ public sealed class ChangeFiles : IChangeFiles
     public string FullPath(ScrivenerProject project, string relative)
     {
         return !relative.StartsWith(WikiPaths.Prefix, StringComparison.Ordinal)
-            ? Path.Combine([project.DirectoryPath, .. relative.Split('/')])
+            ? project.FullPath(relative)
             : string.IsNullOrWhiteSpace(_options.WikiRoot)
             ? throw new ScrivenerException("This change concerns the wiki, but WikiRoot is not set.")
             : _wikiPaths.Locate(_options.WikiRoot, relative[WikiPaths.Prefix.Length..]);

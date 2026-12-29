@@ -69,8 +69,14 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ICommentsParser, CommentsParser>();
         services.AddSingleton<IScrivxParser, ScrivxParser>();
         services.AddSingleton<ISnapshotIndexParser, SnapshotIndexParser>();
+        services.AddSingleton<IScrivenerIds, ScrivenerIds>();
+        services.AddSingleton<IProjectNames, ProjectNames>();
         services.AddSingleton<IProjectLoader, ProjectLoader>();
         services.AddSingleton<IIntegrityCheck, IntegrityCheck>();
+        services.AddSingleton<IDocumentTexts, DocumentTexts>();
+        services.AddSingleton<IProjectSearch, ProjectSearch>();
+        services.AddSingleton<MetadataQuery>();
+        services.AddSingleton<IOutlineExport, OutlineExport>();
         services.AddSingleton<IPager, Pager>();
         services.AddSingleton<ProjectSession>();
         services.AddSingleton<WikiSession>();
@@ -87,6 +93,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ProjectWriter>();
         services.AddSingleton<IEditText, EditText>();
         services.AddSingleton<IEditPlans, EditPlans>();
+        services.AddSingleton<RtfTemplates>();
         services.AddSingleton<IPageWriter, PageWriter>();
         services.AddSingleton<IArticleStates, ArticleStates>();
         services.AddSingleton<ProjectEditor>();

@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 
 using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.Project.Models;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Services;
 
@@ -54,7 +55,7 @@ public sealed class ChangePlan
     internal IReadOnlyList<FileChange> GetChanges()
     {
         var changes = Changed();
-        if (changes.Any(c => c.Path.StartsWith("Files/Data/", StringComparison.Ordinal)) && Read(DocsChecksum.Path) is { } checksums)
+        if (changes.Any(c => c.Path.StartsWith(DocumentFile.Root, StringComparison.Ordinal)) && Read(DocsChecksum.Path) is { } checksums)
         {
             Write(DocsChecksum.Path, _checksum.Update(checksums, changes));
             changes = Changed();

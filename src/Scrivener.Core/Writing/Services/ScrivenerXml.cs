@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
@@ -22,6 +23,10 @@ public sealed class ScrivenerXml : IScrivenerXml
         Write(text, xml.Root!, 0);
         return Encoding.UTF8.GetBytes(text.Append('\n').ToString());
     }
+
+    public string FormatDate(DateTimeOffset time) =>
+        time.ToString("yyyy-MM-dd HH:mm:ss ", CultureInfo.InvariantCulture)
+        + time.ToString("zzz", CultureInfo.InvariantCulture).Replace(":", "", StringComparison.Ordinal);
 
     private static void Write(StringBuilder text, XElement element, int depth)
     {

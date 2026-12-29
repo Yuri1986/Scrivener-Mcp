@@ -23,9 +23,13 @@ public sealed class IntegrityCheck : IIntegrityCheck
     private readonly ISharedFileReader _files;
 
     private readonly IFileSystem _fileSystem;
+    private readonly IScrivenerIds _ids;
 
-    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem)
+    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem, IScrivenerIds ids)
     {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        _ids = ids;
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(statistics);
         ArgumentNullException.ThrowIfNull(checksum);
@@ -44,12 +48,12 @@ public sealed class IntegrityCheck : IIntegrityCheck
         var problems = new List<IntegrityProblem>();
         var items = project.ItemsWithTrash().ToList();
         var known = items.Select(i => i.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var data = Path.Combine(project.DirectoryPath, "Files", "Data");
+        var data = project.FullPath(DocumentFile.Root.TrimEnd('/'));
         var checksums = ReadChecksums(data, problems);
 
         CheckBinder(items, problems);
         TryRead(() => project.Styles, problems);
-        foreach (var item in items.Where(i => ScrivenerProject.IsUuid(i.Id)).DistinctBy(i => i.Id, StringComparer.OrdinalIgnoreCase))
+        foreach (var item in items.Where(i => _ids.IsValid(i.Id)).DistinctBy(i => i.Id, StringComparer.OrdinalIgnoreCase))
         {
             CheckDocument(project, item, data, problems);
         }
@@ -60,9 +64,9 @@ public sealed class IntegrityCheck : IIntegrityCheck
         return [.. problems.OrderBy(p => p.Severity)];
     }
 
-    private static void CheckBinder(List<BinderItem> items, List<IntegrityProblem> problems)
+    private void CheckBinder(List<BinderItem> items, List<IntegrityProblem> problems)
     {
-        foreach (var item in items.Where(i => !ScrivenerProject.IsUuid(i.Id)))
+        foreach (var item in items.Where(i => !_ids.IsValid(i.Id)))
         {
             Error(problems, item.Id.Length == 0
                 ? $"Item “{item.Path}” has no UUID."
@@ -122,7 +126,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
         foreach (var (key, expected) in checksums)
         {
             var parts = key.Split('/');
-            if (parts.Length != 2 || !ScrivenerProject.IsUuid(parts[0]) || Path.GetFileName(parts[1]) != parts[1])
+            if (parts.Length != 2 || !_ids.IsValid(parts[0]) || Path.GetFileName(parts[1]) != parts[1])
             {
                 Warning(problems, $"Unknown entry in docs.checksum: {key}.");
                 continue;
@@ -216,11 +220,11 @@ public sealed class IntegrityCheck : IIntegrityCheck
 
     private static void CheckSnapshots(ScrivenerProject project, HashSet<string> known, List<IntegrityProblem> problems)
     {
-        foreach (var id in project.SnapshotDocumentIds())
+        foreach (var id in project.Snapshots.DocumentIds())
         {
             TryRead(() =>
             {
-                var snapshots = project.Snapshots(id);
+                var snapshots = project.Snapshots.Of(id);
                 if (!known.Contains(id))
                 {
                     Warning(problems, $"Orphaned snapshots ({snapshots.Count}) of document {id}, which is not in the binder.");
@@ -233,7 +237,7 @@ public sealed class IntegrityCheck : IIntegrityCheck
                         Warning(problems, $"Snapshot {snapshot.Id} has no entry in index.xml, so Scrivener may not show it.");
                     }
 
-                    TryRead(() => project.ReadSnapshot(snapshot), problems);
+                    TryRead(() => project.Snapshots.Read(snapshot), problems);
                 }
 
                 return snapshots;

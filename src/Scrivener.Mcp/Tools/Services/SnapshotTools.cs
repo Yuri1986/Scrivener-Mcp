@@ -62,17 +62,17 @@ public sealed class SnapshotTools
         var items = project.ItemsWithTrash().ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
         var text = new StringBuilder();
         var count = 0;
-        foreach (var id in string.IsNullOrWhiteSpace(document) ? project.SnapshotDocumentIds() : [project.Find(document).Id])
+        foreach (var id in string.IsNullOrWhiteSpace(document) ? project.Snapshots.DocumentIds() : [project.Find(document).Id])
         {
             text.Append(CultureInfo.InvariantCulture, $"\n## {items[id].FirstOrDefault()?.Path ?? "(the document is no longer in the binder)"}\n");
             try
             {
-                foreach (var snapshot in project.Snapshots(id))
+                foreach (var snapshot in project.Snapshots.Of(id))
                 {
                     count++;
                     text.Append(CultureInfo.InvariantCulture, $"- `{snapshot.Id}` {snapshot.Title ?? "(no entry in the index)"} — ")
                         .Append(snapshot.HasFile
-                            ? $"{_statistics.CountWords(project.ReadSnapshot(snapshot).PlainText)} words\n"
+                            ? $"{_statistics.CountWords(project.Snapshots.Read(snapshot).PlainText)} words\n"
                             : "the content file is missing\n");
                 }
             }
@@ -92,8 +92,8 @@ public sealed class SnapshotTools
         [Description(SnapshotIdDescription)] string snapshotId,
         [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
-        var snapshot = project.FindSnapshot(snapshotId);
-        var content = project.ReadSnapshot(snapshot).ToMarkdown(project.ReadSnapshotComments(snapshot));
+        var snapshot = project.Snapshots.Find(snapshotId);
+        var content = project.Snapshots.Read(snapshot).ToMarkdown(project.Snapshots.ReadComments(snapshot));
         return Page(new StringBuilder($"# {snapshot.Title ?? snapshot.Stamp}\n\n{content}"), page);
     });
 
@@ -104,13 +104,13 @@ public sealed class SnapshotTools
         [Description(SnapshotIdDescription)] string snapshotId,
         [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
     {
-        var snapshot = project.FindSnapshot(snapshotId);
+        var snapshot = project.Snapshots.Find(snapshotId);
         var item = project.ItemsWithTrash().FirstOrDefault(i => string.Equals(i.Id, snapshot.DocumentId, StringComparison.OrdinalIgnoreCase))
             ?? throw new ScrivenerException("The document of this snapshot is no longer in the binder, so there is nothing to compare with. Use read_snapshot to see the content.");
-        var before = project.ReadSnapshot(snapshot);
+        var before = project.Snapshots.Read(snapshot);
         var after = project.ReadContent(item);
         var difference = _diff.Render(
-            WithComments(before, project.ReadSnapshotComments(snapshot)), WithComments(after, project.ReadComments(item)));
+            WithComments(before, project.Snapshots.ReadComments(snapshot)), WithComments(after, project.ReadComments(item)));
         return Page(new StringBuilder(
             $"# {item.Path}\n\nSnapshot “{snapshot.Title ?? snapshot.Stamp}” → current version. " +
             $"Words: {_statistics.CountWords(before.PlainText)} → {_statistics.CountWords(after.PlainText)}.\n\n" +

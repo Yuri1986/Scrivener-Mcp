@@ -49,7 +49,10 @@ public sealed class BinderItem
     public string Path => Parent is null ? Title : Parent.Path + "/" + Title;
 
     /// <summary>Path of one of the document's files, as a change names it: relative to the project directory, with <c>/</c>.</summary>
-    public string DataFile(string name) => $"Files/Data/{Id}/{name}";
+    public string DataFile(string name) => new DocumentFile(Id, name).Path;
+
+    /// <summary>Whether the item is, or lies in, the ordinary top-level folder with this title. Draft, Research and Trash have other types.</summary>
+    public bool IsInFolder(string title) => Root.Type == BinderItemTypes.Folder && Root.Title == title;
 
     public IEnumerable<BinderItem> SelfAndDescendants() =>
         _children.SelectMany(c => c.SelfAndDescendants()).Prepend(this);

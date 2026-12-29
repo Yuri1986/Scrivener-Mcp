@@ -1,5 +1,7 @@
 using System.Xml.Linq;
 
+using Scrivener.Core.Project.Services;
+using Scrivener.Tests.Common.Composition.Services;
 using Scrivener.Tests.Common.Project.Services;
 
 using TUnit.Assertions.Enums;
@@ -56,7 +58,8 @@ public sealed class ForProjectFromScrivener : ProjectTestBase
         var project = Fixture.Open();
 
         // 56: the bar under the editor; 119: writing.history of 2026-12-21.
-        await Assert.That(project.CountWords(project.Find(TestProject.Scene1))).IsEqualTo(56);
-        await Assert.That(project.Items().Where(i => i.IsInDraft).Sum(project.CountWords)).IsEqualTo(119);
+        var texts = new DocumentTexts(TestParts.Statistics);
+        await Assert.That(texts.CountWords(project, project.Find(TestProject.Scene1))).IsEqualTo(56);
+        await Assert.That(project.Items().Where(i => i.IsInDraft).Sum(i => texts.CountWords(project, i))).IsEqualTo(119);
     }
 }

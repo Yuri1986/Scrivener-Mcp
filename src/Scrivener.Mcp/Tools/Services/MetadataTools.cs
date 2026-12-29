@@ -1,19 +1,17 @@
 using System.ComponentModel;
-using System.Text;
 
 using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
-using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;
-
 
 namespace Scrivener.Mcp.Tools.Services;
 
@@ -24,16 +22,22 @@ public sealed class MetadataTools
     private readonly ProjectSession _session;
     private readonly IOptions<ServerOptions> _options;
     private readonly IPager _pager;
+    private readonly MetadataQuery _query;
+    private readonly IOutlineExport _outline;
 
-    public MetadataTools(ProjectSession session, IOptions<ServerOptions> options, IPager pager)
+    public MetadataTools(ProjectSession session, IOptions<ServerOptions> options, IPager pager, MetadataQuery query, IOutlineExport outline)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(pager);
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(outline);
 
         _session = session;
         _options = options;
         _pager = pager;
+        _query = query;
+        _outline = outline;
     }
 
     [McpServerTool(Name = ToolNames.GetMetadata, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
@@ -61,27 +65,7 @@ public sealed class MetadataTools
         [Description("Keyword")] string? keyword = null,
         [Description("Name of a custom field; without customValue = the field has any value")] string? customField = null,
         [Description("Value of the custom field")] string? customValue = null) => _session.Use<IReadOnlyList<DocumentMetadata>>(project =>
-    {
-        if (label is null && status is null && keyword is null && customField is null)
-        {
-            throw new ScrivenerException("Provide at least one condition: label, status, keyword or customField.");
-        }
-
-        var d = project.Definitions;
-        // A typo in a name should be an error, not an empty result.
-        Known(label, d.Labels.Select(x => x.Title), "label");
-        Known(status, d.Statuses.Select(x => x.Title), "status");
-        Known(keyword, d.Keywords.Select(x => x.Title), "keyword");
-        Known(customField, d.CustomFields.Select(x => x.Title), "custom field");
-
-        return [.. project.Items()
-            .Where(i => label is null || Same(d.Label(i), label))
-            .Where(i => status is null || Same(d.Status(i), status))
-            .Where(i => keyword is null || d.KeywordsOf(i).Any(k => Same(k, keyword)))
-            .Where(i => customField is null || (d.CustomMetadataOf(i).TryGetValue(customField.Trim(), out var value)
-                && (customValue is null || Same(value, customValue))))
-            .Select(i => Describe(project, i))];
-    });
+            [.. _query.Find(project, new MetadataConditions(label, status, keyword, customField, customValue)).Select(i => Describe(project, i))]);
 
     [McpServerTool(Name = ToolNames.ExportOutline, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Outline as a table: structure, synopses, labels, statuses, keywords, custom fields and word counts.")]
@@ -89,56 +73,10 @@ public sealed class MetadataTools
         [Description("markdown or csv")] string format = "markdown",
         [Description("draft (default), research, all, or the UUID, title or path of a folder")] string scope = "draft",
         [Description("Page number of the result, from 1")] int page = 1) => _session.Use(project =>
-    {
-        var csv = format.Trim().ToUpperInvariant() switch
-        {
-            "CSV" => true,
-            "MARKDOWN" => false,
-            _ => throw new ScrivenerException("Parameter format: markdown or csv."),
-        };
-        var d = project.Definitions;
-        var rows = new List<string[]>
-        {
-            (string[])["Path", "Type", "Words", "Label", "Status", "Keywords", "In compile", .. d.CustomFields.Select(f => f.Title), "Synopsis"],
-        };
-        foreach (var item in ReadingTools.InScope(project, scope))
-        {
-            var custom = d.CustomFields.Select(f => item.CustomMetadata.TryGetValue(f.Id, out var raw) ? f.Display(raw) : "");
-            rows.Add(
-            [
-                item.Path, item.Type, $"{project.CountWords(item)}", d.Label(item) ?? "", d.Status(item) ?? "",
-                string.Join("; ", d.KeywordsOf(item)), item.IncludeInCompile ? "yes" : "no", .. custom, project.ReadSynopsis(item),
-            ]);
-        }
-
-        var text = new StringBuilder();
-        for (var i = 0; i < rows.Count; i++)
-        {
-            text.Append(csv
-                ? string.Join(',', rows[i].Select(c => $"\"{c.Replace("\"", "\"\"", StringComparison.Ordinal)}\""))
-                : $"| {string.Join(" | ", rows[i].Select(c => c.Replace("|", "\\|", StringComparison.Ordinal).ReplaceLineEndings(" ")))} |").Append('\n');
-            if (i == 0 && !csv)
-            {
-                text.Append('|').AppendJoin("", rows[0].Select(_ => " --- |")).Append('\n');
-            }
-        }
-
-        return _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
-    });
+            _pager.Page(_outline.Export(project, _outline.Format(format), scope).TrimEnd(), page, _options.Value.MaxResultChars));
 
     private static DocumentMetadata Describe(ScrivenerProject project, BinderItem item) => new(
         item.Id, item.Path, item.Type, project.Definitions.Label(item), project.Definitions.Status(item),
         project.Definitions.KeywordsOf(item), project.Definitions.CustomMetadataOf(item), item.IncludeInCompile,
         item.Created, item.Modified, project.ReadSynopsis(item));
-
-    private static void Known(string? value, IEnumerable<string> names, string kind)
-    {
-        var available = names.ToList();
-        if (value is not null && !available.Exists(n => Same(n, value)))
-        {
-            throw new ScrivenerException($"There is no {kind} “{value}”. Available: {string.Join(", ", available)}.");
-        }
-    }
-
-    private static bool Same(string? a, string b) => string.Equals(a?.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 }

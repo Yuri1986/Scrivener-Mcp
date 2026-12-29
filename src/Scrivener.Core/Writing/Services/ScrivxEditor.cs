@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Xml.Linq;
 
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Writing.Abstractions;
-
 
 namespace Scrivener.Core.Writing.Services;
 
@@ -19,20 +19,21 @@ public sealed class ScrivxEditor
     ];
 
     private readonly IScrivenerXml _format;
+    private readonly IScrivenerIds _ids;
     private readonly XDocument _xml;
 
-    public ScrivxEditor(byte[] content, IScrivenerXml format)
+    public ScrivxEditor(byte[] content, IScrivenerXml format, IScrivenerIds ids)
     {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(format);
+        ArgumentNullException.ThrowIfNull(ids);
+
         _format = format;
+        _ids = ids;
         _xml = format.Load(content);
     }
 
     private XElement Project => _xml.Root!;
-
-    /// <summary>Date in Scrivener's format: <c>2026-12-22 12:10:58 +0100</c>.</summary>
-    public static string FormatDate(DateTimeOffset time) =>
-        time.ToString("yyyy-MM-dd HH:mm:ss ", CultureInfo.InvariantCulture)
-        + time.ToString("zzz", CultureInfo.InvariantCulture).Replace(":", "", StringComparison.Ordinal);
 
     /// <summary>Sets an element in <c>MetaData</c>; <c>null</c> removes it. A new one goes to the start, in the order LabelID, StatusID.</summary>
     public void SetMetadata(string id, string name, string? value)
@@ -156,7 +157,7 @@ public sealed class ScrivxEditor
     /// </summary>
     public void AddItem(string? parentId, string id, string type, string title, DateTimeOffset time)
     {
-        var date = FormatDate(time);
+        var date = _format.FormatDate(time);
         var added = new XElement(
             "BinderItem", new XAttribute("UUID", id), new XAttribute("Type", type), new XAttribute("Created", date), new XAttribute("Modified", date),
             new XElement("Title", title), new XElement("MetaData", new XElement("IncludeInCompile", "Yes")));
@@ -180,10 +181,10 @@ public sealed class ScrivxEditor
     /// <summary>Marks the item and the project as modified, like a save in Scrivener.</summary>
     public void Touch(string id, DateTimeOffset time)
     {
-        var date = FormatDate(time);
+        var date = _format.FormatDate(time);
         Item(id).SetAttributeValue("Modified", date);
         Project.SetAttributeValue("Modified", date);
-        Project.SetAttributeValue("ModID", Guid.NewGuid().ToString("D").ToUpperInvariant());
+        Project.SetAttributeValue("ModID", _ids.Create());
     }
 
     public byte[] ToBytes() => _format.ToBytes(_xml);

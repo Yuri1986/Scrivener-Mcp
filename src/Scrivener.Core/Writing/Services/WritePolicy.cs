@@ -5,6 +5,7 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
@@ -28,11 +29,15 @@ public sealed partial class WritePolicy
     private readonly IWikiPaths _wikiPaths;
     private readonly IRtfStructure _structure;
     private readonly IDocsChecksum _checksum;
+    private readonly IScrivenerIds _ids;
 
     public WritePolicy(
         ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths, IRtfStructure structure,
-        IDocsChecksum checksum)
+        IDocsChecksum checksum, IScrivenerIds ids)
     {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        _ids = ids;
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(rtf);
@@ -167,7 +172,7 @@ public sealed partial class WritePolicy
     private void DemandDocumentFile(
         WriteOperation operation, FileChange change, ScrivxContent before, ScrivxContent after, Func<WriteOperation, string, bool> isServerPage)
     {
-        var match = DocumentFile().Match(change.Path);
+        var match = DocumentFilePath().Match(change.Path);
         if (!match.Success)
         {
             throw Denied($"the server does not write the file {change.Path}");
@@ -203,14 +208,14 @@ public sealed partial class WritePolicy
             // A document may stop using styles, but the server never deletes content.
             case "content.rtf" or "content.styles" when (change.After is not null || match.Groups["file"].Value == "content.styles")
                 && TargetFolder(operation) is { } folder
-                && items.TrueForAll(i => IsInside(i, folder)) && (isNew || IsUpdatable(operation, id, isServerPage)):
+                && items.TrueForAll(i => i.IsInFolder(folder)) && (isNew || IsUpdatable(operation, id, isServerPage)):
                 return;
 
             case "content.rtf" or "content.styles":
                 throw Denied($"the content of “{item.Title}” is not among the pages this operation may change");
 
             case "synopsis.txt" when operation == WriteOperation.SetSynopsis
-                || (TargetFolder(operation) is { } folder && items.TrueForAll(i => IsInside(i, folder))):
+                || (TargetFolder(operation) is { } folder && items.TrueForAll(i => i.IsInFolder(folder))):
                 return;
 
             case "notes.rtf" when operation == WriteOperation.AppendNote && change.After is not null && KeepsNotes(change):
@@ -282,8 +287,8 @@ public sealed partial class WritePolicy
         {
             var allowed = operation is WriteOperation.CreatePage or WriteOperation.ImportFromWiki
                 && item.Type is BinderItemTypes.Text or BinderItemTypes.Folder
-                && Guid.TryParseExact(item.Id, "D", out _)
-                && IsInside(item, TargetFolder(operation)!)
+                && _ids.IsValid(item.Id)
+                && item.IsInFolder(TargetFolder(operation)!)
                 && item.Children.All(c => !known.Contains(c.Id));
             if (!allowed)
             {
@@ -330,12 +335,8 @@ public sealed partial class WritePolicy
         _ => null,
     };
 
-    /// <summary>The server's folder is an ordinary top-level folder; Draft, Research and Trash have other types.</summary>
-    private static bool IsInside(BinderItem item, string folderTitle) =>
-        item.Root.Type == BinderItemTypes.Folder && item.Root.Title == folderTitle;
-
     private static ScrivenerException Denied(string reason) => new($"Write refused: {reason}.");
 
-    [GeneratedRegex(@"^Files/Data/(?<id>[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/(?<file>[a-z.]+)\z", RegexOptions.ExplicitCapture)]
-    private static partial Regex DocumentFile();
+    [GeneratedRegex("^" + DocumentFile.Root + @"(?<id>[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})/(?<file>[a-z.]+)\z", RegexOptions.ExplicitCapture)]
+    private static partial Regex DocumentFilePath();
 }

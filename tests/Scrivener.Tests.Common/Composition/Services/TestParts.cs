@@ -51,7 +51,11 @@ public static class TestParts
 
     public static IMarkdownMerge Merge { get; } = new MarkdownMerge(Rtf, Markdown, Diff, Writer, new PolishMarkers());
 
-    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum, Files, FileSystem);
+    public static IScrivenerIds Ids { get; } = new ScrivenerIds();
+
+    public static IProjectNames Names { get; } = new ProjectNames();
+
+    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum, Files, FileSystem, Ids);
 
     public static IProjectLoader Loader { get; } = CreateLoader();
 
@@ -74,6 +78,6 @@ public static class TestParts
     {
         var xml = new XmlLoader();
         var comments = new CommentsParser(Rtf);
-        return new ProjectLoader(new ScrivxParser(), new SnapshotIndexParser(xml, comments), Rtf, comments, xml, Statistics, Files, new ThreadPause(), FileSystem);
+        return new ProjectLoader(new ScrivxParser(), new SnapshotIndexParser(xml, comments), Rtf, comments, xml, Files, new ThreadPause(), FileSystem, Names, Ids);
     }
 }
