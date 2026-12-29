@@ -3,8 +3,8 @@ using System.Text.Json;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
@@ -22,10 +22,15 @@ public sealed class ChangeStore
     private readonly IDurableFiles _durable;
 
     private readonly IFileSystem _fileSystem;
+    private readonly IPathGuard _paths;
 
     internal ChangeStore(
-        string root, string projectName, string identifier, IChangeFiles files, ISharedFileReader shared, IDurableFiles durable, IFileSystem fileSystem)
+        string root, string projectName, string identifier, IChangeFiles files, ISharedFileReader shared, IDurableFiles durable, IFileSystem fileSystem,
+        IPathGuard paths, IScrivenerIds ids)
     {
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(ids);
+
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(projectName);
         ArgumentNullException.ThrowIfNull(identifier);
@@ -38,9 +43,10 @@ public sealed class ChangeStore
         _files = files;
         _shared = shared;
         _durable = durable;
+        _paths = paths;
         // The identifier comes from a file, so before it becomes part of a path it must prove to be a GUID.
-        var key = Guid.TryParseExact(identifier, "D", out var guid)
-            ? guid.ToString("D")[..8]
+        var key = ids.IsValid(identifier)
+            ? identifier.Trim().ToLowerInvariant()[..8]
             : throw new ScrivenerException("The project has no valid identifier, so writing is on hold.");
         // Renaming a project must not cut it off from its history.
         _directory = (_fileSystem.Directory.Exists(root) ? _fileSystem.Directory.EnumerateDirectories(root, $"*-{key}").Order(StringComparer.Ordinal).FirstOrDefault() : null)
@@ -104,17 +110,24 @@ public sealed class ChangeStore
             : throw new ScrivenerException($"The backup of {file.Path} in {BackupPath(entry.Backup)} is damaged or missing.");
     }
 
-    /// <summary>Changes that started and were not settled. A mark that cannot be read stops the server, because it cannot tell what that change did.</summary>
-    public IReadOnlyList<ChangeEntry> Pending() => [.. PendingFiles().Select(f => ReadPending(f) ?? throw new ScrivenerException(
-        $"The record of an unfinished change cannot be read: {f}. The server cannot tell whether that change reached the project, so writing is on hold. " +
-        $"Compare the project with the files in that folder, then delete the file {PendingFile} there."))];
+    /// <summary>
+    /// Changes of this project that started and were not settled. A mark that cannot be read stops the server, because it cannot tell what that
+    /// change did, nor to which project.
+    /// </summary>
+    public IReadOnlyList<ChangeEntry> Pending(string projectDirectory) =>
+    [
+        .. PendingFiles().Select(f => ReadPending(f) ?? throw new ScrivenerException(
+            $"The record of an unfinished change cannot be read: {f}. The server cannot tell whether that change reached the project, so writing is on hold. " +
+            $"Compare the project with the files in that folder, then delete the file {PendingFile} there."))
+            .Where(e => _paths.Same(e.Project, projectDirectory)),
+    ];
 
     /// <summary>Whether a change of this project started and was neither finished nor rolled back, so the project may hold a part of it.</summary>
     public bool HasUnfinished(string projectDirectory)
     {
         var journal = Journal.Read();
         return PendingFiles().Select(ReadPending).Any(e =>
-            e is null || (ProjectAccess.SamePath(e.Project, projectDirectory) && !journal.Any(written => written.Id == e.Id)));
+            e is null || (_paths.Same(e.Project, projectDirectory) && !journal.Any(written => written.Id == e.Id)));
     }
 
     public void Complete(ChangeEntry entry) => _fileSystem.File.Move(
@@ -152,7 +165,7 @@ public sealed class ChangeStore
 
     /// <summary>Changes of one project, from the oldest. One backup directory may hold the journal of a project that was moved.</summary>
     public IReadOnlyList<ChangeEntry> History(string projectDirectory) =>
-        [.. Journal.Read().Where(e => ProjectAccess.SamePath(e.Project, projectDirectory))];
+        [.. Journal.Read().Where(e => _paths.Same(e.Project, projectDirectory))];
 
     /// <summary>Changes of one project that are still in effect.</summary>
     public IEnumerable<ChangeEntry> EffectiveHistory(string projectDirectory) => Effective(History(projectDirectory));

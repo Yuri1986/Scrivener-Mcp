@@ -24,6 +24,7 @@ public sealed partial class WritePolicy
 {
     private readonly ServerOptions _options;
     private readonly ProjectAccess _access;
+    private readonly ProjectState _state;
     private readonly IRtfDocumentReader _rtf;
     private readonly IFrontMatter _frontMatter;
     private readonly IWikiPaths _wikiPaths;
@@ -32,11 +33,12 @@ public sealed partial class WritePolicy
     private readonly IScrivenerIds _ids;
 
     public WritePolicy(
-        ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths, IRtfStructure structure,
+        ServerOptions options, ProjectAccess access, ProjectState state, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths, IRtfStructure structure,
         IDocsChecksum checksum, IScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(frontMatter);
         ArgumentNullException.ThrowIfNull(wikiPaths);
@@ -46,6 +48,7 @@ public sealed partial class WritePolicy
 
         _options = options;
         _access = access;
+        _state = state;
         _rtf = rtf;
         _frontMatter = frontMatter;
         _wikiPaths = wikiPaths;
@@ -63,7 +66,7 @@ public sealed partial class WritePolicy
         }
 
         _access.Authorize(projectDirectory);
-        switch (_access.GetOpenState(projectDirectory))
+        switch (_state.GetOpenState(projectDirectory))
         {
             case OpenState.Open:
                 throw Denied("the project is open in Scrivener. Close it and try again");
@@ -72,7 +75,7 @@ public sealed partial class WritePolicy
                     "in Scrivener and close it normally. If the project is open on another computer, close it there");
         }
 
-        if (!_access.HasKnownFormat(projectDirectory))
+        if (!_state.HasKnownFormat(projectDirectory))
         {
             throw Denied("unknown version of the project format (Files/version.txt)");
         }

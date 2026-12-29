@@ -88,6 +88,9 @@ public sealed class ScrivenerProject
         _ => Find(scope).SelfAndDescendants(),
     };
 
+    /// <summary>The item with this UUID, also when it lies in the trash; <c>null</c> when the binder has none. The first one when the binder repeats a UUID.</summary>
+    public BinderItem? FindById(string id) => Load().ById[id].FirstOrDefault();
+
     /// <summary>Finds an item by UUID, full binder path or title. An ambiguous reference is an error that lists the candidates.</summary>
     public BinderItem Find(string reference)
     {

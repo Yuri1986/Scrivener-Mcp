@@ -35,6 +35,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetector>();
         services.AddSingleton<ProjectAccess>();
+        services.AddSingleton<ProjectState>();
         services.AddSingleton<ICodePages, CodePages>();
         services.AddSingleton<IRtfDocumentReader, RtfDocumentReader>();
         services.AddSingleton<IRtfStructure, RtfStructure>();
@@ -75,6 +76,8 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<IProjectLoader, ProjectLoader>();
         services.AddSingleton<IIntegrityCheck, IntegrityCheck>();
         services.AddSingleton<IDocumentTexts, DocumentTexts>();
+        services.AddSingleton<IBinderTexts, BinderTexts>();
+        services.AddSingleton<ISnapshotTexts, SnapshotTexts>();
         services.AddSingleton<IProjectSearch, ProjectSearch>();
         services.AddSingleton<MetadataQuery>();
         services.AddSingleton<IOutlineExport, OutlineExport>();
