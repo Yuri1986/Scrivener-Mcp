@@ -24,7 +24,7 @@ public sealed class ForOutdatedDocument : ArticleViewTestBase
         Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect);
         await Assert.That(Store.Read(Ala).Unlinked).IsEqualTo(article.Replace("No title ł", "Another", StringComparison.Ordinal));
 
-        await Assert.That(Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome).Contains("refreshed");
+        await Assert.That(Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome).IsEqualTo(SyncOutcome.Refreshed);
         await Assert.That(Read(id).PlainText).Contains("with Borys to");
         await Assert.That((Status(id).State, Status(id).IsOutdated)).IsEqualTo((LinkState.Synced, false));
         Writer.UndoLast(Opened);

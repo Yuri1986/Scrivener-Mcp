@@ -12,15 +12,15 @@ namespace Scrivener.Mcp.Hosting.Services;
 public sealed class WikiReminder
 {
     private readonly WikiSession _wiki;
-    private readonly WikiSync _sync;
+    private readonly WikiLinks _links;
 
-    public WikiReminder(WikiSession wiki, WikiSync sync)
+    public WikiReminder(WikiSession wiki, WikiLinks links)
     {
         ArgumentNullException.ThrowIfNull(wiki);
-        ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(links);
 
         _wiki = wiki;
-        _sync = sync;
+        _links = links;
     }
 
     /// <summary>Reminder after a document change; <c>null</c> when it is not linked or both sides match.</summary>
@@ -28,7 +28,7 @@ public sealed class WikiReminder
     {
         var item = project.Items().FirstOrDefault(i => i.Id == documentId);
         return item is null || project.Definitions.WikiPath(item) is not { } path ? null : Safely(() =>
-            _wiki.Use(store => _sync.Status(project, store, documentId, null)[0]) switch
+            _wiki.Use(store => _links.Status(project, store, documentId, null)[0]) switch
             {
                 { State: LinkState.Push } => $"The wiki article {path} does not have this version yet. Tell the author and suggest push_to_wiki.",
                 { State: LinkState.Pull } => $"The wiki article {path} is newer than the document. Tell the author and suggest pull_from_wiki.",
@@ -41,7 +41,7 @@ public sealed class WikiReminder
     /// <summary>Pairs waiting for an exchange in the whole project; <c>null</c> when all of them match.</summary>
     public string? Pending(ScrivenerProject project) => !project.Items().Any(i => project.Definitions.WikiPath(i) is not null) ? null : Safely(() =>
     {
-        var groups = _wiki.Use(store => _sync.LinkedDocuments(project, store))
+        var groups = _wiki.Use(store => _links.LinkedDocuments(project, store))
             .Where(s => s.State != LinkState.Synced || s.IsOutdated).GroupBy(s => s.State).OrderBy(g => g.Key)
             .Select(g => $"{g.Key switch
             {

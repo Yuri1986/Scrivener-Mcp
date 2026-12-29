@@ -6,6 +6,9 @@ public interface IWikiPaths
     /// <summary>The path with <c>/</c> and the extension. A path that could leave the wiki directory is refused.</summary>
     string Normalize(string path);
 
+    /// <summary>Whether two normalized paths name the same article. Case does not count, as on the disk the wiki lies on.</summary>
+    bool Same(string a, string b);
+
     bool IsImage(string path);
 
     /// <summary>The normalized path of a file to create. A name Windows does not allow is refused.</summary>

@@ -59,6 +59,8 @@ public abstract class ArticleViewTestBase : IDisposable
 
     protected WikiSync Sync { get; }
 
+    protected WikiLinks Links { get; }
+
     protected ArticleViewTestBase()
     {
         Root = Path.Combine(Fixture.Root, "Wiki");
@@ -71,6 +73,7 @@ public abstract class ArticleViewTestBase : IDisposable
         Writer = services.Get<ProjectWriter>();
         Exchange = services.Get<WikiExchange>();
         Sync = services.Get<WikiSync>();
+        Links = services.Get<WikiLinks>();
         Store = TestParts.Wiki(Root, "wikilinks");
     }
 
@@ -97,7 +100,7 @@ public abstract class ArticleViewTestBase : IDisposable
 
     protected RtfDocument Read(string id) => Opened.ReadContent(Opened.Find(id));
 
-    protected LinkStatus Status(string id) => Sync.Status(Opened, Store, id, null).Single();
+    protected LinkStatus Status(string id) => Links.Status(Opened, Store, id, null).Single();
 
     /// <summary>An edit by the author: the same document with different Markdown.</summary>
     protected void Edit(string id, Func<string, string> change)

@@ -7,8 +7,6 @@ using Scrivener.Core.IO.Services;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
@@ -22,38 +20,27 @@ public sealed class ArticleEditor
     private readonly IEditPlans _plans;
     private readonly IPageWriter _pages;
     private readonly IEditText _text;
-    private readonly IMarkdownMerge _merge;
-    private readonly IPolishMarkers _markers;
-    private readonly ChangeHistory _history;
     private readonly IArticleStates _states;
     private readonly IProjectNames _names;
 
     public ArticleEditor(
-        ServerOptions options, TimeProvider clock, IEditPlans plans, IPageWriter pages, IEditText text, IMarkdownMerge merge, IPolishMarkers markers,
-        ChangeHistory history, IArticleStates states, IProjectNames names)
+        ServerOptions options, TimeProvider clock, IEditPlans plans, IPageWriter pages, IEditText text, IArticleStates states, IProjectNames names)
     {
-        ArgumentNullException.ThrowIfNull(names);
-
-        _names = names;
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(plans);
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(text);
-        ArgumentNullException.ThrowIfNull(merge);
-        ArgumentNullException.ThrowIfNull(markers);
-        ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(names);
 
         _options = options;
         _clock = clock;
         _plans = plans;
         _pages = pages;
         _text = text;
-        _merge = merge;
-        _markers = markers;
-        _history = history;
         _states = states;
+        _names = names;
     }
 
     /// <summary>Creates a document from an article in the wiki folder and writes the link on both sides.</summary>
@@ -105,22 +92,6 @@ public sealed class ArticleEditor
     /// <param name="file">Article without the link; <c>null</c> = do not change it.</param>
     public ChangeEntry? Unlink(ScrivenerProject project, BinderItem item, string wikiPath, ArticleFile? file) =>
         EditLink(project, item, ToolNames.Unlink, WriteOperation.UnlinkFromWiki, null, wikiPath, file, null);
-
-    /// <summary>Whether writing the article again would improve the look of the document, e.g. because new link targets have appeared.</summary>
-    public bool IsOutdated(ScrivenerProject project, BinderItem item, string shown)
-    {
-        // There is no point in offering a pull that would be refused anyway.
-        return item.IsInFolder(_options.WikiFolderTitle) && project.ReadComments(item).Count == 0
-            && project.ReadContent(item) is var now && _merge.Render(_text.Lines(shown).Trim('\n'), project.Styles) is var better
-            // Fewer images mean that their files are gone from the wiki, and a refresh would remove them from the document too.
-            && better.ImageCount >= now.ImageCount && Look(now) != Look(better);
-
-        (string, int) Look(RtfDocument document) => (_markers.ToEnglish(document.ToMarkdown()), document.Paragraphs.Count(p => p.Text.Length > 0 && (p.IsCode || p.IsRow || p.Runs.Any(r => r.Style.Code || r.Style.Strikethrough || r.Style.Highlight))));
-    }
-
-    public WikiState? LastExchange(ScrivenerProject project, BinderItem item) => _history.LastExchange(project, item.Id);
-
-    public IEnumerable<WikiState> Exchanges(ScrivenerProject project, BinderItem item) => _history.Exchanges(project, item.Id);
 
     /// <summary>Replaces the content, synopsis and keywords of a document with those of the article. The server does not change the title.</summary>
     public PageResult PullArticle(ScrivenerProject project, BinderItem item, ArticleContent article) =>

@@ -36,6 +36,8 @@ public sealed partial class WikiPaths : IWikiPaths
         return Checked(relative, path);
     }
 
+    public bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
     public bool IsImage(string path) => ImageExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
 
     private static string Checked(string relative, string path)

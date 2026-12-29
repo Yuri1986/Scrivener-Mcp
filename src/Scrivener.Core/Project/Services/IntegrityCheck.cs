@@ -25,22 +25,23 @@ public sealed class IntegrityCheck : IIntegrityCheck
     private readonly IFileSystem _fileSystem;
     private readonly IScrivenerIds _ids;
 
-    public IntegrityCheck(IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem, IScrivenerIds ids)
+    public IntegrityCheck(
+        IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem,
+        IScrivenerIds ids)
     {
-        ArgumentNullException.ThrowIfNull(ids);
-
-        _ids = ids;
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(statistics);
         ArgumentNullException.ThrowIfNull(checksum);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(ids);
 
-        _fileSystem = fileSystem;
         _rtf = rtf;
         _statistics = statistics;
         _checksum = checksum;
         _files = files;
+        _fileSystem = fileSystem;
+        _ids = ids;
     }
 
     public IReadOnlyList<IntegrityProblem> Run(ScrivenerProject project)

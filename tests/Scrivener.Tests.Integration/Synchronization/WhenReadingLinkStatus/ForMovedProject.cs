@@ -49,5 +49,5 @@ public sealed class ForMovedProject : WikiExchangeTestBase
         return TestParts.Loader.Open(target);
     }
 
-    private LinkState Status(ScrivenerProject project, string id) => Sync.Status(project, Store, id, null).Single().State;
+    private LinkState Status(ScrivenerProject project, string id) => Links.Status(project, Store, id, null).Single().State;
 }

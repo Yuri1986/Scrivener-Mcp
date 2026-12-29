@@ -52,6 +52,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<IYamlText, YamlText>();
         services.AddSingleton<IWikiArticleReader, WikiArticleReader>();
         services.AddSingleton<IWikiStoreFactory, FileWikiStoreFactory>();
+        services.AddSingleton<IWikiCatalog, WikiCatalog>();
         services.AddSingleton<ICodeMask, CodeMask>();
         services.AddSingleton<ILinkReplacer, LinkReplacer>();
         services.AddSingleton<MarkdownDialect>();
@@ -102,6 +103,8 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ArticleEditor>();
         services.AddSingleton<WikiExchange>();
         services.AddSingleton<IArticleDifferences, ArticleDifferences>();
+        services.AddSingleton<WikiLinks>();
+        services.AddSingleton<ArticleFromDocument>();
         services.AddSingleton<WikiSync>();
 
         return services;

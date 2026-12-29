@@ -18,9 +18,9 @@ public sealed class ArticleStates : IArticleStates
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(names);
 
-        _names = names;
         _pages = pages;
         _text = text;
+        _names = names;
     }
 
     public WikiState Current(ScrivenerProject project, BinderItem item, string wikiPath, string article) => new(

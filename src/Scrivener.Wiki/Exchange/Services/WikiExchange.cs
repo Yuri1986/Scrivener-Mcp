@@ -3,6 +3,7 @@ using System.Text;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Text.Abstractions;
@@ -10,7 +11,6 @@ using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Wiki.Exchange.Models;
 using Scrivener.Wiki.Storage.Abstractions;
-
 
 namespace Scrivener.Wiki.Exchange.Services;
 
@@ -23,8 +23,11 @@ public sealed partial class WikiExchange
     private readonly IYamlText _yaml;
     private readonly IWikiArticleReader _articles;
     private readonly IWikiPaths _paths;
+    private readonly IScrivenerIds _ids;
 
-    public WikiExchange(ArticleEditor editor, TimeProvider clock, IMarkdownMerge merge, IYamlText yaml, IWikiArticleReader articles, IWikiPaths paths)
+    public WikiExchange(
+        ArticleEditor editor, TimeProvider clock, IMarkdownMerge merge, IYamlText yaml, IWikiArticleReader articles, IWikiPaths paths,
+        IScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);
@@ -32,6 +35,7 @@ public sealed partial class WikiExchange
         ArgumentNullException.ThrowIfNull(yaml);
         ArgumentNullException.ThrowIfNull(articles);
         ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(ids);
 
         _editor = editor;
         _clock = clock;
@@ -39,6 +43,7 @@ public sealed partial class WikiExchange
         _yaml = yaml;
         _articles = articles;
         _paths = paths;
+        _ids = ids;
     }
 
     /// <summary>Creates a document from an article and links the two.</summary>
@@ -51,12 +56,12 @@ public sealed partial class WikiExchange
         }
 
         // A document removed from the project or lying in the trash does not block another import.
-        if (article.Link is { } link && !Same(link.Project, project.Identifier))
+        if (article.Link is { } link && !link.IsOfProject(project.Identifier))
         {
             throw new ScrivenerException($"The article {article.Path} is linked to another project. Remove that link first.");
         }
 
-        var id = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var id = _ids.Create();
         var linked = article.WithLink(project.Identifier, id, _clock.GetUtcNow());
         var view = new LinkedArticles(project, store, _merge).View(article.Path, article.Body);
         return _editor.ImportArticle(project, new ArticleImport(
@@ -102,13 +107,13 @@ public sealed partial class WikiExchange
         var path = project.Definitions.WikiPath(item) ?? throw new ScrivenerException($"“{item.Title}” is not linked to a wiki article.");
         // The link in the article may already point to another document; it is then left alone.
         var article = store.Exists(path) ? store.Read(path) : null;
-        var isMine = article?.Link is { } link && Same(link.DocumentId, item.Id) && Same(link.Project, project.Identifier);
+        var isMine = article?.Link is { } link && link.PointsTo(project.Identifier, item.Id);
         _editor.Unlink(project, item, path, isMine ? new ArticleFile(article!.ToBytes(), article.WithoutLink().ToBytes()) : null);
         return new ExportResult(item.Path, path);
     }
 
-    private static BinderItem? Linked(ScrivenerProject project, string path) =>
-        project.Items().FirstOrDefault(i => project.Definitions.WikiPath(i) is { } p && string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+    private BinderItem? Linked(ScrivenerProject project, string path) =>
+        project.Items().FirstOrDefault(i => project.Definitions.WikiPath(i) is { } p && _paths.Same(p, path));
 
     private string NewArticle(ScrivenerProject project, BinderItem item, ArticleView view)
     {
@@ -127,6 +132,4 @@ public sealed partial class WikiExchange
         var body = _merge.Apply("", project.ReadContent(item), project.ReadComments(item), project.Styles, view);
         return body.Length > 0 ? text.Append('\n').Append(body).ToString() : text.ToString();
     }
-
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

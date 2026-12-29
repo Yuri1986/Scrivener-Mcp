@@ -19,15 +19,16 @@ public sealed class PageEditor
     private readonly ChangeHistory _history;
     private readonly IScrivenerIds _ids;
 
-    public PageEditor(ServerOptions options, TimeProvider clock, IEditPlans plans, IPageWriter pages, IEditText text, ChangeHistory history, IScrivenerIds ids)
+    public PageEditor(
+        ServerOptions options, TimeProvider clock, IEditPlans plans, IPageWriter pages, IEditText text, ChangeHistory history, IScrivenerIds ids)
     {
-        ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(plans);
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(ids);
 
         _options = options;
         _clock = clock;

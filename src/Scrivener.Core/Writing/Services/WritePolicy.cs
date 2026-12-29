@@ -35,9 +35,6 @@ public sealed partial class WritePolicy
         ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths, IRtfStructure structure,
         IDocsChecksum checksum, IScrivenerIds ids)
     {
-        ArgumentNullException.ThrowIfNull(ids);
-
-        _ids = ids;
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(rtf);
@@ -45,14 +42,16 @@ public sealed partial class WritePolicy
         ArgumentNullException.ThrowIfNull(wikiPaths);
         ArgumentNullException.ThrowIfNull(structure);
         ArgumentNullException.ThrowIfNull(checksum);
+        ArgumentNullException.ThrowIfNull(ids);
 
-        _checksum = checksum;
         _options = options;
         _access = access;
         _rtf = rtf;
         _frontMatter = frontMatter;
         _wikiPaths = wikiPaths;
         _structure = structure;
+        _checksum = checksum;
+        _ids = ids;
     }
 
     /// <summary>Preconditions of every write: writes enabled, a known format, a closed project in an allowed directory.</summary>

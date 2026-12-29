@@ -14,7 +14,7 @@ public sealed class ForBrokenLinks : WikiExchangeTestBase
         var id = await Imported();
         File.Move(Article(Ala), Article("Postacie/Alice.md"));
 
-        var statuses = Sync.Status(Opened, Store, null, null);
+        var statuses = Links.Status(Opened, Store, null, null);
 
         foreach (var s in statuses)
         {
@@ -22,7 +22,7 @@ public sealed class ForBrokenLinks : WikiExchangeTestBase
         }
         await Assert.That(statuses.Select(s => s.WikiPath)).IsEquivalentTo([Ala, "Postacie/Alice.md"], CollectionOrdering.Matching);
         await Refused("Broken link", () => Sync.Pull(Opened, Store, id, OtherSideChanges.Discard));
-        await Refused("is not linked", () => Sync.Status(Opened, Store, null, "Empty"));
+        await Refused("is not linked", () => Links.Status(Opened, Store, null, "Empty"));
         await Refused("is not linked", () => Sync.Pull(Opened, Store, TestProject.Scene1, OtherSideChanges.Discard));
     }
 }

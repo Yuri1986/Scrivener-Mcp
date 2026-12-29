@@ -65,6 +65,8 @@ public abstract class WikiExchangeTestBase : IDisposable
 
     protected WikiSync Sync => Services.Get<WikiSync>();
 
+    protected WikiLinks Links => Services.Get<WikiLinks>();
+
     protected ProjectEditor Editor => Services.Get<ProjectEditor>();
 
     protected async Task<string> Imported()
@@ -74,7 +76,7 @@ public abstract class WikiExchangeTestBase : IDisposable
         return id;
     }
 
-    protected LinkState State(string id) => Sync.Status(Opened, Store, id, null).Single().State;
+    protected LinkState State(string id) => Links.Status(Opened, Store, id, null).Single().State;
 
     /// <summary>An edit by the author in Scrivener, bypassing the server.</summary>
     protected async Task EditDocument(string id, string old, string changed)

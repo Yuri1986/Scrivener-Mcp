@@ -32,16 +32,20 @@ public sealed class WikiExchangeTools
     private readonly WikiSession _wiki;
     private readonly WikiExchange _exchange;
     private readonly WikiSync _sync;
+    private readonly WikiLinks _links;
     private readonly WikiReminder _reminder;
     private readonly IOptions<ServerOptions> _options;
     private readonly IPager _pager;
 
-    public WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiReminder reminder, IOptions<ServerOptions> options, IPager pager)
+    public WikiExchangeTools(
+        ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiLinks links, WikiReminder reminder,
+        IOptions<ServerOptions> options, IPager pager)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(wiki);
         ArgumentNullException.ThrowIfNull(exchange);
         ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(reminder);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(pager);
@@ -50,6 +54,7 @@ public sealed class WikiExchangeTools
         _wiki = wiki;
         _exchange = exchange;
         _sync = sync;
+        _links = links;
         _reminder = reminder;
         _options = options;
         _pager = pager;
@@ -87,7 +92,7 @@ public sealed class WikiExchangeTools
         [Description("Article path, instead of a document")] string? wikiPath = null,
         [Description("Page number of the result, from 1")] int page = 1) => Use((project, store) =>
     {
-        var pairs = _sync.Status(project, store, document, wikiPath);
+        var pairs = _links.Status(project, store, document, wikiPath);
         var text = new StringBuilder($"Links: {pairs.Count}\n");
         foreach (var group in pairs.GroupBy(p => p.State).OrderByDescending(g => g.Key))
         {
@@ -122,24 +127,10 @@ public sealed class WikiExchangeTools
             return Describe(_sync.Pull(project, store, document!, force ? OtherSideChanges.Discard : OtherSideChanges.Protect));
         }
 
-        var text = new StringBuilder();
-        foreach (var pair in _sync.Status(project, store, null, null).Where(p => p.State is LinkState.Pull or LinkState.Conflict || p.IsOutdated))
-        {
-            string outcome;
-            try
-            {
-                outcome = _sync.Pull(project, store, pair.DocumentId!, OtherSideChanges.Protect).Outcome;
-            }
-            catch (ScrivenerException e)
-            {
-                // A refusal for one document does not stop the others; the earlier ones are already written.
-                outcome = e.Message;
-            }
-
-            text.Append("- ").Append(pair.Document).Append(" ↔ ").Append(pair.WikiPath).Append(": ").Append(outcome).Append('\n');
-        }
-
-        return text.Length > 0 ? Shortened(text.ToString().TrimEnd()) : "There is nothing to pull from the wiki.";
+        var attempts = _sync.PullAll(project, store);
+        return attempts.Count == 0
+            ? "There is nothing to pull from the wiki."
+            : Shortened(string.Join('\n', attempts.Select(a => $"- {a.Pair.Document} ↔ {a.Pair.WikiPath}: {(a.Result is { } result ? Outcome(result) : a.Refusal)}")));
     });
 
     [McpServerTool(Name = ToolNames.PushToWiki, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -169,25 +160,9 @@ public sealed class WikiExchangeTools
         [Description("Page number of the list, from 1")] int page = 1) => Use((project, store) =>
     {
         int[] wiki = fromWiki ?? [], scrivener = fromScrivener ?? [];
-        if (string.IsNullOrWhiteSpace(version))
-        {
-            return wiki.Length + scrivener.Length > 0
-                ? throw new ScrivenerException("Give the version of the list that the author has seen. Call without numbers to get the list.")
-                : _pager.Page(Text(_sync.Compare(project, store, document)), page, _options.Value.MaxResultChars);
-        }
-
-        if (wiki.Intersect(scrivener).ToList() is { Count: > 0 } both)
-        {
-            throw new ScrivenerException($"Both sides were chosen for: {string.Join(", ", both)}.");
-        }
-
-        var choices = wiki.Distinct().ToDictionary(n => n, _ => ArticleSide.Wiki);
-        foreach (var number in scrivener)
-        {
-            choices[number] = ArticleSide.Scrivener;
-        }
-
-        return Describe(_sync.Resolve(project, store, document, version.Trim(), choices));
+        return string.IsNullOrWhiteSpace(version) && wiki.Length + scrivener.Length == 0
+            ? _pager.Page(Text(_sync.Compare(project, store, document)), page, _options.Value.MaxResultChars)
+            : Describe(_sync.Resolve(project, store, document, version, wiki, scrivener));
     });
 
     private static string Text(ArticleComparison comparison)
@@ -234,7 +209,22 @@ public sealed class WikiExchangeTools
         : text[.._options.Value.MaxResultChars] + "\n… (shortened; the whole text is in the change journal)";
 
     private static string Text(SyncResult result) =>
-        $"{result.Document} ↔ {result.WikiPath}\n{result.Outcome}" + (result.Difference.Length > 0 ? $"\n\nChanges in the article:\n{result.Difference}" : "");
+        $"{result.Document} ↔ {result.WikiPath}\n{Outcome(result)}" + (result.Difference.Length > 0 ? $"\n\nChanges in the article:\n{result.Difference}" : "");
+
+    private static string Outcome(SyncResult result) => result.Outcome switch
+    {
+        SyncOutcome.Unchanged => "no change: both sides match",
+        SyncOutcome.Refreshed => "refreshed the look of the document; the content did not change",
+        SyncOutcome.Updated => "updated the document." +
+            (result.ArticleTitle is { } title ? $" The article title is “{title}”; the server does not change titles in the binder." : ""),
+        SyncOutcome.Conflict => "CONFLICT: both sides have changed, so nothing was overwritten. Neither side is right by default. " +
+            $"List the differences with {ToolNames.ResolveDifferences} and ask the author which side to keep for each.",
+        SyncOutcome.Preview => (result.State == LinkState.Conflict ? "CONFLICT: both sides have changed. " : "") +
+            "Preview, nothing was written. Show it to the author and, once they agree, call again with confirm=true" +
+            (result.State is LinkState.Push ? "." : " and force=true to discard the changes from the wiki."),
+        SyncOutcome.Written => "written to the wiki",
+        _ => "written; both sides now have the same version",
+    };
 
     private T Use<T>(Func<ScrivenerProject, IWikiStore, T> operation) =>
         _wiki.Use(store => _session.Use(project => operation(project, store)));
