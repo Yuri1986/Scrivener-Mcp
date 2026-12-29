@@ -41,7 +41,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 ```
 /
 ├─ src/
-│  ├─ Scrivener.Core/               model, parser, RTF and Markdown, write policy and writer. No MCP, no wiki.
+│  ├─ Scrivener.Core/               model, parser, RTF and Markdown, write policy and writer, also for the wiki file of a change. No MCP.
 │  │  ├─ Common/                    ScrivenerException, the names of the server's operations (ToolNames)
 │  │  ├─ Configuration/             ServerOptions
 │  │  ├─ IO/                        shared reads, atomic writes, path checks
@@ -92,7 +92,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 └─ README.md  LICENSE  SECURITY.md
 ```
 
-- **Layers:** `Scrivener.Core` references nothing of MCP or the wiki. `Scrivener.Wiki` references Core. `Scrivener.Mcp` references both and is the only project that knows MCP, hosting and the network.
+- **Layers:** `Scrivener.Core` references nothing of MCP and not `Scrivener.Wiki`. It knows the wiki only as a file a change writes: where it lies, its link block and exchange state, and the rules for writing it (ADR 0017). Reading a wiki, its dialects, the exchange and the decisions of a sync are `Scrivener.Wiki`, which references Core. `Scrivener.Mcp` references both and is the only project that knows MCP, hosting and the network.
 - Namespaces always match folders (the default `.editorconfig` rule `dotnet_style_namespace_match_folder`).
 - **Scrivener.Tests.Common** has no tests, so it follows the `src` layout (`IO/Services/FaultyWriter.cs`).
 
@@ -163,7 +163,7 @@ Every `.cs` file goes through `dotnet format`, and CI rejects any file that woul
 All code follows SOLID. Any exception needs the author's approval before the code is written.
 
 - **S — single responsibility:** one reason to change per class. MCP tool classes hold no logic beyond describing the tool, calling a service and shaping the result. Services do one job (`ProjectAccess`, `ProjectState`, `WritePolicy`, `ProjectWriter`, `WikiLinks`, `WikiSync`, `GitHubReleases`, ...).
-- **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect` and registering it in the container, and a new store by implementing `IWikiStore` and `IWikiStoreFactory`, without editing their callers. Windows-only behaviour is added through an interface and its implementation.
+- **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect` and registering it in the container, and a new store to read from by implementing `IWikiStore` and `IWikiStoreFactory`, without editing their callers. Writing to a wiki goes through `ProjectWriter` to a file (ADR 0017). Windows-only behaviour is added through an interface and its implementation.
 - **L — Liskov substitution:** every implementation honours its interface contract. No `NotSupportedException` in a subtype where callers expect behaviour.
 - **I — interface segregation:** small interfaces (`IFileWriter`, `IScrivenerProcessDetector`, `IUpdateStatus`), not one big platform interface.
 - **D — dependency inversion:** services are composed in one composition root (`Program.cs` and `DependencyInjection/`, `Microsoft.Extensions.DependencyInjection`). No `new` of services inside other services, no `IServiceProvider` in a constructor, and no static state. Time comes from an injected `TimeProvider`, the file system from an injected `IFileSystem` (System.IO.Abstractions), the environment from `ISystemEnvironment`.
