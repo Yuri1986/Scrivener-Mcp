@@ -122,7 +122,7 @@ public sealed partial class RtfWriter : IRtfWriter
             else
             {
                 // When the project lacks the style, headings and quotes stay literal, with their markers.
-                var runs = block.Kind == BlockKind.Paragraph ? block.Runs : _markdown.Inline(block.Source, sheet.CodeSpan is not null);
+                var runs = block.Kind == BlockKind.Paragraph ? block.Runs : _markdown.Inline(block.Source, sheet);
                 text.Append("\\pard\\plain \\sa120\\ltrch\\loch ");
                 AppendRuns(runs, size);
             }

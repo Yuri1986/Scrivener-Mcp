@@ -24,7 +24,7 @@ public sealed partial class ForFilesSavedByScrivener
 
         foreach (var word in words)
         {
-            var edited = TestParts.TextEditor.Replace(rtf, word, "1 żółw — „x”");
+            var edited = TestParts.TextEditor.Replace(rtf, word, "1 żółw — „x”")!;
 
             await Assert.That(TestParts.Structure.IsSame(rtf, edited)).IsTrue();
             await Assert.That(TestParts.Rtf.Read(edited).ToMarkdown()).IsEqualTo(document.ToMarkdown().Replace(word, "1 żółw — „x”", StringComparison.Ordinal));
@@ -54,7 +54,8 @@ public sealed partial class ForFilesSavedByScrivener
             };
             try
             {
-                var edited = TestParts.TextEditor.Replace(rtf, passage, replacement);
+                // The same words again change nothing, and then the file is as it was.
+                var edited = TestParts.TextEditor.Replace(rtf, passage, replacement) ?? rtf;
 
                 await Assert.That(Paragraphs(edited)).IsEqualTo(Joined(text[..start] + replacement + text[(start + passage.Length)..]));
                 await Assert.That(TestParts.Structure.IsSame(rtf, edited)).IsTrue();

@@ -6,6 +6,7 @@ using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
@@ -16,8 +17,8 @@ namespace Scrivener.Core.Writing.Services;
 public sealed class ProjectEditor
 {
     private static readonly string[] NoteTemplates = ["notes.rtf", "content.rtf"];
-    private static readonly string[] Yes = ["yes", "true", "1", "tak"]; // The author's prompts may be in Polish.
-    private static readonly string[] No = ["no", "false", "0", "nie"];
+    private static readonly string[] Yes = ["yes", "true", "1", PolishMarkers.Yes];
+    private static readonly string[] No = ["no", "false", "0", PolishMarkers.No];
 
     private readonly TimeProvider _clock;
     private readonly IRtfWriter _rtfWriter;

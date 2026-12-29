@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 using Scrivener.Wiki.Dialects.Models;
 
 
@@ -294,7 +295,7 @@ public sealed partial class ArticleView : IMarkdownView
     private static partial Regex OpeningMarks();
 
     // Version 1.0.0-rc.1 and earlier wrote the Polish marker, which may still be in articles.
-    [GeneratedRegex(@"!\[(?:image|obraz)\](?!\()")]
+    [GeneratedRegex(@"!\[(?:image|" + PolishMarkers.ImageWord + @")\](?!\()")]
     private static partial Regex ImageToken();
 
     [GeneratedRegex(@"(?:^|\|)\s*(?<width>[1-9]\d{0,3})(?:x\d{1,4})?\s*$")]

@@ -25,14 +25,14 @@ public sealed class RtfTextEditor : IRtfTextEditor
         _diff = diff;
     }
 
-    public byte[] Replace(byte[] rtf, string find, string replace)
+    public byte[]? Replace(byte[] rtf, string find, string replace)
     {
         var view = Read(rtf);
         var (passage, replacement) = (RtfTextView.Normalize(find), RtfTextView.Normalize(replace));
         var start = Locate(view.Text, passage);
         if (passage == replacement)
         {
-            return rtf;
+            return null;
         }
 
         var planner = new RtfPatchPlanner(view);

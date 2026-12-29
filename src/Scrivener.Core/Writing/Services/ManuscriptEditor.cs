@@ -43,8 +43,7 @@ public sealed class ManuscriptEditor
         {
             var path = item.DataFile("content.rtf");
             var current = plan.Read(path) ?? throw new ScrivenerException($"“{item.Title}” has no text yet. Write the first words in Scrivener.");
-            var edited = _rtf.Replace(current, find, replace);
-            if (edited.AsSpan().SequenceEqual(current))
+            if (_rtf.Replace(current, find, replace) is not { } edited)
             {
                 return;
             }

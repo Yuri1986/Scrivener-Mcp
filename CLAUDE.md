@@ -15,7 +15,7 @@ Scrivener MCP is an MCP server (stdio, .NET 10) for Scrivener 3 projects on Wind
 
 Everything in this repository and on GitHub is in English: code, comments, tool descriptions, messages, documentation, configuration, scripts, commits, branch names, pull requests, issues and release notes. This holds even when the conversation is in another language.
 
-- Polish stays only in test data that checks Polish characters (including `tests/fixtures/`) and in text the server recognises in existing projects (`PolishMarkers`).
+- Polish stays only in test data that checks Polish characters (including `tests/fixtures/`) and in `PolishMarkers`: the text the server recognises in existing projects, and the author's "yes" and "no".
 
 ## Inviolable rules
 

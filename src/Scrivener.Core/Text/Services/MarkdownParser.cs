@@ -118,16 +118,16 @@ public sealed partial class MarkdownParser : IMarkdownParser
             else if (lists.Count > 0 && line.Length > text.Length && blocks[^1].Kind is BlockKind.Bullet or BlockKind.Number)
             {
                 // An indented line under a list item is its continuation.
-                blocks[^1] = blocks[^1] with { Runs = [.. blocks[^1].Runs, new RtfRun(" ", default), .. Inline(text, codeSpans)], LastLine = number - 1 };
+                blocks[^1] = blocks[^1] with { Runs = [.. blocks[^1].Runs, new RtfRun(" ", default), .. Runs(text, codeSpans)], LastLine = number - 1 };
             }
             else
             {
                 lists.Clear();
                 blocks.Add(Heading().Match(text) is { Success: true } heading
-                    ? new MarkdownBlock(BlockKind.Heading, text, Inline(heading.Groups["text"].Value, codeSpans), heading.Groups["marks"].Length)
+                    ? new MarkdownBlock(BlockKind.Heading, text, Runs(heading.Groups["text"].Value, codeSpans), heading.Groups["marks"].Length)
                     : text[0] == '>'
-                        ? new MarkdownBlock(BlockKind.Quote, text, Inline(text[1..].Trim(), codeSpans))
-                        : new MarkdownBlock(BlockKind.Paragraph, text, Inline(text, codeSpans)));
+                        ? new MarkdownBlock(BlockKind.Quote, text, Runs(text[1..].Trim(), codeSpans))
+                        : new MarkdownBlock(BlockKind.Paragraph, text, Runs(text, codeSpans)));
             }
         }
 
@@ -151,7 +151,7 @@ public sealed partial class MarkdownParser : IMarkdownParser
                         FirstLine = number + i,
                         LastLine = number + (i == 0 ? 1 : i),
                         IsLastRow = i == length - 1 || length == 2,
-                        Cells = [.. CellsOf(row).Select(c => Inline(c, codeSpans))],
+                        Cells = [.. CellsOf(row).Select(c => Runs(c, codeSpans))],
                     });
                 }
             }
@@ -196,7 +196,7 @@ public sealed partial class MarkdownParser : IMarkdownParser
 
             var list = lists.Peek();
             blocks.Add(new MarkdownBlock(
-                list.Numbered ? BlockKind.Number : BlockKind.Bullet, item.Value.Trim(), Inline(item.Groups["text"].Value, codeSpans),
+                list.Numbered ? BlockKind.Number : BlockKind.Bullet, item.Value.Trim(), Runs(item.Groups["text"].Value, codeSpans),
                 lists.Count - 1, list.Id, list.Next++));
         }
 
@@ -263,7 +263,14 @@ public sealed partial class MarkdownParser : IMarkdownParser
         void Add(int end) => cells.Add(text[start..end].Trim().Replace("\\|", "|", StringComparison.Ordinal));
     }
 
-    public IReadOnlyList<RtfRun> Inline(string text, bool codeSpans)
+    public IReadOnlyList<RtfRun> Inline(string text, StyleSheet sheet)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+
+        return Runs(text, sheet.CodeSpan is not null);
+    }
+
+    private static IReadOnlyList<RtfRun> Runs(string text, bool codeSpans)
     {
         var runs = new RunBuilder();
         Inline(text, default, runs, codeSpans);

@@ -13,5 +13,6 @@ public interface IMarkdownParser
     /// <summary>Number of rows of the table that starts at the first line <paramref name="line"/> gives; 0 when it is not a table.</summary>
     int TableLength(Func<int, string?> line);
 
-    IReadOnlyList<RtfRun> Inline(string text, bool codeSpans);
+    /// <summary>The formatting inside one line. A code span without its style in <paramref name="sheet"/> stays literal.</summary>
+    IReadOnlyList<RtfRun> Inline(string text, StyleSheet sheet);
 }
