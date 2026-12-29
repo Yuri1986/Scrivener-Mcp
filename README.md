@@ -49,12 +49,17 @@ also after a Scrivener crash: in that case open the project and close it normall
 Every change is first prepared in memory and passes through `WritePolicy`. The server then copies the `.scrivx` and the files to be changed,
 writes them atomically, verifies the result and adds an entry to the journal. If anything fails, it restores the state from before the change.
 Along with the change it updates the `Files\search.indexes` index, so that the corkboard and search in Scrivener show the new state.
-A write interrupted by the server shutting down is rolled back before the next change.
+A write interrupted by the server shutting down is rolled back before the next change. Until then `open_project` warns that the project
+may hold a part of that write: do not edit the project in Scrivener before the server's next write has settled it.
+If the server reports that the record of an unfinished change cannot be read, it stops writing and names the file (`pending.json` in a backup folder).
+Compare the project with the files next to it, then delete that `pending.json`.
 
 Backups and `changelog.jsonl` are kept in `BackupDirectory\<project>-<identifier>\`, by default under `%LOCALAPPDATA%\ScrivenerMcp\backups`.
-They contain text from the project. The server never deletes them.
+They contain text from the project. The server never deletes the journal or the backup of a change that is in the project.
+A change that failed and was rolled back leaves no backup. If rolling back fails too, the backup stays and the message gives its path.
 
 `undo_last_change` refuses when the changed files are newer than the server's write, so that it does not discard later work by the author.
+The same holds for the wiki: if you save an article while the server is exchanging it, the server writes nothing and asks Claude to call the tool again.
 
 The write rules apply only when Claude uses this server's tools. If you give Claude access to the project folder,
 it can change files directly, bypassing `WritePolicy`. So do not attach the project folder to a conversation.
@@ -89,7 +94,8 @@ Supported: paragraphs, lists, tables, bold, italics, `~~strikethrough~~`, `==hig
 ("Heading 1", "Heading 2", "Block Quote", "Code Block" and "Code Span" by default). Every non-empty line is a separate paragraph. Other syntax, such as images,
 `[[links]]` and `###`, stays in the text literally. Wiki articles have more formatting: [docs/WIKI-FORMAT.md](docs/WIKI-FORMAT.md).
 
-Logs: `%LOCALAPPDATA%\ScrivenerMcp\logs`.
+Logs: `%LOCALAPPDATA%\ScrivenerMcp\logs`. They name tools, operations, files and document identifiers, and never contain text from the project:
+a refused request is logged without its message, which goes only to Claude.
 
 ## Installation (Windows)
 

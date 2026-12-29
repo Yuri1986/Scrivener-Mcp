@@ -15,18 +15,21 @@ internal sealed class ChangeJournal
 {
     private readonly string _path;
     private readonly ISharedFileReader _files;
+    private readonly IDurableFiles _durable;
 
     private readonly IFileSystem _fileSystem;
 
-    public ChangeJournal(string path, ISharedFileReader files, IFileSystem fileSystem)
+    public ChangeJournal(string path, ISharedFileReader files, IDurableFiles durable, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(durable);
         ArgumentNullException.ThrowIfNull(fileSystem);
 
         _fileSystem = fileSystem;
         _path = path;
         _files = files;
+        _durable = durable;
     }
 
     public static readonly JsonSerializerOptions Json = new()
@@ -37,20 +40,7 @@ internal sealed class ChangeJournal
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public void Append(ChangeEntry entry)
-    {
-        using var stream = new FileStream(_path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
-        var prefix = "";
-        if (stream.Length > 0)
-        {
-            // A truncated last line (power loss) must not stick to the new entry.
-            stream.Seek(-1, SeekOrigin.End);
-            prefix = stream.ReadByte() == '\n' ? "" : "\n";
-        }
-
-        stream.Write(Encoding.UTF8.GetBytes(prefix + JsonSerializer.Serialize(entry, Json) + "\n"));
-        stream.Flush(flushToDisk: true);
-    }
+    public void Append(ChangeEntry entry) => _durable.AppendLine(_path, JsonSerializer.Serialize(entry, Json));
 
     public IReadOnlyList<ChangeEntry> Read()
     {

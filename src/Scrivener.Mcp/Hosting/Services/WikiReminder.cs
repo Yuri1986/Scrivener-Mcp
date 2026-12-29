@@ -1,5 +1,4 @@
-using ModelContextProtocol;
-
+using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Project.Services;
 using Scrivener.Wiki.Synchronization.Models;
 using Scrivener.Wiki.Synchronization.Services;
@@ -62,7 +61,7 @@ public sealed class WikiReminder
         {
             return check();
         }
-        catch (McpException e)
+        catch (Exception e) when (e is ScrivenerException or IOException or UnauthorizedAccessException)
         {
             return $"Could not check the link to the wiki: {e.Message}";
         }

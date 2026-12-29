@@ -2,7 +2,6 @@ using System.ComponentModel;
 
 using Microsoft.Extensions.Options;
 
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
@@ -38,20 +37,13 @@ internal sealed class UpdateTools
         [Description("Exact version number the author agreed to, e.g. 1.2.0")] string version,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var requested = ReleaseVersion.Parse(version);
-            return requested.Kind < ReleaseVersion.ParseChannel(_options.Value.UpdateChannel)
-                ? throw new ScrivenerException($"Version {requested} is outside the “{_options.Value.UpdateChannel}” channel. " +
-                    "The author can change the channel in appsettings.json (UpdateChannel) or install the version with the command ScrivenerMcp.exe update.")
-                : !requested.IsNewerThan(_updater.Running)
-                ? throw new ScrivenerException($"Version {requested} is not newer than the running one ({_updater.Running}). " +
-                    "The author can return to an older one in a terminal: ScrivenerMcp.exe rollback.")
-                : await _updater.InstallAsync(await _updater.FindAsync(requested, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is ScrivenerException or IOException or UnauthorizedAccessException)
-        {
-            throw new McpException(e.Message, e);
-        }
+        var requested = ReleaseVersion.Parse(version);
+        return requested.Kind < ReleaseVersion.ParseChannel(_options.Value.UpdateChannel)
+            ? throw new ScrivenerException($"Version {requested} is outside the “{_options.Value.UpdateChannel}” channel. " +
+                "The author can change the channel in appsettings.json (UpdateChannel) or install the version with the command ScrivenerMcp.exe update.")
+            : !requested.IsNewerThan(_updater.Running)
+            ? throw new ScrivenerException($"Version {requested} is not newer than the running one ({_updater.Running}). " +
+                "The author can return to an older one in a terminal: ScrivenerMcp.exe rollback.")
+            : await _updater.InstallAsync(await _updater.FindAsync(requested, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 }

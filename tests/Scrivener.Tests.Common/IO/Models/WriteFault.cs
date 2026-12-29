@@ -11,4 +11,7 @@ public enum WriteFault
 
     /// <summary>The failing write and everything after it throws, deletes included, so a rollback fails too.</summary>
     KeepsThrowing,
+
+    /// <summary>The failing write and every one after it succeeds silently with wrong content, so a rollback seems to work.</summary>
+    KeepsWritingWrongContent,
 }

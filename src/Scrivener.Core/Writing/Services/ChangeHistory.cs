@@ -1,3 +1,4 @@
+using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
@@ -18,6 +19,22 @@ public sealed class ChangeHistory
 
     /// <summary>Changes in this project, from the oldest.</summary>
     public IReadOnlyList<ChangeEntry> History(ScrivenerProject project) => _stores.Open(project).History(project.DirectoryPath);
+
+    /// <summary>
+    /// Whether a write by the server to this project was interrupted and is not settled yet, so the project may hold a part of it.
+    /// Without a usable backup directory there is no such write to find, and the next write says what is wrong with the directory.
+    /// </summary>
+    public bool HasUnfinishedChange(ScrivenerProject project)
+    {
+        try
+        {
+            return _stores.Open(project).HasUnfinished(project.DirectoryPath);
+        }
+        catch (ScrivenerException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Markdown from the last page write that has not been undone; <c>null</c> when the server did not create the page.</summary>
     internal string? LastPageContent(ScrivenerProject project, string id)

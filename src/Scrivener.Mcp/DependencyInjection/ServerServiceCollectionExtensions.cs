@@ -47,7 +47,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<IWikiPaths, WikiPaths>();
         services.AddSingleton<IPause, ThreadPause>();
         services.AddSingleton<IFileRetry, FileRetry>();
-        services.AddSingleton<IToolGuard, ToolGuard>();
+        services.AddSingleton<ToolRefusals>();
         services.AddSingleton<IFrontMatter, FrontMatter>();
         services.AddSingleton<IYamlText, YamlText>();
         services.AddSingleton<IWikiArticleReader, WikiArticleReader>();
@@ -76,6 +76,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<WikiSession>();
         services.AddSingleton<WikiReminder>();
         services.AddSingleton<IFileWriter, AtomicFileWriter>();
+        services.AddSingleton<IDurableFiles, DurableFiles>();
         services.AddSingleton<ISearchIndex, SearchIndex>();
         services.AddSingleton<WritePolicy>();
         services.AddSingleton<IChangeFiles, ChangeFiles>();

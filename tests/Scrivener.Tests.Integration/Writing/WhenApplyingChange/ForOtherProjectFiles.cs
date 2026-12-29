@@ -9,14 +9,21 @@ public sealed class ForOtherProjectFiles : ProjectWriterTestBase
     [MethodDataSource(typeof(ProjectWriterTestBase), nameof(AllOperations))]
     public async Task AreRefusedForEveryOperation(WriteOperation operation)
     {
-        string[] paths =
+        (string Path, string Expected)[] cases =
         [
-            Data(TestProject.Scene1, "content.comments"), Data(TestProject.Scene1, "content.RTF"), Data(TestProject.Scene1, "../x.txt"),
-            Data(Page, "content.rtf"), "Files/user.lock", "Files/search.indexes", "Files/binder.autosave", "../beside.txt", "Other.scrivx",
+            (Data(TestProject.Scene1, "content.comments"), "may not change the file"),
+            (Data(TestProject.Scene1, "content.RTF"), "does not write the file"),
+            (Data(TestProject.Scene1, "../x.txt"), "does not write the file"),
+            (Data(Page, "content.rtf"), "is not in the binder"),
+            ("Files/user.lock", "does not write the file"),
+            ("Files/search.indexes", "does not write the file"),
+            ("Files/binder.autosave", "does not write the file"),
+            ("../beside.txt", "does not write the file"),
+            ("Other.scrivx", "does not write the file"),
         ];
-        foreach (var path in paths)
+        foreach (var (path, expected) in cases)
         {
-            await AssertDenied("", () => Writer().Apply(Fixture.Open(), Request(operation), p => p.Write(path, Rtf)));
+            await AssertDenied(expected, () => Writer().Apply(Fixture.Open(), Request(operation), p => p.Write(path, Rtf)));
         }
 
         await Assert.That(File.Exists(Path.Combine(Fixture.Root, "beside.txt"))).IsFalse();

@@ -1,3 +1,4 @@
+using Scrivener.Core.Common.Exceptions;
 using Scrivener.Mcp.Hosting.Abstractions;
 
 namespace Scrivener.Mcp.Hosting.Services;
@@ -11,7 +12,7 @@ public sealed class Pager : IPager
         var pages = Split(text, maxChars);
         if (page < 1 || page > pages.Count)
         {
-            throw new ArgumentException($"There is no page {page}. Number of pages: {pages.Count}.");
+            throw new ScrivenerException($"There is no page {page}. Number of pages: {pages.Count}.");
         }
 
         var content = text[pages[page - 1]];

@@ -37,4 +37,27 @@ public sealed class ForFailedWrite : ProjectWriterTestBase
 
         await Assert.That(State()).IsEquivalentTo(before);
     }
+
+    /// <summary>A write that only seems to be undone: every file "restored" has other bytes than before. The backup is then all that is right.</summary>
+    [Test]
+    public async Task RestoreThatDoesNotBringTheFilesBack_KeepsTheBackup()
+    {
+        var message = Assert.Throws<ScrivenerException>(() => CreatePage(Writer(new FaultyWriter(1, WriteFault.KeepsWritingWrongContent)))).Message;
+
+        await Assert.That(message).Contains("does not have its earlier content after the restore");
+        await Assert.That(message).Contains(ChangeFolders().Single());
+        await Assert.That(File.Exists(Path.Combine(ChangeFolders().Single(), Scrivx))).IsTrue();
+    }
+
+    [Test]
+    public async Task InterruptedWrite_IsReportedUntilTheNextChangeSettlesIt()
+    {
+        await Assert.That(Changes().HasUnfinishedChange(Fixture.Open())).IsFalse();
+
+        Assert.Throws<ScrivenerException>(() => CreatePage(Writer(new FaultyWriter(2, WriteFault.KeepsThrowing))));
+        await Assert.That(Changes().HasUnfinishedChange(Fixture.Open())).IsTrue();
+
+        SetSynopsis(Writer(), "after the crash");
+        await Assert.That(Changes().HasUnfinishedChange(Fixture.Open())).IsFalse();
+    }
 }

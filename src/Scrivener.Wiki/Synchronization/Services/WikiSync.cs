@@ -127,7 +127,7 @@ public sealed partial class WikiSync
         }
 
         DemandNoOwnImages(project, item, last, view);
-        _editor.PullArticle(project, item, Content(project, item, article, view));
+        _editor.PullArticle(project, item, Content(project, item, article, article, view));
         if (status.State == LinkState.Synced)
         {
             return new SyncResult("refreshed the look of the document; the content did not change", item.Path, article.Path, "");
@@ -175,7 +175,7 @@ public sealed partial class WikiSync
         }
 
         var linked = updated.WithLink(project.Identifier, item.Id, _clock.GetUtcNow());
-        _editor.PushArticle(project, item, article.Path, article.Unlinked, updated.Unlinked, linked.ToBytes());
+        _editor.PushArticle(project, item, article.Path, article.Unlinked, updated.Unlinked, new ArticleFile(article.ToBytes(), linked.ToBytes()));
         return new SyncResult("written to the wiki", item.Path, article.Path, difference);
     }
 
@@ -227,13 +227,14 @@ public sealed partial class WikiSync
         {
             // The document already has this version, so it does not need to be written.
             _editor.PushArticle(
-                project, item, article.Path, article.Unlinked, merged.Unlinked, merged.WithLink(project.Identifier, item.Id, _clock.GetUtcNow()).ToBytes());
+                project, item, article.Path, article.Unlinked, merged.Unlinked,
+                new ArticleFile(article.ToBytes(), merged.WithLink(project.Identifier, item.Id, _clock.GetUtcNow()).ToBytes()));
         }
         else
         {
             DemandNoOwnImages(project, item, last, view);
             var shown = new LinkedArticles(project, store, _merge).View(article.Path, merged.Body);
-            _editor.ResolveArticle(project, item, Content(project, item, merged, shown));
+            _editor.ResolveArticle(project, item, Content(project, item, article, merged, shown));
         }
 
         return new SyncResult("written; both sides now have the same version", item.Path, article.Path, difference);
@@ -249,9 +250,10 @@ public sealed partial class WikiSync
         }
     }
 
-    private ArticleContent Content(ScrivenerProject project, BinderItem item, WikiArticle article, ArticleView view) => new(
+    /// <summary>The content for a document: <paramref name="article"/> is what both sides are to have, <paramref name="read"/> is the article as it is in the wiki.</summary>
+    private ArticleContent Content(ScrivenerProject project, BinderItem item, WikiArticle read, WikiArticle article, ArticleView view) => new(
         article.Path, article.Body, view.Show(Lines(article.Body)), article.Summary, article.Tags, article.Unlinked,
-        article.WithLink(project.Identifier, item.Id, _clock.GetUtcNow()).ToBytes(), view.Image);
+        new ArticleFile(read.ToBytes(), article.WithLink(project.Identifier, item.Id, _clock.GetUtcNow()).ToBytes()), view.Image);
 
     private static string Version(WikiArticle article, WikiArticle mine) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{article.Unlinked}\0{mine.Unlinked}")))[..12];
@@ -321,7 +323,7 @@ public sealed partial class WikiSync
             }
 
             last = _states.From(project, article.Title, new ArticleContent(
-                path, article.Body, shown, article.Summary, article.Tags, article.Unlinked, []));
+                path, article.Body, shown, article.Summary, article.Tags, article.Unlinked, new ArticleFile(article.ToBytes(), article.ToBytes())));
         }
 
         var now = _states.Current(project, item, path, article.Unlinked);

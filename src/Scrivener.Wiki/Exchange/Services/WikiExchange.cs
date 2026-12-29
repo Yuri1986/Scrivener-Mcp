@@ -59,7 +59,8 @@ public sealed partial class WikiExchange
         var linked = article.WithLink(project.Identifier, id, _clock.GetUtcNow());
         var view = new LinkedArticles(project, store, _merge).View(article.Path, article.Body);
         return _editor.ImportArticle(project, new ArticleImport(
-            id, article.Path, article.Title, article.Body, view.Show(article.Body.ReplaceLineEndings("\n")), article.Summary, article.Tags, parent, article.Unlinked, linked.ToBytes(), view.Image));
+            id, article.Path, article.Title, article.Body, view.Show(article.Body.ReplaceLineEndings("\n")), article.Summary, article.Tags, parent, article.Unlinked,
+            new ArticleFile(article.ToBytes(), linked.ToBytes()), view.Image));
     }
 
     /// <summary>Creates a new article from a document outside the manuscript and links the two.</summary>
@@ -89,7 +90,7 @@ public sealed partial class WikiExchange
 
         var article = _articles.Parse(target, Encoding.UTF8.GetBytes(NewArticle(project, item, new LinkedArticles(project, store, _merge).View(target, ""))));
         var linked = article.WithLink(project.Identifier, item.Id, _clock.GetUtcNow());
-        _editor.ExportArticle(project, item, target, linked.ToBytes(), article.Unlinked);
+        _editor.ExportArticle(project, item, target, new ArticleFile(null, linked.ToBytes()), article.Unlinked);
         return new ExportResult(item.Path, target);
     }
 
@@ -101,7 +102,7 @@ public sealed partial class WikiExchange
         // The link in the article may already point to another document; it is then left alone.
         var article = store.Exists(path) ? store.Read(path) : null;
         var isMine = article?.Link is { } link && Same(link.DocumentId, item.Id) && Same(link.Project, project.Identifier);
-        _editor.Unlink(project, item, path, isMine ? article!.WithoutLink().ToBytes() : null);
+        _editor.Unlink(project, item, path, isMine ? new ArticleFile(article!.ToBytes(), article.WithoutLink().ToBytes()) : null);
         return new ExportResult(item.Path, path);
     }
 

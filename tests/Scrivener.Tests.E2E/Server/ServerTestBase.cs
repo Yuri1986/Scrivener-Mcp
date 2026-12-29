@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 
@@ -34,7 +35,13 @@ public abstract class ServerTestBase : IAsyncDisposable
 
     protected static readonly string? PublishedExe = Environment.GetEnvironmentVariable("SCRIVENER_E2E_EXE") is { Length: > 0 } path ? path : null;
 
+    private readonly ConcurrentQueue<string> _serverLog = new();
+
     protected TestProject Fixture { get; } = new();
+
+    /// <summary>What the server has written to stderr so far, line by line. The file log gets the same entries.</summary>
+    protected IReadOnlyCollection<string> ServerLog => _serverLog;
+
     protected McpClient Client { get; private set; } = null!;
 
     [Before(Test)]
@@ -46,6 +53,7 @@ public abstract class ServerTestBase : IAsyncDisposable
             Name = "scrivener",
             Command = exe ?? "dotnet",
             Arguments = PublishedExe is null ? [Path.Combine(AppContext.BaseDirectory, "ScrivenerMcp.dll")] : [],
+            StandardErrorLines = _serverLog.Enqueue,
             EnvironmentVariables = new Dictionary<string, string?>
             {
                 ["SCRIVENERMCP_ProjectRoots__0"] = Fixture.Root,
@@ -74,6 +82,22 @@ public abstract class ServerTestBase : IAsyncDisposable
     {
         var result = await Client.CallToolAsync(tool, arguments, cancellationToken: TestContext.Current!.Execution.CancellationToken);
         return (string.Concat(result.Content.OfType<TextContentBlock>().Select(c => c.Text)), result.IsError == true);
+    }
+
+    /// <summary>The first line of the server's log with this text. The log arrives on its own stream, so it may come after the tool's result.</summary>
+    protected async Task<string> LogLine(string fragment)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current!.Execution.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            if (_serverLog.FirstOrDefault(l => l.Contains(fragment, StringComparison.Ordinal)) is { } line)
+            {
+                return line;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
+        }
     }
 
     protected static async Task<(string Output, int ExitCode)> RunCommand(string? exe, string argument)

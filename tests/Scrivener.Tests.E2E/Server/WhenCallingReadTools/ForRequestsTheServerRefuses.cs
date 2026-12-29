@@ -30,4 +30,15 @@ public sealed class ForRequestsTheServerRefuses : ServerTestBase
         await Assert.That(isError).IsTrue();
         await Assert.That(text).Contains("is not linked");
     }
+
+    /// <summary>A refusal may quote the project, here the names of its labels. The log gets the fact and never the reason.</summary>
+    [Test]
+    public async Task Refusal_IsLoggedWithoutItsText()
+    {
+        var (text, _) = await Call("query_by_metadata", new() { ["label"] = "POV: Nobody" });
+        await Assert.That(text).Contains("POV: Borys");
+
+        await Assert.That(await LogLine("refused the request")).Contains("query_by_metadata");
+        await Assert.That(ServerLog.Where(l => l.Contains("POV: Borys", StringComparison.Ordinal) || l.Contains("unhandled exception", StringComparison.Ordinal))).IsEmpty();
+    }
 }

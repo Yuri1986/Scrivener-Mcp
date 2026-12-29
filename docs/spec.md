@@ -25,6 +25,8 @@ about the story world with the wiki.
    `confirm=true` after a preview. A conflict overwrites nothing.
 3. **No network and no API keys**, except the update from this repository's Releases, which is off by default.
 4. **stdout carries only the MCP protocol.** Logs go to stderr and to `%LOCALAPPDATA%\ScrivenerMcp\logs`.
+   Text from the project never reaches the log. A request a tool refuses is logged as the tool's name and the kind of
+   refusal; the message itself goes only to the client.
 
 ## Settings
 
@@ -66,8 +68,17 @@ A write happens only when all of these hold; otherwise the tool refuses and chan
 
 Every write is one transaction: the change is prepared in memory, the files to be changed are backed up, written
 atomically and validated, and an entry goes to the change journal. If any step fails, the files are restored from the
-backup. A write interrupted by the server stopping is rolled back before the next change. The search index
-(`Files\search.indexes`) is updated with the change. A store never writes over a file it could not read.
+backup, and the server checks that every file has its earlier content before it gives the backup up. When the restore
+fails too, the backup stays and the message gives its path. The search index (`Files\search.indexes`) is updated with
+the change. A store never writes over a file it could not read. Every write, rollback and recovery is logged with the
+change, the operation and the document's identifier, never with text.
+
+- A backup file, the mark of a change in progress and a journal entry are each written whole or not at all, so a full
+  disk leaves nothing half-written behind and does not block the next write.
+- A write interrupted by the server stopping is rolled back before the next change. Until then `open_project` warns
+  that the project may hold a part of that write. The roll-back is refused when a file has changed since then.
+- A mark of a change in progress that cannot be read stops every write and undo with a message that names the file.
+  The server does not guess what that change did; the author compares the project with the backup and deletes the mark.
 
 - `undo_last_change` restores the files of the last change, and refuses when they are newer than the server's write.
 - `update_page` refuses when the author changed the page after the server's last write, unless `overwrite=true`, and
@@ -78,7 +89,9 @@ backup. A write interrupted by the server stopping is rolled back before the nex
   when the replaced words differ in formatting, and when list items, table rows or paragraphs of a different layout or
   style would be added, removed or joined. The result is the changed paragraphs as Markdown, before and after.
 - Only new keywords are created automatically; labels, statuses and custom fields must exist.
-- Backups and the journal contain text from the project and are never deleted by the server.
+- Backups and the journal contain text from the project. The server never deletes the journal or the backup of a
+  change that is in the project. A change that was rolled back, or that stopped before its first write, leaves no backup.
+- A date in a custom field is midnight of that day in the time zone of the computer's clock.
 
 ## Wiki
 
@@ -93,6 +106,8 @@ backup. A write interrupted by the server stopping is rolled back before the nex
   changed. The author chooses a side for each, and one common version is written to both sides in one transaction. It is
   refused when a choice is missing or when either side has changed since the list.
 - Paragraphs the author did not change keep their original Markdown on the way back.
+- Every write to an article is made from the file the server read. When the article was saved in the wiki in between,
+  nothing is written, on either side, and the tool asks to be called again.
 - A document moved into the Draft folder is never exchanged again.
 
 ## Updates
@@ -112,3 +127,5 @@ backup. A write interrupted by the server stopping is rolled back before the nex
 - Every tool carries the annotations `ReadOnly`, `Destructive`, `Idempotent` and `OpenWorld=false`
   (`install_update`: `OpenWorld=true`).
 - Results are JSON without escaping of non-ASCII characters.
+- A request the server refuses comes back as an error result of the tool with a message for the author. Every tool
+  refuses the same way: the text is `An error occurred invoking '<tool>': <message>`.

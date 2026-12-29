@@ -17,10 +17,12 @@ public sealed class TestServices
 {
     private readonly ServiceProvider _provider;
 
-    public TestServices(ServerOptions options, IFileWriter? files = null, IScrivenerProcessDetector? processes = null, TimeProvider? clock = null)
+    public TestServices(
+        ServerOptions options, IFileWriter? files = null, IScrivenerProcessDetector? processes = null, TimeProvider? clock = null, IDurableFiles? records = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(Options.Create(options));
+        services.AddLogging();
         services.AddScrivenerServices();
         services.Replace(ServiceDescriptor.Singleton(processes ?? new FakeProcessDetector(false)));
         if (files is not null)
@@ -31,6 +33,11 @@ public sealed class TestServices
         if (clock is not null)
         {
             services.Replace(ServiceDescriptor.Singleton(clock));
+        }
+
+        if (records is not null)
+        {
+            services.Replace(ServiceDescriptor.Singleton(records));
         }
 
         _provider = services.BuildServiceProvider();
