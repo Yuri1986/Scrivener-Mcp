@@ -46,7 +46,8 @@ public sealed partial class SearchIndex : ISearchIndex
             }
 
             Update(documents, changes, before, after, read);
-            return _xml.ToBytes(xml);
+            var updated = _xml.ToBytes(xml);
+            return updated.AsSpan().SequenceEqual(current) ? null : updated;
         }
         catch (Exception e) when (e is XmlException or InvalidDataException)
         {

@@ -75,12 +75,10 @@ public sealed class ProjectWriter
         var before = _scrivx.Parse(changePlan.Original(scrivxName)!);
         _policy.Demand(request.Operation, request.DocumentId, scrivxName, changes, before, after, store.IsServerPage);
 
-        // The index is built only from accepted changes. The policy rejects a tool's plan that touches it on its own.
-        changes = _committer.WithIndex(project, changes, before, after);
         var known = before.Items.Select(i => i.Id).ToHashSet();
         List<string> directories = [.. after.Items.Where(i => !known.Contains(i.Id)).Select(i => new DocumentFile(i.Id, "").Folder)
             .Where(d => !_fileSystem.Directory.Exists(_files.FullPath(project, d)))];
-        return _committer.Commit(project, store, changes, _committer.NewEntry(project, request, changes) with { CreatedDirectories = directories });
+        return _committer.Commit(project, store, request, new AcceptedChange(changes, before, after) { CreatedDirectories = directories });
     }
 
     /// <summary>Restores the state from before the last change that has not been undone, provided that nobody has changed these files since.</summary>
@@ -129,15 +127,16 @@ public sealed class ProjectWriter
             last.Operation, last.DocumentId, scrivxName, [.. changes.Select(c => new FileChange(c.Path, c.After, c.Before))], restored, written, store.IsServerPage);
 
         var index = _files.ReadOrNull(_files.FullPath(project, SearchIndex.Path));
-        var all = last.Files.FirstOrDefault(f => f.Path == SearchIndex.Path) is { } saved && _files.Hash(index) == saved.After
-            ? [.. changes.Prepend(new FileChange(SearchIndex.Path, index, store.ReadBackup(last, saved)))]
-            : _committer.WithIndex(project, changes, written, restored);
+        var savedIndex = last.Files.FirstOrDefault(f => f.Path == SearchIndex.Path) is { } saved && _files.Hash(index) == saved.After
+            ? new FileChange(SearchIndex.Path, index, store.ReadBackup(last, saved))
+            : null;
 
         var request = new ChangeRequest(ToolNames.UndoLastChange, last.Operation, last.DocumentId, last.Document, last.Field, last.After, last.Before);
-        return _committer.Commit(project, store, all, _committer.NewEntry(project, request, all) with
+        return _committer.Commit(project, store, request, new AcceptedChange(changes, written, restored)
         {
             Undoes = last.Id,
             RemovedDirectories = last.CreatedDirectories,
+            Index = savedIndex,
         });
     }
 }

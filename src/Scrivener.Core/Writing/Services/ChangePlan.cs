@@ -3,27 +3,34 @@ using System.IO.Abstractions;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Writing.Abstractions;
-using Scrivener.Core.Writing.Services;
+using Scrivener.Core.Writing.Models;
 
-namespace Scrivener.Core.Writing.Models;
+namespace Scrivener.Core.Writing.Services;
 
-/// <summary>Changes prepared in memory. Nothing reaches the disk until the plan passes <see cref="WritePolicy"/>.</summary>
+/// <summary>
+/// Changes of one operation, prepared in memory. It reads the files it is asked about, and nothing reaches the disk until the plan passes
+/// <see cref="WritePolicy"/>. <see cref="ProjectWriter"/> creates one for each operation.
+/// </summary>
 public sealed class ChangePlan
 {
     private readonly Func<string, string> _locate;
     private readonly IDocsChecksum _checksum;
     private readonly ISharedFileReader _files;
+    private readonly IFileSystem _fileSystem;
     private readonly Dictionary<string, byte[]?> _original = [];
     private readonly Dictionary<string, byte[]?> _planned = [];
 
-    private readonly IFileSystem _fileSystem;
-
     internal ChangePlan(Func<string, string> locate, IDocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem)
     {
-        _fileSystem = fileSystem;
-        _files = files;
+        ArgumentNullException.ThrowIfNull(locate);
+        ArgumentNullException.ThrowIfNull(checksum);
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(fileSystem);
+
         _locate = locate;
         _checksum = checksum;
+        _files = files;
+        _fileSystem = fileSystem;
     }
 
     /// <summary>State of a file including the earlier changes in the plan.</summary>

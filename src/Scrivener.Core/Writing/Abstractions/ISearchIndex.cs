@@ -8,7 +8,7 @@ public interface ISearchIndex
 {
     /// <summary>
     /// Applies the given file and binder changes to the index and leaves the entries of other documents alone.
-    /// Returns <c>null</c> when the index cannot be read: it must not block the writing of the actual data.
+    /// Returns <c>null</c> when the index stays as it is, and when it cannot be read: it must not block the writing of the actual data.
     /// </summary>
     /// <param name="current">Current index.</param>
     /// <param name="changes">Changes of project files.</param>

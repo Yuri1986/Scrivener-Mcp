@@ -57,20 +57,36 @@ public sealed partial class ChangeCommitter
     }
 
     /// <summary>Adds the <c>search.indexes</c> update at the start, so that .scrivx remains last.</summary>
-    public IReadOnlyList<FileChange> WithIndex(
+    private IReadOnlyList<FileChange> WithIndex(
         ScrivenerProject project, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after)
     {
         return _files.ReadOrNull(_files.FullPath(project, SearchIndex.Path)) is not { } index
             || _searchIndex.Update(index, changes, before, after, Read) is not { } updated
-            || index.AsSpan().SequenceEqual(updated)
             ? changes
             : [new FileChange(SearchIndex.Path, index, updated), .. changes];
         byte[]? Read(string path) => changes.FirstOrDefault(c => c.Path == path) is { } change ? change.After : _files.ReadOrNull(_files.FullPath(project, path));
     }
 
-    /// <summary>Backs up, writes, validates and journals a change. An error after writing has started restores the state from before it.</summary>
-    public ChangeEntry Commit(ScrivenerProject project, ChangeStore store, IReadOnlyList<FileChange> changes, ChangeEntry entry)
+    /// <summary>
+    /// Adds the search index to an accepted change, then backs up, writes, validates and journals it. An error after writing has started restores
+    /// the state from before it.
+    /// </summary>
+    public ChangeEntry Commit(ScrivenerProject project, ChangeStore store, ChangeRequest request, AcceptedChange accepted)
     {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(accepted);
+
+        // The index is built only from accepted changes. The policy rejects a tool's plan that touches it on its own.
+        var changes = accepted.Index is { } index ? [index, .. accepted.Files] : WithIndex(project, accepted.Files, accepted.Before, accepted.After);
+        var entry = NewEntry(project, request, changes) with
+        {
+            CreatedDirectories = accepted.CreatedDirectories,
+            RemovedDirectories = accepted.RemovedDirectories,
+            Undoes = accepted.Undoes,
+        };
+
         var missingBefore = MissingDirectories(project);
         try
         {
@@ -135,7 +151,7 @@ public sealed partial class ChangeCommitter
         return entry;
     }
 
-    public ChangeEntry NewEntry(ScrivenerProject project, ChangeRequest request, IReadOnlyList<FileChange> changes)
+    private ChangeEntry NewEntry(ScrivenerProject project, ChangeRequest request, IReadOnlyList<FileChange> changes)
     {
         var id = Guid.NewGuid().ToString("N")[..8];
         var time = _clock.GetLocalNow();

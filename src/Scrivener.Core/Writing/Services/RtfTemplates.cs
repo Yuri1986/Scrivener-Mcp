@@ -3,7 +3,6 @@ using System.IO.Abstractions;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
 
