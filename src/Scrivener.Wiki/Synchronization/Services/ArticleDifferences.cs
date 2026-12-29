@@ -1,20 +1,20 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
+using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Wiki.Storage.Models;
-using Scrivener.Wiki.Synchronization.Abstractions;
 using Scrivener.Wiki.Synchronization.Models;
 
 namespace Scrivener.Wiki.Synchronization.Services;
 
-public sealed partial class ArticleDifferences : IArticleDifferences
+/// <summary>Splits two versions of an article into numbered differences and joins them again by the author's choices.</summary>
+public sealed partial class ArticleDifferences
 {
-    private readonly ITextDiff _diff;
+    private readonly TextDiff _diff;
 
-    public ArticleDifferences(ITextDiff diff)
+    public ArticleDifferences(TextDiff diff)
     {
         ArgumentNullException.ThrowIfNull(diff);
 
@@ -58,6 +58,7 @@ public sealed partial class ArticleDifferences : IArticleDifferences
         }
     }
 
+    /// <summary>The article from the wiki with the chosen differences taken from Scrivener. <paramref name="choices"/> has every number.</summary>
     public WikiArticle Merge(WikiArticle wiki, WikiArticle scrivener, WikiState last, IReadOnlyDictionary<int, ArticleSide> choices)
     {
         var number = 0;

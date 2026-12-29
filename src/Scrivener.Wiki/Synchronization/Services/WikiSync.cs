@@ -3,16 +3,15 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
-using Scrivener.Core.Markdown.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Storage.Models;
-using Scrivener.Wiki.Synchronization.Abstractions;
 using Scrivener.Wiki.Synchronization.Models;
 
 namespace Scrivener.Wiki.Synchronization.Services;
@@ -25,14 +24,14 @@ public sealed class WikiSync
 {
     private readonly ArticleEditor _editor;
     private readonly TimeProvider _clock;
-    private readonly IMarkdownMerge _merge;
-    private readonly ITextDiff _diff;
-    private readonly IArticleDifferences _differences;
+    private readonly MarkdownMerge _merge;
+    private readonly TextDiff _diff;
+    private readonly ArticleDifferences _differences;
     private readonly WikiLinks _links;
     private readonly ArticleFromDocument _fromDocument;
 
     public WikiSync(
-        ArticleEditor editor, TimeProvider clock, IMarkdownMerge merge, ITextDiff diff, IArticleDifferences differences, WikiLinks links,
+        ArticleEditor editor, TimeProvider clock, MarkdownMerge merge, TextDiff diff, ArticleDifferences differences, WikiLinks links,
         ArticleFromDocument fromDocument)
     {
         ArgumentNullException.ThrowIfNull(editor);

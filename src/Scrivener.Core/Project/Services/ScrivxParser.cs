@@ -1,17 +1,16 @@
 using System.Xml.Linq;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 
 namespace Scrivener.Core.Project.Services;
 
 /// <summary>Parser of the <c>.scrivx</c> file (docs/FORMAT.md, 2).</summary>
-public sealed class ScrivxParser : IScrivxParser
+public sealed class ScrivxParser
 {
-    private readonly IXmlLoader _loader;
+    private readonly XmlLoader _loader;
 
-    public ScrivxParser(IXmlLoader loader)
+    public ScrivxParser(XmlLoader loader)
     {
         ArgumentNullException.ThrowIfNull(loader);
 

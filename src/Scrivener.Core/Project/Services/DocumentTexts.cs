@@ -1,23 +1,24 @@
 using System.Globalization;
 using System.Text;
 
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed class DocumentTexts : IDocumentTexts
+/// <summary>The text of documents the way a reader gets it: as Markdown, with word counts.</summary>
+public sealed class DocumentTexts
 {
-    private readonly ITextStatistics _statistics;
+    private readonly TextStatistics _statistics;
 
-    public DocumentTexts(ITextStatistics statistics)
+    public DocumentTexts(TextStatistics statistics)
     {
         ArgumentNullException.ThrowIfNull(statistics);
 
         _statistics = statistics;
     }
 
+    /// <summary>One document as Markdown, with footnotes and comments.</summary>
     public string Document(ScrivenerProject project, BinderItem item, DocumentParts parts)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -28,6 +29,7 @@ public sealed class DocumentTexts : IDocumentTexts
         return text.ToString();
     }
 
+    /// <summary>A folder with all its documents, in binder order.</summary>
     public string Folder(ScrivenerProject project, BinderItem folder)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -47,6 +49,7 @@ public sealed class DocumentTexts : IDocumentTexts
         }
     }
 
+    /// <summary>Words of the content, counted like the bar under Scrivener's editor.</summary>
     public int CountWords(ScrivenerProject project, BinderItem item)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -54,6 +57,7 @@ public sealed class DocumentTexts : IDocumentTexts
         return _statistics.CountWords(project.ReadContent(item).PlainText);
     }
 
+    /// <summary>Word counts of the documents in a scope, and their total.</summary>
     public string WordCounts(ScrivenerProject project, string? scope)
     {
         ArgumentNullException.ThrowIfNull(project);

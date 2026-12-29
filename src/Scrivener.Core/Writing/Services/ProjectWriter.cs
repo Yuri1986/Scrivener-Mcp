@@ -3,10 +3,8 @@ using System.IO.Abstractions;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -19,19 +17,19 @@ namespace Scrivener.Core.Writing.Services;
 public sealed class ProjectWriter
 {
     private readonly WritePolicy _policy;
-    private readonly IChangeStoreFactory _stores;
-    private readonly IChangeFiles _files;
+    private readonly ChangeStoreFactory _stores;
+    private readonly ChangeFiles _files;
     private readonly ChangeRecovery _recovery;
     private readonly ChangeCommitter _committer;
-    private readonly IScrivxParser _scrivx;
-    private readonly IDocsChecksum _checksum;
+    private readonly ScrivxParser _scrivx;
+    private readonly DocsChecksum _checksum;
     private readonly ISharedFileReader _shared;
 
     private readonly IFileSystem _fileSystem;
 
     public ProjectWriter(
-        WritePolicy policy, IChangeStoreFactory stores, IChangeFiles files, ChangeRecovery recovery, ChangeCommitter committer, IScrivxParser scrivx,
-        IDocsChecksum checksum, ISharedFileReader shared, IFileSystem fileSystem)
+        WritePolicy policy, ChangeStoreFactory stores, ChangeFiles files, ChangeRecovery recovery, ChangeCommitter committer, ScrivxParser scrivx,
+        DocsChecksum checksum, ISharedFileReader shared, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(stores);

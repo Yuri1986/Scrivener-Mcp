@@ -2,10 +2,9 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Rtf.Services;
 
 namespace Scrivener.Core.Project.Services;
 
@@ -17,18 +16,18 @@ public sealed class ScrivenerProject
 {
     private readonly Lock _gate = new();
     private readonly ProjectFiles _files;
-    private readonly IScrivxParser _scrivx;
-    private readonly IRtfDocumentReader _rtf;
-    private readonly ICommentsParser _comments;
-    private readonly IXmlLoader _xml;
-    private readonly IProjectNames _names;
-    private readonly IScrivenerIds _ids;
+    private readonly ScrivxParser _scrivx;
+    private readonly RtfDocumentReader _rtf;
+    private readonly CommentsParser _comments;
+    private readonly XmlLoader _xml;
+    private readonly ProjectNames _names;
+    private readonly ScrivenerIds _ids;
 
     private sealed record Binder(ScrivxContent Content, ILookup<string, BinderItem> ById);
 
     internal ScrivenerProject(
-        string directory, string scrivxPath, ProjectFiles files, ProjectSnapshots snapshots, IScrivxParser scrivx, IRtfDocumentReader rtf,
-        ICommentsParser comments, IXmlLoader xml, IProjectNames names, IScrivenerIds ids)
+        string directory, string scrivxPath, ProjectFiles files, ProjectSnapshots snapshots, ScrivxParser scrivx, RtfDocumentReader rtf,
+        CommentsParser comments, XmlLoader xml, ProjectNames names, ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(scrivxPath);

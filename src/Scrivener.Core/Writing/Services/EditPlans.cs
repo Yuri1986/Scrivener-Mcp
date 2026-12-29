@@ -1,18 +1,17 @@
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
 
-public sealed class EditPlans : IEditPlans
+/// <summary>The way of an edit to the writer, and to the binder file inside a plan.</summary>
+public sealed class EditPlans
 {
     private readonly ProjectWriter _writer;
-    private readonly IScrivenerXml _xml;
-    private readonly IEditText _text;
-    private readonly IScrivenerIds _ids;
+    private readonly ScrivenerXml _xml;
+    private readonly EditText _text;
+    private readonly ScrivenerIds _ids;
 
-    public EditPlans(ProjectWriter writer, IScrivenerXml xml, IEditText text, IScrivenerIds ids)
+    public EditPlans(ProjectWriter writer, ScrivenerXml xml, EditText text, ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(xml);
@@ -25,6 +24,7 @@ public sealed class EditPlans : IEditPlans
         _ids = ids;
     }
 
+    /// <summary>Performs a change through <see cref="ProjectWriter"/>. Returns <c>null</c> when the plan changes nothing.</summary>
     public ChangeEntry? Write(ScrivenerProject project, ChangeRequest request, Action<ChangePlan> plan)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -33,6 +33,7 @@ public sealed class EditPlans : IEditPlans
         return _writer.Apply(project, request, plan);
     }
 
+    /// <summary>Plans a change of the binder file: runs <paramref name="edit"/> on it, then marks the document as modified at <paramref name="time"/>.</summary>
     public void EditBinder(ScrivenerProject project, ChangePlan plan, string documentId, DateTimeOffset time, Action<ScrivxEditor> edit)
     {
         ArgumentNullException.ThrowIfNull(project);

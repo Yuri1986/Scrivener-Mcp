@@ -4,10 +4,8 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
@@ -17,14 +15,14 @@ public sealed class ArticleEditor
 {
     private readonly ServerOptions _options;
     private readonly TimeProvider _clock;
-    private readonly IEditPlans _plans;
-    private readonly IPageWriter _pages;
-    private readonly IEditText _text;
-    private readonly IArticleStates _states;
-    private readonly IProjectNames _names;
+    private readonly EditPlans _plans;
+    private readonly PageWriter _pages;
+    private readonly EditText _text;
+    private readonly ArticleStates _states;
+    private readonly ProjectNames _names;
 
     public ArticleEditor(
-        ServerOptions options, TimeProvider clock, IEditPlans plans, IPageWriter pages, IEditText text, IArticleStates states, IProjectNames names)
+        ServerOptions options, TimeProvider clock, EditPlans plans, PageWriter pages, EditText text, ArticleStates states, ProjectNames names)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clock);

@@ -1,9 +1,7 @@
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
@@ -13,14 +11,14 @@ public sealed class PageEditor
 {
     private readonly ServerOptions _options;
     private readonly TimeProvider _clock;
-    private readonly IEditPlans _plans;
-    private readonly IPageWriter _pages;
-    private readonly IEditText _text;
+    private readonly EditPlans _plans;
+    private readonly PageWriter _pages;
+    private readonly EditText _text;
     private readonly ChangeHistory _history;
-    private readonly IScrivenerIds _ids;
+    private readonly ScrivenerIds _ids;
 
     public PageEditor(
-        ServerOptions options, TimeProvider clock, IEditPlans plans, IPageWriter pages, IEditText text, ChangeHistory history, IScrivenerIds ids)
+        ServerOptions options, TimeProvider clock, EditPlans plans, PageWriter pages, EditText text, ChangeHistory history, ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clock);

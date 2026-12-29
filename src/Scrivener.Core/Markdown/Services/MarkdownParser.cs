@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.Markdown.Abstractions;
 using Scrivener.Core.Markdown.Models;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Rtf.Services;
@@ -15,7 +14,7 @@ namespace Scrivener.Core.Markdown.Services;
 /// non-empty line is a separate paragraph, so that lines the author kept apart are not joined. Syntax outside the subset stays in the
 /// text literally.
 /// </summary>
-public sealed partial class MarkdownParser : IMarkdownParser
+public sealed partial class MarkdownParser
 {
     private const int MaxListLevel = 8;
     private const string Escapable = "\\`*_{}[]()#+-.!>|~";
@@ -264,6 +263,7 @@ public sealed partial class MarkdownParser : IMarkdownParser
         void Add(int end) => cells.Add(text[start..end].Trim().Replace("\\|", "|", StringComparison.Ordinal));
     }
 
+    /// <summary>The formatting inside one line. A code span without its style in <paramref name="sheet"/> stays literal.</summary>
     public IReadOnlyList<RtfRun> Inline(string text, StyleSheet sheet)
     {
         ArgumentNullException.ThrowIfNull(sheet);

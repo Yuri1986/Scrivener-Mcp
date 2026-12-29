@@ -2,7 +2,7 @@
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Wiki.Dialects.Abstractions;
+using Scrivener.Wiki.Dialects.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 
 
@@ -13,10 +13,10 @@ public sealed class WikiSession
 {
     private readonly ServerOptions _options;
     private readonly IWikiStoreFactory _stores;
-    private readonly IWikiDialects _dialects;
+    private readonly WikiDialects _dialects;
     private readonly IPathGuard _paths;
 
-    public WikiSession(ServerOptions options, IWikiStoreFactory stores, IWikiDialects dialects, IPathGuard paths)
+    public WikiSession(ServerOptions options, IWikiStoreFactory stores, WikiDialects dialects, IPathGuard paths)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(stores);

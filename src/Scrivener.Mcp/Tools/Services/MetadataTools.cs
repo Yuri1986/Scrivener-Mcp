@@ -5,10 +5,8 @@ using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;
 
@@ -20,11 +18,11 @@ public sealed class MetadataTools
 {
     private readonly ProjectSession _session;
     private readonly ServerOptions _options;
-    private readonly IPager _pager;
+    private readonly Pager _pager;
     private readonly MetadataQuery _query;
-    private readonly IOutlineExport _outline;
+    private readonly OutlineExport _outline;
 
-    public MetadataTools(ProjectSession session, ServerOptions options, IPager pager, MetadataQuery query, IOutlineExport outline)
+    public MetadataTools(ProjectSession session, ServerOptions options, Pager pager, MetadataQuery query, OutlineExport outline)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);

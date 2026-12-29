@@ -2,8 +2,7 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Abstractions;
-using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
@@ -12,11 +11,11 @@ namespace Scrivener.Core.Writing.Services;
 public sealed class ManuscriptEditor
 {
     private readonly WritePolicy _policy;
-    private readonly IEditPlans _plans;
-    private readonly IRtfTextEditor _rtf;
+    private readonly EditPlans _plans;
+    private readonly RtfTextEditor _rtf;
     private readonly TimeProvider _clock;
 
-    public ManuscriptEditor(WritePolicy policy, IEditPlans plans, IRtfTextEditor rtf, TimeProvider clock)
+    public ManuscriptEditor(WritePolicy policy, EditPlans plans, RtfTextEditor rtf, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(plans);

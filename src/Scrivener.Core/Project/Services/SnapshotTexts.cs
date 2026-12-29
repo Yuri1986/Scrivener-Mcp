@@ -3,18 +3,18 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed class SnapshotTexts : ISnapshotTexts
+/// <summary>The snapshots the author saved in Scrivener, as text.</summary>
+public sealed class SnapshotTexts
 {
-    private readonly ITextStatistics _statistics;
-    private readonly ITextDiff _diff;
+    private readonly TextStatistics _statistics;
+    private readonly TextDiff _diff;
 
-    public SnapshotTexts(ITextStatistics statistics, ITextDiff diff)
+    public SnapshotTexts(TextStatistics statistics, TextDiff diff)
     {
         ArgumentNullException.ThrowIfNull(statistics);
         ArgumentNullException.ThrowIfNull(diff);
@@ -23,6 +23,9 @@ public sealed class SnapshotTexts : ISnapshotTexts
         _diff = diff;
     }
 
+    /// <summary>Snapshots of one document or the whole project, from the oldest: identifier, date, title and word count.</summary>
+    /// <param name="project">Project.</param>
+    /// <param name="document">UUID, title or path of a document; nothing = the whole project.</param>
     public string List(ScrivenerProject project, string? document)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -53,6 +56,7 @@ public sealed class SnapshotTexts : ISnapshotTexts
         return text.Insert(0, $"Snapshots: {count}\n").ToString();
     }
 
+    /// <summary>Content of a snapshot as Markdown, with the footnotes and comments of that time.</summary>
     public string Read(ScrivenerProject project, string snapshotId)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -62,6 +66,7 @@ public sealed class SnapshotTexts : ISnapshotTexts
         return $"# {snapshot.Title ?? snapshot.Stamp}\n\n{content}";
     }
 
+    /// <summary>What has changed in a document since a snapshot: text, footnotes and comments, without formatting.</summary>
     public string Compare(ScrivenerProject project, string snapshotId)
     {
         ArgumentNullException.ThrowIfNull(project);

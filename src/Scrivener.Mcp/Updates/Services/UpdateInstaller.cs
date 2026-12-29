@@ -3,7 +3,7 @@ using System.IO.Abstractions;
 using System.IO.Compression;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.IO.Services;
 using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
@@ -23,7 +23,7 @@ internal sealed class UpdateInstaller : IUpdateInstaller
     private readonly string _target;
     private readonly Func<string, ReleaseVersion?> _readVersion;
     private readonly Func<string, CancellationToken, Task<string>> _run;
-    private readonly IFileRetry _retry;
+    private readonly FileRetry _retry;
     private readonly IFileSystem _fileSystem;
 
     /// <param name="exePath">The running exe; it may also be the kept previous version.</param>
@@ -32,7 +32,7 @@ internal sealed class UpdateInstaller : IUpdateInstaller
     /// <param name="retry">Waits out short locks on the files it moves.</param>
     /// <param name="fileSystem">The file system the exe lies in.</param>
     internal UpdateInstaller(
-        string exePath, Func<string, ReleaseVersion?> readVersion, Func<string, CancellationToken, Task<string>> run, IFileRetry retry, IFileSystem fileSystem)
+        string exePath, Func<string, ReleaseVersion?> readVersion, Func<string, CancellationToken, Task<string>> run, FileRetry retry, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(exePath);
         ArgumentNullException.ThrowIfNull(readVersion);

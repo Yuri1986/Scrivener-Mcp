@@ -10,11 +10,11 @@ namespace Scrivener.Core.IO.Services;
 /// </summary>
 public sealed class AtomicFileWriter : IFileWriter
 {
-    private readonly IFileRetry _retry;
+    private readonly FileRetry _retry;
 
     private readonly IFileSystem _fileSystem;
 
-    public AtomicFileWriter(IFileRetry retry, IFileSystem fileSystem)
+    public AtomicFileWriter(FileRetry retry, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(retry);
         ArgumentNullException.ThrowIfNull(fileSystem);

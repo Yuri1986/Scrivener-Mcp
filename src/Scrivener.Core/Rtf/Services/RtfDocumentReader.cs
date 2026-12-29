@@ -1,23 +1,25 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Core.Rtf.Services;
 
-public sealed partial class RtfDocumentReader : IRtfDocumentReader
+/// <summary>Reads a Scrivener RTF file into formatted paragraphs.</summary>
+public sealed partial class RtfDocumentReader
 {
-    private readonly ICodePages _codePages;
+    private readonly CodePages _codePages;
 
-    public RtfDocumentReader(ICodePages codePages)
+    public RtfDocumentReader(CodePages codePages)
     {
         ArgumentNullException.ThrowIfNull(codePages);
 
         _codePages = codePages;
     }
 
+    /// <param name="rtf">File content.</param>
+    /// <param name="styleOf">Meaning of the style with this number in <c>content.styles</c>.</param>
     public RtfDocument Read(ReadOnlySpan<byte> rtf, Func<int, StyleRole>? styleOf = null) =>
         new(ResolveMarkers(new RtfReader(_codePages).Read(rtf), styleOf ?? (_ => StyleRole.Other)));
 

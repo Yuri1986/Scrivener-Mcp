@@ -6,7 +6,7 @@ using Scrivener.Core.IO.Abstractions;
 namespace Scrivener.Core.IO.Services;
 
 /// <summary>The only way from a path to a wiki file: <c>.md</c> articles and, read-only, images inside the wiki directory.</summary>
-public sealed partial class WikiPaths : IWikiPaths
+public sealed partial class WikiPaths
 {
     private readonly IPathGuard _guard;
 
@@ -36,8 +36,10 @@ public sealed partial class WikiPaths : IWikiPaths
         return Checked(relative, path);
     }
 
+    /// <summary>Whether two normalized paths name the same article. Case does not count, as on the disk the wiki lies on.</summary>
     public bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Whether the path has the extension of an article.</summary>
     public bool IsArticle(string path) => path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
 
     public bool IsImage(string path) => ImageExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));

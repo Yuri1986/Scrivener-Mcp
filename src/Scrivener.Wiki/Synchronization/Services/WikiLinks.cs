@@ -3,14 +3,12 @@ using System.Text.RegularExpressions;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.Markdown.Abstractions;
-using Scrivener.Core.Project.Abstractions;
+using Scrivener.Core.IO.Services;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
-using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Text.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Wiki.Exchange.Services;
@@ -25,15 +23,15 @@ public sealed partial class WikiLinks
 {
     private readonly ServerOptions _options;
     private readonly ChangeHistory _history;
-    private readonly IMarkdownMerge _merge;
-    private readonly IWikiPaths _paths;
-    private readonly IPolishMarkers _markers;
-    private readonly IArticleStates _states;
-    private readonly IProjectNames _names;
+    private readonly MarkdownMerge _merge;
+    private readonly WikiPaths _paths;
+    private readonly PolishMarkers _markers;
+    private readonly ArticleStates _states;
+    private readonly ProjectNames _names;
 
     public WikiLinks(
-        ServerOptions options, ChangeHistory history, IMarkdownMerge merge, IWikiPaths paths, IPolishMarkers markers, IArticleStates states,
-        IProjectNames names)
+        ServerOptions options, ChangeHistory history, MarkdownMerge merge, WikiPaths paths, PolishMarkers markers, ArticleStates states,
+        ProjectNames names)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(history);

@@ -1,18 +1,17 @@
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
 
-public sealed class ArticleStates : IArticleStates
+/// <summary>The state of a linked document, as the journal keeps it after an exchange with the wiki.</summary>
+public sealed class ArticleStates
 {
-    private readonly IPageWriter _pages;
-    private readonly IEditText _text;
-    private readonly IProjectNames _names;
+    private readonly PageWriter _pages;
+    private readonly EditText _text;
+    private readonly ProjectNames _names;
 
-    public ArticleStates(IPageWriter pages, IEditText text, IProjectNames names)
+    public ArticleStates(PageWriter pages, EditText text, ProjectNames names)
     {
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(text);
@@ -23,10 +22,12 @@ public sealed class ArticleStates : IArticleStates
         _names = names;
     }
 
+    /// <summary>The current state of the document, together with the given state of the article.</summary>
     public WikiState Current(ScrivenerProject project, BinderItem item, string wikiPath, string article) => new(
         wikiPath, article, project.ReadContent(item).ToMarkdown(project.ReadComments(item)), project.ReadSynopsis(item),
         project.Definitions.KeywordsOf(item), item.Title);
 
+    /// <summary>The state a document has after the article is written to it.</summary>
     public WikiState From(ScrivenerProject project, string title, ArticleContent article)
     {
         var known = project.Definitions.Keywords;

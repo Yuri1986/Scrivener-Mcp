@@ -3,7 +3,6 @@ using System.Reflection.PortableExecutable;
 using System.Text;
 
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Mcp.Updates.Abstractions;
 
 
 namespace Scrivener.Mcp.Updates.Services;
@@ -12,7 +11,7 @@ namespace Scrivener.Mcp.Updates.Services;
 /// Reads the product version from the bytes of an exe. <see cref="System.Diagnostics.FileVersionInfo"/> is not used, because after an update
 /// the running server got its own old version from it, although the file under that name was already the new one.
 /// </summary>
-internal sealed class ExeVersionReader : IExeVersionReader
+internal sealed class ExeVersionReader
 {
     private readonly ISharedFileReader _files;
 
@@ -23,6 +22,7 @@ internal sealed class ExeVersionReader : IExeVersionReader
         _files = files;
     }
 
+    /// <summary>The version text, or <c>null</c> when the file is not an exe or has no version.</summary>
     public string? Read(string path)
     {
         try

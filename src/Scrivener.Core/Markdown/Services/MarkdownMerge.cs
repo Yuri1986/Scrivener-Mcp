@@ -3,10 +3,10 @@ using System.Text.RegularExpressions;
 
 using Scrivener.Core.Markdown.Abstractions;
 using Scrivener.Core.Markdown.Models;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Text.Models;
+using Scrivener.Core.Text.Services;
 
 
 namespace Scrivener.Core.Markdown.Services;
@@ -15,18 +15,18 @@ namespace Scrivener.Core.Markdown.Services;
 /// Transfers document content to existing Markdown. Paragraphs that did not change in the document stay in the file character
 /// for character, with the spacing between them: Scrivener does not store e.g. the kind of bullet or line breaks.
 /// </summary>
-public sealed partial class MarkdownMerge : IMarkdownMerge
+public sealed partial class MarkdownMerge
 {
     /// <summary>Source paragraph: its form after a pass through Scrivener and its place in the file.</summary>
     private sealed record Source(string Rendered, int Start, int End, MarkdownLineKind Kind);
 
-    private readonly IRtfDocumentReader _rtf;
-    private readonly IMarkdownParser _markdown;
-    private readonly ITextDiff _diff;
-    private readonly IRtfWriter _writer;
-    private readonly IPolishMarkers _markers;
+    private readonly RtfDocumentReader _rtf;
+    private readonly MarkdownParser _markdown;
+    private readonly TextDiff _diff;
+    private readonly RtfWriter _writer;
+    private readonly PolishMarkers _markers;
 
-    public MarkdownMerge(IRtfDocumentReader rtf, IMarkdownParser markdown, ITextDiff diff, IRtfWriter writer, IPolishMarkers markers)
+    public MarkdownMerge(RtfDocumentReader rtf, MarkdownParser markdown, TextDiff diff, RtfWriter writer, PolishMarkers markers)
     {
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(markdown);
@@ -146,8 +146,10 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
         }
     }
 
+    /// <summary>Fence of the code block that starts in this line; <c>null</c> when none starts.</summary>
     public string? FenceOf(string line) => CodeFence.Parse(line)?.Marker;
 
+    /// <summary>Number of rows of the table that starts in line <paramref name="start"/>; 0 when it is not a table.</summary>
     public int TableLength(IReadOnlyList<string> lines, int start) =>
         _markdown.TableLength(i => start + i < lines.Count ? lines[start + i] : null);
 
@@ -193,6 +195,7 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
         return $"```\n{string.Join('\n', lines[1..^1]).Trim('\n')}\n```";
     }
 
+    /// <summary>The content a document will have after <paramref name="markdown"/> is written to it.</summary>
     public RtfDocument Render(string markdown, StyleSheet styles)
     {
         var written = _writer.FromMarkdown(markdown, null, styles, _ => RtfImage.Placeholder);

@@ -4,8 +4,7 @@ using System.Text.Json;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Project.Abstractions;
-using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
@@ -17,7 +16,7 @@ public sealed class ChangeStore
     private const string CompletedFile = "change.json";
 
     private readonly string _directory;
-    private readonly IChangeFiles _files;
+    private readonly ChangeFiles _files;
     private readonly ISharedFileReader _shared;
     private readonly IDurableFiles _durable;
 
@@ -25,8 +24,8 @@ public sealed class ChangeStore
     private readonly IPathGuard _paths;
 
     internal ChangeStore(
-        string root, string projectName, string identifier, IChangeFiles files, ISharedFileReader shared, IDurableFiles durable, IFileSystem fileSystem,
-        IPathGuard paths, IScrivenerIds ids)
+        string root, string projectName, string identifier, ChangeFiles files, ISharedFileReader shared, IDurableFiles durable, IFileSystem fileSystem,
+        IPathGuard paths, ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(ids);

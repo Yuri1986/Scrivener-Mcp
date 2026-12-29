@@ -1,5 +1,4 @@
-using Scrivener.Core.Markdown.Abstractions;
-using Scrivener.Core.Project.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Services;
 using Scrivener.Wiki.Exchange.Services;
 using Scrivener.Wiki.Storage.Models;
@@ -10,10 +9,10 @@ namespace Scrivener.Wiki.Synchronization.Services;
 /// <summary>Makes the article a linked document stands for.</summary>
 public sealed class ArticleFromDocument
 {
-    private readonly IMarkdownMerge _merge;
-    private readonly IProjectNames _names;
+    private readonly MarkdownMerge _merge;
+    private readonly ProjectNames _names;
 
-    public ArticleFromDocument(IMarkdownMerge merge, IProjectNames names)
+    public ArticleFromDocument(MarkdownMerge merge, ProjectNames names)
     {
         ArgumentNullException.ThrowIfNull(merge);
         ArgumentNullException.ThrowIfNull(names);

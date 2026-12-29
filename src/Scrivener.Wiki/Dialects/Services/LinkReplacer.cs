@@ -1,12 +1,12 @@
 using System.Text;
 
-using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
 
 namespace Scrivener.Wiki.Dialects.Services;
 
-public sealed class LinkReplacer : ILinkReplacer
+public sealed class LinkReplacer
 {
+    /// <summary>Replaces the links for which <paramref name="replace"/> gives a new text. A link inside an already replaced one stays as it is.</summary>
     public string Replace(string body, IEnumerable<LinkMatch> links, Func<WikiLink, string, string?> replace)
     {
         var result = new StringBuilder();

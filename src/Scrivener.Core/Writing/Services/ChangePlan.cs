@@ -2,7 +2,6 @@ using System.IO.Abstractions;
 
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
@@ -14,13 +13,13 @@ namespace Scrivener.Core.Writing.Services;
 public sealed class ChangePlan
 {
     private readonly Func<string, string> _locate;
-    private readonly IDocsChecksum _checksum;
+    private readonly DocsChecksum _checksum;
     private readonly ISharedFileReader _files;
     private readonly IFileSystem _fileSystem;
     private readonly Dictionary<string, byte[]?> _original = [];
     private readonly Dictionary<string, byte[]?> _planned = [];
 
-    internal ChangePlan(Func<string, string> locate, IDocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem)
+    internal ChangePlan(Func<string, string> locate, DocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(locate);
         ArgumentNullException.ThrowIfNull(checksum);

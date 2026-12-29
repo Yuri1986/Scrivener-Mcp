@@ -2,24 +2,30 @@ using System.Globalization;
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed class ProjectSearch : IProjectSearch
+/// <summary>Searches titles, content, synopses, notes, comments and footnotes.</summary>
+public sealed class ProjectSearch
 {
-    private readonly ITextStatistics _statistics;
+    private readonly TextStatistics _statistics;
 
-    public ProjectSearch(ITextStatistics statistics)
+    public ProjectSearch(TextStatistics statistics)
     {
         ArgumentNullException.ThrowIfNull(statistics);
 
         _statistics = statistics;
     }
 
+    /// <summary>The paragraphs with a literal text, with their location.</summary>
+    /// <param name="project">Project.</param>
+    /// <param name="query">Text to search for.</param>
+    /// <param name="scope">Where to search; see <see cref="ScrivenerProject.ItemsIn"/>.</param>
+    /// <param name="comparison">How letters are compared.</param>
+    /// <param name="contextParagraphs">How many paragraphs to show before and after a match.</param>
     public string Paragraphs(ScrivenerProject project, string query, string? scope, StringComparison comparison, int contextParagraphs)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -59,6 +65,7 @@ public sealed class ProjectSearch : IProjectSearch
         return text.Insert(0, $"Paragraphs with “{query}”: {hits}\n").ToString();
     }
 
+    /// <summary>The sentences with a term, covering its inflected endings.</summary>
     public string Mentions(ScrivenerProject project, string term, string? scope, MentionOptions options)
     {
         ArgumentNullException.ThrowIfNull(project);

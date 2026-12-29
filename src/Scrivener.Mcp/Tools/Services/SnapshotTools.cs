@@ -7,10 +7,8 @@ using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 
 
@@ -25,12 +23,12 @@ public sealed class SnapshotTools
     private readonly ProjectSession _session;
     private readonly ProjectState _state;
     private readonly ServerOptions _options;
-    private readonly IPager _pager;
-    private readonly IIntegrityCheck _integrity;
-    private readonly ISnapshotTexts _snapshots;
+    private readonly Pager _pager;
+    private readonly IntegrityCheck _integrity;
+    private readonly SnapshotTexts _snapshots;
 
     public SnapshotTools(
-        ProjectSession session, ProjectState state, ServerOptions options, IPager pager, IIntegrityCheck integrity, ISnapshotTexts snapshots)
+        ProjectSession session, ProjectState state, ServerOptions options, Pager pager, IntegrityCheck integrity, SnapshotTexts snapshots)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(state);

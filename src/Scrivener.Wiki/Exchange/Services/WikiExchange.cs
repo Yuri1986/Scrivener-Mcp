@@ -2,9 +2,8 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
-using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.Markdown.Abstractions;
-using Scrivener.Core.Project.Abstractions;
+using Scrivener.Core.IO.Services;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Models;
@@ -19,15 +18,15 @@ public sealed partial class WikiExchange
 {
     private readonly ArticleEditor _editor;
     private readonly TimeProvider _clock;
-    private readonly IMarkdownMerge _merge;
+    private readonly MarkdownMerge _merge;
     private readonly IYamlText _yaml;
     private readonly IWikiArticleReader _articles;
-    private readonly IWikiPaths _paths;
-    private readonly IScrivenerIds _ids;
+    private readonly WikiPaths _paths;
+    private readonly ScrivenerIds _ids;
 
     public WikiExchange(
-        ArticleEditor editor, TimeProvider clock, IMarkdownMerge merge, IYamlText yaml, IWikiArticleReader articles, IWikiPaths paths,
-        IScrivenerIds ids)
+        ArticleEditor editor, TimeProvider clock, MarkdownMerge merge, IYamlText yaml, IWikiArticleReader articles, WikiPaths paths,
+        ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(editor);
         ArgumentNullException.ThrowIfNull(clock);

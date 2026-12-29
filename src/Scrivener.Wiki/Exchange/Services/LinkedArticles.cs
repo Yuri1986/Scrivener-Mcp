@@ -1,4 +1,4 @@
-using Scrivener.Core.Markdown.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Wiki.Dialects.Abstractions;
@@ -15,13 +15,13 @@ public sealed class LinkedArticles
 
     private readonly ScrivenerProject _project;
     private readonly IWikiStore _store;
-    private readonly IMarkdownMerge _merge;
+    private readonly MarkdownMerge _merge;
     private readonly Lazy<IReadOnlyList<string>> _articles;
     private readonly Lazy<IReadOnlyList<string>> _images;
     private readonly Dictionary<string, bool> _readable = [];
     private readonly Dictionary<string, string> _documents = new(StringComparer.OrdinalIgnoreCase);
 
-    public LinkedArticles(ScrivenerProject project, IWikiStore store, IMarkdownMerge merge)
+    public LinkedArticles(ScrivenerProject project, IWikiStore store, MarkdownMerge merge)
     {
         _project = project;
         _store = store;

@@ -1,14 +1,12 @@
 using System.ComponentModel;
 
-
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Project.Services;
 using Scrivener.Core.Text.Models;
-using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 
 namespace Scrivener.Mcp.Tools.Services;
@@ -22,11 +20,11 @@ public sealed class ReadingTools
 
     private readonly ProjectSession _session;
     private readonly ServerOptions _options;
-    private readonly IPager _pager;
-    private readonly IDocumentTexts _texts;
-    private readonly IProjectSearch _search;
+    private readonly Pager _pager;
+    private readonly DocumentTexts _texts;
+    private readonly ProjectSearch _search;
 
-    public ReadingTools(ProjectSession session, ServerOptions options, IPager pager, IDocumentTexts texts, IProjectSearch search)
+    public ReadingTools(ProjectSession session, ServerOptions options, Pager pager, DocumentTexts texts, ProjectSearch search)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);

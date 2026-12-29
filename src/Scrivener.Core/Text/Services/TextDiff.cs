@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
 namespace Scrivener.Core.Text.Services;
@@ -10,7 +9,7 @@ namespace Scrivener.Core.Text.Services;
 /// Difference between two texts: first paragraph by paragraph, then word by word in the changed place.
 /// A prose paragraph can be long, so pointing at the changed paragraph alone would not show the change.
 /// </summary>
-public sealed partial class TextDiff : ITextDiff
+public sealed partial class TextDiff
 {
     /// <summary>Above this many comparisons a detailed diff would take too much memory; the block is then shown as a whole.</summary>
     private const long MaxCells = 16_000_000;
@@ -165,6 +164,7 @@ public sealed partial class TextDiff : ITextDiff
         }
     }
 
+    /// <summary>Compares word by word. Punctuation marks, spaces and line feeds are pieces of their own.</summary>
     public List<DiffPiece> CompareWords(string before, string after)
     {
         return Compare(Words(before), Words(after));

@@ -2,10 +2,9 @@ using System.IO.Abstractions;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Rtf.Services;
 
 namespace Scrivener.Core.Project.Services;
 
@@ -16,9 +15,9 @@ public sealed class ProjectSnapshots
 
     private readonly string _directory;
     private readonly ProjectFiles _files;
-    private readonly ISnapshotIndexParser _index;
-    private readonly IRtfDocumentReader _rtf;
-    private readonly IScrivenerIds _ids;
+    private readonly SnapshotIndexParser _index;
+    private readonly RtfDocumentReader _rtf;
+    private readonly ScrivenerIds _ids;
     private readonly IFileSystem _fileSystem;
 
     /// <param name="projectDirectory">The <c>.scriv</c> folder.</param>
@@ -28,7 +27,7 @@ public sealed class ProjectSnapshots
     /// <param name="ids">The identifier comes from a file and becomes a directory name, so it has to prove to be one.</param>
     /// <param name="fileSystem">The file system the project lies in.</param>
     internal ProjectSnapshots(
-        string projectDirectory, ProjectFiles files, ISnapshotIndexParser index, IRtfDocumentReader rtf, IScrivenerIds ids, IFileSystem fileSystem)
+        string projectDirectory, ProjectFiles files, SnapshotIndexParser index, RtfDocumentReader rtf, ScrivenerIds ids, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(projectDirectory);
         ArgumentNullException.ThrowIfNull(files);

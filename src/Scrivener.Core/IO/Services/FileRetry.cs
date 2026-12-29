@@ -2,7 +2,7 @@ using Scrivener.Core.IO.Abstractions;
 
 namespace Scrivener.Core.IO.Services;
 
-public sealed class FileRetry : IFileRetry
+public sealed class FileRetry
 {
     private static readonly TimeSpan[] Delays = [.. new[] { 50, 100, 200, 400, 800, 1600 }.Select(ms => TimeSpan.FromMilliseconds(ms))];
 

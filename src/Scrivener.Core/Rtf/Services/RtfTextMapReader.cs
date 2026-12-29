@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Core.Rtf.Services;
 
@@ -42,7 +42,7 @@ internal sealed partial class RtfTextMapReader
         "li", "ri", "fi", "lin", "rin", "sa", "sb", "sl", "slmult", "ls", "ilvl", "keep", "keepn", "pagebb", "rtlpar",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    private readonly ICodePages _codePages;
+    private readonly CodePages _codePages;
     private readonly string _source;
     private readonly Stack<State> _stack = new();
     private readonly Dictionary<int, int> _fontCodePages = [];
@@ -63,7 +63,7 @@ internal sealed partial class RtfTextMapReader
     private int _styles;
     private int _style;
 
-    public RtfTextMapReader(ICodePages codePages, byte[] rtf)
+    public RtfTextMapReader(CodePages codePages, byte[] rtf)
     {
         _codePages = codePages;
         // Latin1 maps bytes to characters one to one.

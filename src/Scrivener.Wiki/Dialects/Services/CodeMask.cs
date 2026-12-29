@@ -1,11 +1,11 @@
 using System.Text.RegularExpressions;
 
-using Scrivener.Wiki.Dialects.Abstractions;
 
 namespace Scrivener.Wiki.Dialects.Services;
 
-public sealed partial class CodeMask : ICodeMask
+public sealed partial class CodeMask
 {
+    /// <summary>Replaces code and HTML comments with spaces of the same length: syntax inside them is plain text.</summary>
     public string Mask(string body) => CodePattern().Replace(body, m => new string(' ', m.Length));
 
     [GeneratedRegex(

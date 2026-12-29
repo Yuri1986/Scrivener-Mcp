@@ -1,5 +1,4 @@
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
 
 
@@ -9,10 +8,10 @@ namespace Scrivener.Mcp.Hosting.Services;
 public sealed class ProjectSession
 {
     private readonly ProjectAccess _access;
-    private readonly IProjectLoader _loader;
+    private readonly ProjectLoader _loader;
     private volatile ScrivenerProject? _current;
 
-    public ProjectSession(ProjectAccess access, IProjectLoader loader)
+    public ProjectSession(ProjectAccess access, ProjectLoader loader)
     {
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(loader);

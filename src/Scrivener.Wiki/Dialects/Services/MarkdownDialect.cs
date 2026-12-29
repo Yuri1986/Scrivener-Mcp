@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.IO.Services;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
 
@@ -10,11 +10,11 @@ namespace Scrivener.Wiki.Dialects.Services;
 /// <summary>Plain Markdown: <c>[text](path.md)</c> links, tags only in front matter.</summary>
 public sealed partial class MarkdownDialect : IWikiDialect
 {
-    private readonly ICodeMask _mask;
-    private readonly ILinkReplacer _replacer;
-    private readonly IWikiPaths _paths;
+    private readonly CodeMask _mask;
+    private readonly LinkReplacer _replacer;
+    private readonly WikiPaths _paths;
 
-    public MarkdownDialect(ICodeMask mask, ILinkReplacer replacer, IWikiPaths paths)
+    public MarkdownDialect(CodeMask mask, LinkReplacer replacer, WikiPaths paths)
     {
         ArgumentNullException.ThrowIfNull(mask);
         ArgumentNullException.ThrowIfNull(replacer);

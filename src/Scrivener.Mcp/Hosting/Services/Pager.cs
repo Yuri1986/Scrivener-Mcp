@@ -1,11 +1,11 @@
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Mcp.Hosting.Abstractions;
 
 namespace Scrivener.Mcp.Hosting.Services;
 
 /// <summary>Splits long tool results into pages.</summary>
-public sealed class Pager : IPager
+public sealed class Pager
 {
+    /// <summary>Returns a page of text, cut at a line boundary if possible. Longer results have a footer with the page number.</summary>
     public string Page(string text, int page, int maxChars)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxChars, 200);

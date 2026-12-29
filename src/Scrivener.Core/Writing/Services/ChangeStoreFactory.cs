@@ -3,26 +3,24 @@ using System.IO.Abstractions;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Abstractions;
 
 namespace Scrivener.Core.Writing.Services;
 
-public sealed class ChangeStoreFactory : IChangeStoreFactory
+public sealed class ChangeStoreFactory
 {
     private readonly ServerOptions _options;
     private readonly IPathGuard _guard;
-    private readonly IChangeFiles _files;
+    private readonly ChangeFiles _files;
     private readonly ISharedFileReader _shared;
     private readonly IDurableFiles _durable;
 
     private readonly IFileSystem _fileSystem;
-    private readonly IScrivenerIds _ids;
+    private readonly ScrivenerIds _ids;
 
     public ChangeStoreFactory(
-        ServerOptions options, IPathGuard guard, IChangeFiles files, ISharedFileReader shared, IDurableFiles durable, IFileSystem fileSystem,
-        IScrivenerIds ids)
+        ServerOptions options, IPathGuard guard, ChangeFiles files, ISharedFileReader shared, IDurableFiles durable, IFileSystem fileSystem,
+        ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(guard);
@@ -44,6 +42,7 @@ public sealed class ChangeStoreFactory : IChangeStoreFactory
     private static string DefaultBackupDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScrivenerMcp", "backups");
 
+    /// <summary>The backups and the journal of a project. A backup directory inside the project or the wiki is refused.</summary>
     public ChangeStore Open(ScrivenerProject project)
     {
         // A relative path would point into the working directory, which Claude Desktop sets, e.g. to System32.

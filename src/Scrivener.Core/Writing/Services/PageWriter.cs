@@ -1,27 +1,26 @@
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Markdown.Abstractions;
-using Scrivener.Core.Project.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
 
-public sealed class PageWriter : IPageWriter
+/// <summary>Plans the files and binder entries of a document the server creates or rewrites.</summary>
+public sealed class PageWriter
 {
-    private readonly IEditPlans _plans;
-    private readonly IEditText _text;
+    private readonly EditPlans _plans;
+    private readonly EditText _text;
     private readonly TimeProvider _clock;
-    private readonly IRtfWriter _rtfWriter;
-    private readonly IMarkdownMerge _merge;
-    private readonly IProjectNames _names;
-    private readonly IScrivenerIds _ids;
+    private readonly RtfWriter _rtfWriter;
+    private readonly MarkdownMerge _merge;
+    private readonly ProjectNames _names;
+    private readonly ScrivenerIds _ids;
     private readonly RtfTemplates _templates;
 
     public PageWriter(
-        IEditPlans plans, IEditText text, TimeProvider clock, IRtfWriter rtfWriter, IMarkdownMerge merge, IProjectNames names, IScrivenerIds ids,
+        EditPlans plans, EditText text, TimeProvider clock, RtfWriter rtfWriter, MarkdownMerge merge, ProjectNames names, ScrivenerIds ids,
         RtfTemplates templates)
     {
         ArgumentNullException.ThrowIfNull(plans);
@@ -43,6 +42,11 @@ public sealed class PageWriter : IPageWriter
         _templates = templates;
     }
 
+    /// <summary>Adds a document and the missing folders above it. Returns the titles of the created folders.</summary>
+    /// <param name="project">Project.</param>
+    /// <param name="plan">The plan the document is added to.</param>
+    /// <param name="page">The new document.</param>
+    /// <param name="edit">What else to set on the new binder item.</param>
     public List<string> AddPage(ScrivenerProject project, ChangePlan plan, NewPage page, Action<ScrivxEditor> edit)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -77,6 +81,7 @@ public sealed class PageWriter : IPageWriter
         }
     }
 
+    /// <summary>Plans the content of a document from Markdown. The font and the page come from its present content or, without one, from another document.</summary>
     public void WritePage(ScrivenerProject project, ChangePlan plan, string id, string content, Func<string, RtfImage?>? images = null)
     {
         ArgumentNullException.ThrowIfNull(project);

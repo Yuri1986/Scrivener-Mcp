@@ -8,7 +8,6 @@ using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;
 using Scrivener.Wiki.Exchange.Models;
@@ -34,11 +33,11 @@ public sealed class WikiExchangeTools
     private readonly WikiLinks _links;
     private readonly WikiReminder _reminder;
     private readonly ServerOptions _options;
-    private readonly IPager _pager;
+    private readonly Pager _pager;
 
     public WikiExchangeTools(
         ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiLinks links, WikiReminder reminder,
-        ServerOptions options, IPager pager)
+        ServerOptions options, Pager pager)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(wiki);

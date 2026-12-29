@@ -4,13 +4,12 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
 
 /// <summary>The <c>Files/Data/docs.checksum</c> file: sorted <c>UUID/file=sha1</c> lines (docs/FORMAT.md, 6).</summary>
-public sealed class DocsChecksum : IDocsChecksum
+public sealed class DocsChecksum
 {
     public const string Path = DocumentFile.Root + "docs.checksum";
 

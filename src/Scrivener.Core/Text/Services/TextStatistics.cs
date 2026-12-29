@@ -1,12 +1,12 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
 
 namespace Scrivener.Core.Text.Services;
 
-public sealed partial class TextStatistics : ITextStatistics
+/// <summary>Words, sentences and mentions in plain text.</summary>
+public sealed partial class TextStatistics
 {
     /// <summary>Counts words like the bar under Scrivener's editor (docs/FORMAT.md, 7).</summary>
     public int CountWords(string text) => Words().Count(text);

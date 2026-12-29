@@ -5,11 +5,9 @@ using Microsoft.Extensions.Logging;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Abstractions;
-using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
@@ -18,20 +16,20 @@ namespace Scrivener.Core.Writing.Services;
 public sealed partial class ChangeCommitter
 {
     private readonly WritePolicy _policy;
-    private readonly IChangeFiles _files;
+    private readonly ChangeFiles _files;
     private readonly ChangeRecovery _recovery;
     private readonly TimeProvider _clock;
-    private readonly ISearchIndex _searchIndex;
-    private readonly IRtfDocumentReader _rtf;
-    private readonly IScrivxParser _scrivx;
+    private readonly SearchIndex _searchIndex;
+    private readonly RtfDocumentReader _rtf;
+    private readonly ScrivxParser _scrivx;
     private readonly ISharedFileReader _shared;
     private readonly ILogger<ChangeCommitter> _logger;
 
     private readonly IFileSystem _fileSystem;
 
     public ChangeCommitter(
-        WritePolicy policy, IChangeFiles files, ChangeRecovery recovery, TimeProvider clock, ISearchIndex searchIndex, IRtfDocumentReader rtf,
-        IScrivxParser scrivx, ISharedFileReader shared, ILogger<ChangeCommitter> logger, IFileSystem fileSystem)
+        WritePolicy policy, ChangeFiles files, ChangeRecovery recovery, TimeProvider clock, SearchIndex searchIndex, RtfDocumentReader rtf,
+        ScrivxParser scrivx, ISharedFileReader shared, ILogger<ChangeCommitter> logger, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(files);

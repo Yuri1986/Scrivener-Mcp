@@ -2,21 +2,21 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Models;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Core.Rtf.Services;
 
-public sealed partial class RtfTextEditor : IRtfTextEditor
+/// <summary>Changes the text of an existing RTF document in place.</summary>
+public sealed partial class RtfTextEditor
 {
-    private readonly ICodePages _codePages;
-    private readonly IRtfDocumentReader _reader;
-    private readonly ITextDiff _diff;
-    private readonly IRtfEncoder _encoder;
+    private readonly CodePages _codePages;
+    private readonly RtfDocumentReader _reader;
+    private readonly TextDiff _diff;
+    private readonly RtfEncoder _encoder;
 
-    public RtfTextEditor(ICodePages codePages, IRtfDocumentReader reader, ITextDiff diff, IRtfEncoder encoder)
+    public RtfTextEditor(CodePages codePages, RtfDocumentReader reader, TextDiff diff, RtfEncoder encoder)
     {
         ArgumentNullException.ThrowIfNull(encoder);
 
@@ -30,6 +30,14 @@ public sealed partial class RtfTextEditor : IRtfTextEditor
         _diff = diff;
     }
 
+    /// <summary>
+    /// Replaces a passage that occurs exactly once. Only the characters that differ change; the rest of the file stays byte for byte.
+    /// Refuses when the change would touch something other than text, or when the formatting of the new text is unclear.
+    /// </summary>
+    /// <param name="rtf">File content.</param>
+    /// <param name="find">Plain text of the passage; a line feed is a paragraph end.</param>
+    /// <param name="replace">New plain text of the passage.</param>
+    /// <returns>The new file content; <c>null</c> when the passage already reads like that, so there is nothing to change.</returns>
     public byte[]? Replace(byte[] rtf, string find, string replace)
     {
         var view = Read(rtf);

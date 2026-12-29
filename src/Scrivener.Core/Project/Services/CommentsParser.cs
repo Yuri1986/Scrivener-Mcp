@@ -1,23 +1,24 @@
 using System.Text;
 using System.Xml.Linq;
 
-using Scrivener.Core.Project.Abstractions;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
+using Scrivener.Core.Rtf.Services;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed class CommentsParser : ICommentsParser
+/// <summary>Reads comments and footnotes, which Scrivener stores as RTF inside XML.</summary>
+public sealed class CommentsParser
 {
-    private readonly IRtfDocumentReader _rtf;
+    private readonly RtfDocumentReader _rtf;
 
-    public CommentsParser(IRtfDocumentReader rtf)
+    public CommentsParser(RtfDocumentReader rtf)
     {
         ArgumentNullException.ThrowIfNull(rtf);
 
         _rtf = rtf;
     }
 
+    /// <param name="container">The element that holds the <c>Comment</c> elements; <c>null</c> gives no comments.</param>
     public Dictionary<string, DocumentComment> Parse(XElement? container)
     {
         var result = new Dictionary<string, DocumentComment>();

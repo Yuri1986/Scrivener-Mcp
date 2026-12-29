@@ -1,20 +1,21 @@
 using System.IO.Abstractions;
 
 using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.IO.Services;
 using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
 namespace Scrivener.Mcp.Updates.Services;
 
-internal sealed class UpdateInstallerFactory : IUpdateInstallerFactory
+internal sealed class UpdateInstallerFactory
 {
-    private readonly IExeVersionReader _versions;
+    private readonly ExeVersionReader _versions;
     private readonly IExeRunner _runner;
-    private readonly IFileRetry _retry;
+    private readonly FileRetry _retry;
     private readonly IFileSystem _fileSystem;
     private readonly ISystemEnvironment _environment;
 
-    public UpdateInstallerFactory(IExeVersionReader versions, IExeRunner runner, IFileRetry retry, IFileSystem fileSystem, ISystemEnvironment environment)
+    public UpdateInstallerFactory(ExeVersionReader versions, IExeRunner runner, FileRetry retry, IFileSystem fileSystem, ISystemEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(runner);
@@ -29,6 +30,7 @@ internal sealed class UpdateInstallerFactory : IUpdateInstallerFactory
         _environment = environment;
     }
 
+    /// <summary>The installer for the running server; <c>null</c> when it cannot be updated, because it is not a released exe on Windows.</summary>
     public IUpdateInstaller? ForCurrentProcess()
     {
         // There is no ScrivenerMcp.dll next to a released exe. There is one in a development build, whose exe does not work without it.

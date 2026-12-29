@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
@@ -12,12 +11,12 @@ namespace Scrivener.Core.Writing.Services;
 /// <summary>Brings a project back to the state from before a change that failed or was interrupted.</summary>
 public sealed partial class ChangeRecovery
 {
-    private readonly IChangeFiles _files;
+    private readonly ChangeFiles _files;
     private readonly ILogger<ChangeRecovery> _logger;
 
     private readonly IFileSystem _fileSystem;
 
-    public ChangeRecovery(IChangeFiles files, ILogger<ChangeRecovery> logger, IFileSystem fileSystem)
+    public ChangeRecovery(ChangeFiles files, ILogger<ChangeRecovery> logger, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(logger);

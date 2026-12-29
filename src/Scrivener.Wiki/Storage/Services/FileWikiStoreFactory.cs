@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 
 using Scrivener.Core.IO.Abstractions;
+using Scrivener.Core.IO.Services;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Storage.Abstractions;
 
@@ -10,11 +11,11 @@ public sealed class FileWikiStoreFactory : IWikiStoreFactory
 {
     private readonly IWikiArticleReader _articles;
     private readonly ISharedFileReader _files;
-    private readonly IWikiPaths _paths;
+    private readonly WikiPaths _paths;
 
     private readonly IFileSystem _fileSystem;
 
-    public FileWikiStoreFactory(IWikiArticleReader articles, ISharedFileReader files, IWikiPaths paths, IFileSystem fileSystem)
+    public FileWikiStoreFactory(IWikiArticleReader articles, ISharedFileReader files, WikiPaths paths, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(articles);
         ArgumentNullException.ThrowIfNull(files);

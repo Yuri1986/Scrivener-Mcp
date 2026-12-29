@@ -17,7 +17,7 @@ public sealed class FileWikiStore : IWikiStore
 
     private readonly IWikiArticleReader _articles;
     private readonly ISharedFileReader _files;
-    private readonly IWikiPaths _paths;
+    private readonly WikiPaths _paths;
     private readonly IFileSystem _fileSystem;
 
     /// <param name="root">Wiki directory.</param>
@@ -26,7 +26,7 @@ public sealed class FileWikiStore : IWikiStore
     /// <param name="files">Reads files that another program may have open.</param>
     /// <param name="paths">The grammar of article paths.</param>
     /// <param name="fileSystem">The file system the wiki lies in.</param>
-    public FileWikiStore(string root, IWikiDialect dialect, IWikiArticleReader articles, ISharedFileReader files, IWikiPaths paths, IFileSystem fileSystem)
+    public FileWikiStore(string root, IWikiDialect dialect, IWikiArticleReader articles, ISharedFileReader files, WikiPaths paths, IFileSystem fileSystem)
     {
         _fileSystem = fileSystem;
         _files = files;

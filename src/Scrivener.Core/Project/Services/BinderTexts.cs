@@ -1,22 +1,23 @@
 using System.Text;
 
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed class BinderTexts : IBinderTexts
+/// <summary>The structure of the project as text.</summary>
+public sealed class BinderTexts
 {
-    private readonly ITextStatistics _statistics;
+    private readonly TextStatistics _statistics;
 
-    public BinderTexts(ITextStatistics statistics)
+    public BinderTexts(TextStatistics statistics)
     {
         ArgumentNullException.ThrowIfNull(statistics);
 
         _statistics = statistics;
     }
 
+    /// <summary>The structure with the word count, label, status, synopsis and first sentence of each document. Without the trash.</summary>
     public string Overview(ScrivenerProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -59,6 +60,10 @@ public sealed class BinderTexts : IBinderTexts
         }
     }
 
+    /// <summary>The binder tree with titles, types and UUIDs, including the trash.</summary>
+    /// <param name="project">Project.</param>
+    /// <param name="folder">UUID, title or path of a folder; nothing = the whole project.</param>
+    /// <param name="depth">How many levels deep; 0 = no limit.</param>
     public string Tree(ScrivenerProject project, string? folder, int depth)
     {
         ArgumentNullException.ThrowIfNull(project);

@@ -2,17 +2,11 @@ using System.IO.Abstractions;
 
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Markdown.Abstractions;
 using Scrivener.Core.Markdown.Services;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Services;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Core.Text.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Services;
-using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Services;
 using Scrivener.Wiki.Storage.Abstractions;
 using Scrivener.Wiki.Storage.Services;
@@ -31,45 +25,45 @@ public static class TestParts
 
     public static IPathGuard Guard { get; } = new PathGuard(FileSystem, Environment);
 
-    public static IWikiPaths WikiPaths { get; } = new WikiPaths(Guard);
+    public static WikiPaths WikiPaths { get; } = new WikiPaths(Guard);
 
-    public static IFileRetry Retry { get; } = new FileRetry(new ThreadPause());
+    public static FileRetry Retry { get; } = new FileRetry(new ThreadPause());
 
-    public static IRtfDocumentReader Rtf { get; } = new RtfDocumentReader(new CodePages());
+    public static RtfDocumentReader Rtf { get; } = new RtfDocumentReader(new CodePages());
 
-    public static ITextStatistics Statistics { get; } = new TextStatistics();
+    public static TextStatistics Statistics { get; } = new TextStatistics();
 
-    public static IMarkdownParser Markdown { get; } = new MarkdownParser();
+    public static MarkdownParser Markdown { get; } = new MarkdownParser();
 
-    public static ITextDiff Diff { get; } = new TextDiff();
+    public static TextDiff Diff { get; } = new TextDiff();
 
-    public static IRtfEncoder Encoder { get; } = new RtfEncoder();
+    public static RtfEncoder Encoder { get; } = new RtfEncoder();
 
-    public static IRtfWriter Writer { get; } = new RtfWriter(Markdown, Encoder);
+    public static RtfWriter Writer { get; } = new RtfWriter(Markdown, Encoder);
 
-    public static IRtfTextEditor TextEditor { get; } = new RtfTextEditor(new CodePages(), Rtf, Diff, Encoder);
+    public static RtfTextEditor TextEditor { get; } = new RtfTextEditor(new CodePages(), Rtf, Diff, Encoder);
 
-    public static IRtfStructure Structure { get; } = new RtfStructure(new CodePages());
+    public static RtfStructure Structure { get; } = new RtfStructure(new CodePages());
 
-    public static IXmlLoader XmlLoader { get; } = new XmlLoader();
+    public static XmlLoader XmlLoader { get; } = new XmlLoader();
 
-    public static IScrivenerXml Xml { get; } = new ScrivenerXml(XmlLoader);
+    public static ScrivenerXml Xml { get; } = new ScrivenerXml(XmlLoader);
 
-    public static IDocsChecksum Checksum { get; } = new DocsChecksum();
+    public static DocsChecksum Checksum { get; } = new DocsChecksum();
 
-    public static IMarkdownMerge Merge { get; } = new MarkdownMerge(Rtf, Markdown, Diff, Writer, new PolishMarkers());
+    public static MarkdownMerge Merge { get; } = new MarkdownMerge(Rtf, Markdown, Diff, Writer, new PolishMarkers());
 
-    public static IScrivenerIds Ids { get; } = new ScrivenerIds();
+    public static ScrivenerIds Ids { get; } = new ScrivenerIds();
 
-    public static IProjectNames Names { get; } = new ProjectNames();
+    public static ProjectNames Names { get; } = new ProjectNames();
 
-    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum, Files, FileSystem, Ids);
+    public static IntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum, Files, FileSystem, Ids);
 
-    public static IProjectLoader Loader { get; } = CreateLoader();
+    public static ProjectLoader Loader { get; } = CreateLoader();
 
     public static IWikiArticleReader Articles { get; } = new WikiArticleReader(new FrontMatter(), new YamlText());
 
-    public static IWikiDialects Dialects { get; } = CreateDialects();
+    public static WikiDialects Dialects { get; } = CreateDialects();
 
     /// <summary>The wiki kept in a directory, read in the given dialect.</summary>
     public static IWikiStore Wiki(string root, string dialect = "markdown") => new FileWikiStoreFactory(Articles, Files, WikiPaths, FileSystem).Open(root, Dialects.Named(dialect));

@@ -3,13 +3,11 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Common.Models;
-using Scrivener.Core.Markdown.Abstractions;
-using Scrivener.Core.Project.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -22,15 +20,15 @@ public sealed class ProjectEditor
     private static readonly string[] No = ["no", "false", "0", PolishMarkers.No];
 
     private readonly TimeProvider _clock;
-    private readonly IRtfWriter _rtfWriter;
-    private readonly IEditPlans _plans;
-    private readonly IEditText _text;
-    private readonly IProjectNames _names;
-    private readonly IScrivenerXml _xml;
+    private readonly RtfWriter _rtfWriter;
+    private readonly EditPlans _plans;
+    private readonly EditText _text;
+    private readonly ProjectNames _names;
+    private readonly ScrivenerXml _xml;
     private readonly RtfTemplates _templates;
 
     public ProjectEditor(
-        TimeProvider clock, IRtfWriter rtfWriter, IEditPlans plans, IEditText text, IProjectNames names, IScrivenerXml xml, RtfTemplates templates)
+        TimeProvider clock, RtfWriter rtfWriter, EditPlans plans, EditText text, ProjectNames names, ScrivenerXml xml, RtfTemplates templates)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(rtfWriter);

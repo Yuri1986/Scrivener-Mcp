@@ -2,17 +2,17 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 
-using Scrivener.Core.Project.Abstractions;
-using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Project.Services;
+
 
 namespace Scrivener.Core.Writing.Services;
 
 /// <summary>XML laid out like Scrivener's: 4 spaces, LF, no BOM, <c>&amp;quot;</c> in text. Reading and writing without changes gives the same bytes.</summary>
-public sealed class ScrivenerXml : IScrivenerXml
+public sealed class ScrivenerXml
 {
-    private readonly IXmlLoader _loader;
+    private readonly XmlLoader _loader;
 
-    public ScrivenerXml(IXmlLoader loader)
+    public ScrivenerXml(XmlLoader loader)
     {
         ArgumentNullException.ThrowIfNull(loader);
 
@@ -28,6 +28,7 @@ public sealed class ScrivenerXml : IScrivenerXml
         return Encoding.UTF8.GetBytes(text.Append('\n').ToString());
     }
 
+    /// <summary>A date the way Scrivener writes it: <c>2026-12-22 12:10:58 +0100</c>.</summary>
     public string FormatDate(DateTimeOffset time) =>
         time.ToString("yyyy-MM-dd HH:mm:ss ", CultureInfo.InvariantCulture)
         + time.ToString("zzz", CultureInfo.InvariantCulture).Replace(":", "", StringComparison.Ordinal);

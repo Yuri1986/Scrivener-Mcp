@@ -3,14 +3,11 @@ using System.Text.RegularExpressions;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Rtf.Abstractions;
+using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Text.Abstractions;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 
@@ -25,16 +22,16 @@ public sealed partial class WritePolicy
     private readonly ServerOptions _options;
     private readonly ProjectAccess _access;
     private readonly ProjectState _state;
-    private readonly IRtfDocumentReader _rtf;
+    private readonly RtfDocumentReader _rtf;
     private readonly IFrontMatter _frontMatter;
-    private readonly IWikiPaths _wikiPaths;
-    private readonly IRtfStructure _structure;
-    private readonly IDocsChecksum _checksum;
-    private readonly IScrivenerIds _ids;
+    private readonly WikiPaths _wikiPaths;
+    private readonly RtfStructure _structure;
+    private readonly DocsChecksum _checksum;
+    private readonly ScrivenerIds _ids;
 
     public WritePolicy(
-        ServerOptions options, ProjectAccess access, ProjectState state, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths, IRtfStructure structure,
-        IDocsChecksum checksum, IScrivenerIds ids)
+        ServerOptions options, ProjectAccess access, ProjectState state, RtfDocumentReader rtf, IFrontMatter frontMatter, WikiPaths wikiPaths, RtfStructure structure,
+        DocsChecksum checksum, ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);

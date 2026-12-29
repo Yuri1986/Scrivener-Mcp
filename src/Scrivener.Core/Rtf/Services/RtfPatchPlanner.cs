@@ -1,6 +1,5 @@
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
 
 namespace Scrivener.Core.Rtf.Services;
@@ -15,9 +14,9 @@ internal sealed class RtfPatchPlanner
     private sealed record Place(string Text, RtfUnit Beside, int Position);
 
     private readonly RtfTextView _view;
-    private readonly IRtfEncoder _encoder;
+    private readonly RtfEncoder _encoder;
 
-    public RtfPatchPlanner(RtfTextView view, IRtfEncoder encoder)
+    public RtfPatchPlanner(RtfTextView view, RtfEncoder encoder)
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(encoder);

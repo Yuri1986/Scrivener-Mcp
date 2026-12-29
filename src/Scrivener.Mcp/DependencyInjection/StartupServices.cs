@@ -32,7 +32,7 @@ internal sealed class StartupServices
 
     public IPause Pause { get; }
 
-    public IFileRetry Retry { get; }
+    public FileRetry Retry { get; }
 
     public IAssemblyPreloader Preloader { get; }
 

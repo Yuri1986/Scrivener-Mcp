@@ -1,13 +1,11 @@
 using System.ComponentModel;
 
-
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
-using Scrivener.Wiki.Storage.Abstractions;
+using Scrivener.Wiki.Storage.Services;
 
 
 namespace Scrivener.Mcp.Tools.Services;
@@ -21,10 +19,10 @@ public sealed class WikiTools
     private readonly WikiSession _wiki;
     private readonly ProjectSession _session;
     private readonly ServerOptions _options;
-    private readonly IPager _pager;
-    private readonly IWikiCatalog _catalog;
+    private readonly Pager _pager;
+    private readonly WikiCatalog _catalog;
 
-    public WikiTools(WikiSession wiki, ProjectSession session, ServerOptions options, IPager pager, IWikiCatalog catalog)
+    public WikiTools(WikiSession wiki, ProjectSession session, ServerOptions options, Pager pager, WikiCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(wiki);
         ArgumentNullException.ThrowIfNull(session);

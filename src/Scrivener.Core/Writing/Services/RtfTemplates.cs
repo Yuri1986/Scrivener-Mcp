@@ -1,6 +1,5 @@
 using System.IO.Abstractions;
 
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 
@@ -12,10 +11,10 @@ public sealed class RtfTemplates
     private static readonly string[] NoteFiles = ["notes.rtf", "content.rtf"];
     private static readonly string[] PageFiles = ["content.rtf"];
 
-    private readonly IScrivenerIds _ids;
+    private readonly ScrivenerIds _ids;
     private readonly IFileSystem _fileSystem;
 
-    public RtfTemplates(IScrivenerIds ids, IFileSystem fileSystem)
+    public RtfTemplates(ScrivenerIds ids, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(fileSystem);

@@ -50,6 +50,8 @@ Corner cases that now follow the one rule of their fact (no other behaviour chan
 - F-04, decided by the author: the code that writes a wiki file stays in `Scrivener.Core`. The rule in `CLAUDE.md` changes and ADR 0017
   says that Core knows the wiki file its write transaction covers.
 - F-09: waits for the author's choice between removing the interfaces nobody substitutes and keeping them as an approved exception.
+  Prepared for the first choice: 43 of 64 interfaces become plain classes, `CLAUDE.md` gets the measure ("An interface needs a reason"),
+  ADR 0018 records it, and CA1822 is off under `src` so that a class without state keeps instance methods.
 
 ## Verification
 

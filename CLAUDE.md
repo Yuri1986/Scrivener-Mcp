@@ -86,7 +86,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 ├─ src/Directory.Build.props  src/BannedSymbols.txt   the banned-API analyzer and its list, for every project under src
 ├─ .editorconfig                    `dotnet new editorconfig`, with one approved change (see Code style)
 ├─ .globalconfig                    unused usings fail the build in every project
-├─ src/.globalconfig                ConfigureAwait(false) is required in every project under src
+├─ src/.globalconfig                under src: ConfigureAwait(false) is required, and no method is told to become static
 ├─ .gitignore  .gitattributes
 ├─ publish.ps1                      publishes the single-file exe
 └─ README.md  LICENSE  SECURITY.md
@@ -110,9 +110,9 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 
 **`src` projects** are split by concern (`IO/`, `Rtf/`, `Writing/`, ...). Each concern folder holds only the subfolders it needs:
 
-- `Abstractions/`: interfaces.
+- `Abstractions/`: interfaces. A class gets one only for a reason (see "An interface needs a reason").
 - `Models/`: records, enums, options, constants and classes that are data (`BinderItem`, `RtfDocument`, `WikiArticle`).
-- `Services/`: service classes (implementations), including the MCP tool classes in `Tools/Services/`. An object that reads files for one project or one operation is a service too, created by an injected service rather than by itself (`ScrivenerProject` by `IProjectLoader`).
+- `Services/`: service classes (implementations), including the MCP tool classes in `Tools/Services/`. An object that reads files for one project or one operation is a service too, created by an injected service rather than by itself (`ScrivenerProject` by `ProjectLoader`).
 - `Exceptions/`: exception types.
 
 A project root holds only the `.csproj`, settings files and, in `Scrivener.Mcp`, `Program.cs`. Every other code file belongs in a folder.
@@ -165,7 +165,7 @@ All code follows SOLID. Any exception needs the author's approval before the cod
 - **S — single responsibility:** one reason to change per class. MCP tool classes hold no logic beyond describing the tool, calling a service and shaping the result. Services do one job (`ProjectAccess`, `ProjectState`, `WritePolicy`, `ProjectWriter`, `WikiLinks`, `WikiSync`, `GitHubReleases`, ...).
 - **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect` and registering it in the container, and a new store to read from by implementing `IWikiStore` and `IWikiStoreFactory`, without editing their callers. Writing to a wiki goes through `ProjectWriter` to a file (ADR 0017). Windows-only behaviour is added through an interface and its implementation.
 - **L — Liskov substitution:** every implementation honours its interface contract. No `NotSupportedException` in a subtype where callers expect behaviour.
-- **I — interface segregation:** small interfaces (`IFileWriter`, `IScrivenerProcessDetector`, `IUpdateStatus`), not one big platform interface.
+- **I — interface segregation:** small interfaces (`IFileWriter`, `IScrivenerProcessDetector`, `IUpdateStatus`), not one big platform interface. Not every class has one (see "An interface needs a reason").
 - **D — dependency inversion:** services are composed in one composition root (`Program.cs` and `DependencyInjection/`, `Microsoft.Extensions.DependencyInjection`). No `new` of services inside other services, no `IServiceProvider` in a constructor, and no static state. Time comes from an injected `TimeProvider`, the file system from an injected `IFileSystem` (System.IO.Abstractions), the environment from `ISystemEnvironment`.
 
 **Minimize static classes.** Whatever an injected class can do is done by a class registered in the container and injected, so it can be replaced in tests. Static classes and static members are allowed only for:
@@ -177,6 +177,15 @@ All code follows SOLID. Any exception needs the author's approval before the cod
 - statics a framework requires.
 
 Where code runs before the container exists (the `update` command), use an instance of the implementation directly rather than a static helper. Any other static class is a SOLID exception and needs the author's approval. No static class with behaviour is left in the code, so a new one is always a new exception.
+
+**An interface needs a reason.** A service is a class, registered in the container and injected as that class. It gets an interface only when one of these holds (ADR 0018):
+
+- it has a second implementation (`IWikiDialect`, `IUpdateStatus`);
+- a test substitutes it (`IFileWriter`, `IDurableFiles`, `IScrivenerProcessDetector`, `IWikiStore`, `IUpdaterFactory`);
+- it hides the operating system, the file system, the network or another process (`ISystemEnvironment`, `ISharedFileReader`, `IPathGuard`, `IPause`, `IExeRunner`, `IUpdater`);
+- a model or a lower layer calls a service it must not name (`IMarkdownView`, `IFrontMatter`).
+
+The interface is added on the day one of the reasons appears, not before. A class without state still has instance methods and is still injected: the analyzer that would make them static (CA1822) is off under `src` (`src/.globalconfig`).
 
 **Service lifetimes.** The server is one process that serves one client, so services are singletons, and they keep no state of one request. The state that outlives a request has one home each (`ProjectSession` for the open project, `UpdateMonitor` for the last update check). The MCP SDK creates the tool classes itself. Objects created outside the container are registered as instances: the ones the terminal commands need before the container exists are made once, in `StartupServices`. Scoped isn't used.
 

@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 
-using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
@@ -12,11 +11,11 @@ namespace Scrivener.Wiki.Dialects.Services;
 public sealed partial class WikilinksDialect : IWikiDialect
 {
     private readonly MarkdownDialect _markdown;
-    private readonly ICodeMask _mask;
-    private readonly ILinkReplacer _replacer;
-    private readonly IWikiPaths _paths;
+    private readonly CodeMask _mask;
+    private readonly LinkReplacer _replacer;
+    private readonly WikiPaths _paths;
 
-    public WikilinksDialect(MarkdownDialect markdown, ICodeMask mask, ILinkReplacer replacer, IWikiPaths paths)
+    public WikilinksDialect(MarkdownDialect markdown, CodeMask mask, LinkReplacer replacer, WikiPaths paths)
     {
         ArgumentNullException.ThrowIfNull(markdown);
         ArgumentNullException.ThrowIfNull(mask);

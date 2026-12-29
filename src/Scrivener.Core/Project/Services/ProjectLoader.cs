@@ -2,27 +2,27 @@ using System.IO.Abstractions;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.Project.Abstractions;
-using Scrivener.Core.Rtf.Abstractions;
+using Scrivener.Core.Rtf.Services;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed class ProjectLoader : IProjectLoader
+/// <summary>Opens a <c>.scriv</c> project for reading.</summary>
+public sealed class ProjectLoader
 {
-    private readonly IScrivxParser _scrivx;
-    private readonly ISnapshotIndexParser _snapshots;
-    private readonly IRtfDocumentReader _rtf;
-    private readonly ICommentsParser _comments;
-    private readonly IXmlLoader _xml;
+    private readonly ScrivxParser _scrivx;
+    private readonly SnapshotIndexParser _snapshots;
+    private readonly RtfDocumentReader _rtf;
+    private readonly CommentsParser _comments;
+    private readonly XmlLoader _xml;
     private readonly ISharedFileReader _files;
     private readonly IPause _pause;
     private readonly IFileSystem _fileSystem;
-    private readonly IProjectNames _names;
-    private readonly IScrivenerIds _ids;
+    private readonly ProjectNames _names;
+    private readonly ScrivenerIds _ids;
 
     public ProjectLoader(
-        IScrivxParser scrivx, ISnapshotIndexParser snapshots, IRtfDocumentReader rtf, ICommentsParser comments, IXmlLoader xml,
-        ISharedFileReader files, IPause pause, IFileSystem fileSystem, IProjectNames names, IScrivenerIds ids)
+        ScrivxParser scrivx, SnapshotIndexParser snapshots, RtfDocumentReader rtf, CommentsParser comments, XmlLoader xml,
+        ISharedFileReader files, IPause pause, IFileSystem fileSystem, ProjectNames names, ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(scrivx);
         ArgumentNullException.ThrowIfNull(snapshots);

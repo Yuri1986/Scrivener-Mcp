@@ -6,11 +6,9 @@ using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Services;
-using Scrivener.Mcp.Hosting.Abstractions;
 using Scrivener.Mcp.Hosting.Services;
 using Scrivener.Mcp.Tools.Models;
 using Scrivener.Mcp.Updates.Abstractions;
@@ -29,13 +27,13 @@ public sealed class ProjectTools
     private readonly WikiReminder _reminder;
     private readonly ServerOptions _options;
     private readonly IUpdateStatus _updates;
-    private readonly IPager _pager;
-    private readonly IBinderTexts _binder;
+    private readonly Pager _pager;
+    private readonly BinderTexts _binder;
     private readonly ChangeHistory _history;
 
     public ProjectTools(
         ProjectSession session, ProjectAccess access, ProjectState state, WikiSession wiki, WikiReminder reminder, ServerOptions options,
-        IUpdateStatus updates, IPager pager, IBinderTexts binder, ChangeHistory history)
+        IUpdateStatus updates, Pager pager, BinderTexts binder, ChangeHistory history)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(access);

@@ -8,8 +8,14 @@ using Scrivener.Wiki.Storage.Models;
 
 namespace Scrivener.Wiki.Storage.Services;
 
-public sealed class WikiCatalog : IWikiCatalog
+/// <summary>What a reader sees of the wiki: the list of articles, one article, and the lines with a text.</summary>
+public sealed class WikiCatalog
 {
+    /// <summary>The articles of a folder with their title, tags, summary and link. An unreadable file is listed with its error.</summary>
+    /// <param name="store">Wiki.</param>
+    /// <param name="folder">Folder in the wiki; nothing = the whole wiki.</param>
+    /// <param name="tag">Only articles with this tag; <c>a</c> also covers <c>a/b</c>.</param>
+    /// <param name="project">The open project, to say where a link leads; <c>null</c> when none is open.</param>
     public string List(IWikiStore store, string? folder, string? tag, ScrivenerProject? project)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -47,6 +53,7 @@ public sealed class WikiCatalog : IWikiCatalog
         return text.Insert(0, $"Articles: {count}\n\n").ToString();
     }
 
+    /// <summary>An article verbatim, preceded by its links to other articles and to the project.</summary>
     public string Read(IWikiStore store, string path, ScrivenerProject? project)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -69,6 +76,7 @@ public sealed class WikiCatalog : IWikiCatalog
         return text.Append('\n').Append(article.Text).ToString();
     }
 
+    /// <summary>The lines with a literal text, including front matter and paths.</summary>
     public string Search(IWikiStore store, string query, string? folder, StringComparison comparison)
     {
         ArgumentNullException.ThrowIfNull(store);

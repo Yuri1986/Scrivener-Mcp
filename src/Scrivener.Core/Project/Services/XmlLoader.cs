@@ -1,14 +1,15 @@
 using System.Xml;
 using System.Xml.Linq;
 
-using Scrivener.Core.Project.Abstractions;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed class XmlLoader : IXmlLoader
+/// <summary>Loads the XML files of a project without resolving anything outside them. The one place that says how XML is read safely.</summary>
+public sealed class XmlLoader
 {
     public XDocument Load(byte[] xml) => Load(xml, LoadOptions.None);
 
+    /// <summary>Loads XML and keeps its white space, for a file that is written back.</summary>
     public XDocument LoadForEditing(byte[] xml) => Load(xml, LoadOptions.PreserveWhitespace);
 
     private static XDocument Load(byte[] xml, LoadOptions options)

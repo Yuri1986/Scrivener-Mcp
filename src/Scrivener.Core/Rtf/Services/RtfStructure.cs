@@ -1,19 +1,23 @@
-using Scrivener.Core.Rtf.Abstractions;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 
 namespace Scrivener.Core.Rtf.Services;
 
-public sealed class RtfStructure : IRtfStructure
+/// <summary>Compares RTF documents apart from their text.</summary>
+public sealed class RtfStructure
 {
-    private readonly ICodePages _codePages;
+    private readonly CodePages _codePages;
 
-    public RtfStructure(ICodePages codePages)
+    public RtfStructure(CodePages codePages)
     {
         ArgumentNullException.ThrowIfNull(codePages);
 
         _codePages = codePages;
     }
 
+    /// <summary>
+    /// Whether two documents differ only in their plain text and paragraph ends. Formatting, links, comment and footnote anchors, images,
+    /// tables and Scrivener's markers must be the same, and every link or annotation that had text must still have some.
+    /// </summary>
     public bool IsSame(byte[] before, byte[] after)
     {
         try

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
+using Scrivener.Core.Text.Services;
 
 
 namespace Scrivener.Core.Rtf.Services;
@@ -56,9 +56,9 @@ internal sealed class RtfReader
     private int _toSkip;
     private bool _ignorable;
 
-    private readonly ICodePages _codePages;
+    private readonly CodePages _codePages;
 
-    public RtfReader(ICodePages codePages) => _codePages = codePages;
+    public RtfReader(CodePages codePages) => _codePages = codePages;
 
     public IReadOnlyList<RtfParagraph> Read(ReadOnlySpan<byte> rtf)
     {

@@ -1,6 +1,5 @@
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Project.Services;
-using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
 namespace Scrivener.Core.Writing.Services;
@@ -8,9 +7,9 @@ namespace Scrivener.Core.Writing.Services;
 /// <summary>What the journal says about a project's past changes.</summary>
 public sealed class ChangeHistory
 {
-    private readonly IChangeStoreFactory _stores;
+    private readonly ChangeStoreFactory _stores;
 
-    public ChangeHistory(IChangeStoreFactory stores)
+    public ChangeHistory(ChangeStoreFactory stores)
     {
         ArgumentNullException.ThrowIfNull(stores);
 

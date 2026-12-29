@@ -4,8 +4,7 @@ using System.Xml;
 using System.Xml.Linq;
 
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Rtf.Abstractions;
-using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Writing.Models;
 
 
@@ -15,14 +14,14 @@ namespace Scrivener.Core.Writing.Services;
 /// The <c>Files/search.indexes</c> file. After opening a project, Scrivener takes from it the synopses for the corkboard and the text for
 /// searching, so without an update it shows the state from before the server's write (docs/FORMAT.md, 6). This is derived data, never a source of content.
 /// </summary>
-public sealed partial class SearchIndex : ISearchIndex
+public sealed partial class SearchIndex
 {
     public const string Path = "Files/search.indexes";
 
-    private readonly IRtfDocumentReader _rtf;
-    private readonly IScrivenerXml _xml;
+    private readonly RtfDocumentReader _rtf;
+    private readonly ScrivenerXml _xml;
 
-    public SearchIndex(IRtfDocumentReader rtf, IScrivenerXml xml)
+    public SearchIndex(RtfDocumentReader rtf, ScrivenerXml xml)
     {
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(xml);
@@ -34,6 +33,15 @@ public sealed partial class SearchIndex : ISearchIndex
     // The same order of elements as in Scrivener.
     private static readonly string[] Fields = ["Title", "Synopsis", "Text", "CustomMetaData", "Notes", "Comments"];
 
+    /// <summary>
+    /// Applies the given file and binder changes to the index and leaves the entries of other documents alone.
+    /// Returns <c>null</c> when the index stays as it is, and when it cannot be read: it must not block the writing of the actual data.
+    /// </summary>
+    /// <param name="current">Current index.</param>
+    /// <param name="changes">Changes of project files.</param>
+    /// <param name="before">Binder before the change.</param>
+    /// <param name="after">Binder after the change.</param>
+    /// <param name="read">Reads a file in its state after the change.</param>
     public byte[]? Update(
         byte[] current, IReadOnlyList<FileChange> changes, ScrivxContent before, ScrivxContent after, Func<string, byte[]?> read)
     {

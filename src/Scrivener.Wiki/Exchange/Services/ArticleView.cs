@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 using Scrivener.Core.IO.Services;
 using Scrivener.Core.Markdown.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Rtf.Models;
 using Scrivener.Core.Text.Models;
 using Scrivener.Core.Text.Services;
@@ -20,9 +21,9 @@ public sealed partial class ArticleView : IMarkdownView
     private readonly LinkedArticles _linked;
     private readonly string _path;
     private readonly string _body;
-    private readonly IMarkdownMerge _merge;
+    private readonly MarkdownMerge _merge;
 
-    public ArticleView(LinkedArticles linked, string path, string body, IMarkdownMerge merge)
+    public ArticleView(LinkedArticles linked, string path, string body, MarkdownMerge merge)
     {
         ArgumentNullException.ThrowIfNull(linked);
         ArgumentNullException.ThrowIfNull(path);

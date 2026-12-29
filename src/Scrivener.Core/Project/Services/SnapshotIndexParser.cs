@@ -1,17 +1,17 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed partial class SnapshotIndexParser : ISnapshotIndexParser
+/// <summary>Parser of the <c>index.xml</c> file from a document's snapshot directory.</summary>
+public sealed partial class SnapshotIndexParser
 {
-    private readonly IXmlLoader _xml;
-    private readonly ICommentsParser _comments;
+    private readonly XmlLoader _xml;
+    private readonly CommentsParser _comments;
 
-    public SnapshotIndexParser(IXmlLoader xml, ICommentsParser comments)
+    public SnapshotIndexParser(XmlLoader xml, CommentsParser comments)
     {
         ArgumentNullException.ThrowIfNull(xml);
         ArgumentNullException.ThrowIfNull(comments);

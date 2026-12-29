@@ -1,5 +1,4 @@
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 
 namespace Scrivener.Core.Project.Services;
@@ -7,9 +6,9 @@ namespace Scrivener.Core.Project.Services;
 /// <summary>Finds documents by their label, status, keyword and custom fields.</summary>
 public sealed class MetadataQuery
 {
-    private readonly IProjectNames _names;
+    private readonly ProjectNames _names;
 
-    public MetadataQuery(IProjectNames names)
+    public MetadataQuery(ProjectNames names)
     {
         ArgumentNullException.ThrowIfNull(names);
 

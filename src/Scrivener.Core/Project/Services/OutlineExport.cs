@@ -1,22 +1,23 @@
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
 
 namespace Scrivener.Core.Project.Services;
 
-public sealed class OutlineExport : IOutlineExport
+/// <summary>The outline as a table: structure, synopses, metadata and word counts.</summary>
+public sealed class OutlineExport
 {
-    private readonly IDocumentTexts _texts;
+    private readonly DocumentTexts _texts;
 
-    public OutlineExport(IDocumentTexts texts)
+    public OutlineExport(DocumentTexts texts)
     {
         ArgumentNullException.ThrowIfNull(texts);
 
         _texts = texts;
     }
 
+    /// <summary>Reads the name of a format; an unknown one is refused.</summary>
     public OutlineFormat Format(string name) => name?.Trim().ToUpperInvariant() switch
     {
         "CSV" => OutlineFormat.Csv,

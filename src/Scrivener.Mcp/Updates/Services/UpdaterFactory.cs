@@ -5,9 +5,9 @@ namespace Scrivener.Mcp.Updates.Services;
 
 internal sealed class UpdaterFactory : IUpdaterFactory
 {
-    private readonly IUpdateInstallerFactory _installers;
+    private readonly UpdateInstallerFactory _installers;
 
-    public UpdaterFactory(IUpdateInstallerFactory installers)
+    public UpdaterFactory(UpdateInstallerFactory installers)
     {
         ArgumentNullException.ThrowIfNull(installers);
 

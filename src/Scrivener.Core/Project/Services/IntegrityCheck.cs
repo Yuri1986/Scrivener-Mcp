@@ -3,31 +3,30 @@ using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
-using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
-using Scrivener.Core.Rtf.Abstractions;
-using Scrivener.Core.Text.Abstractions;
-using Scrivener.Core.Writing.Abstractions;
+using Scrivener.Core.Rtf.Services;
+using Scrivener.Core.Text.Services;
+using Scrivener.Core.Writing.Services;
 
 
 namespace Scrivener.Core.Project.Services;
 
 /// <summary>Project integrity scan. It changes and repairs nothing.</summary>
-public sealed class IntegrityCheck : IIntegrityCheck
+public sealed class IntegrityCheck
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
-    private readonly IRtfDocumentReader _rtf;
-    private readonly ITextStatistics _statistics;
-    private readonly IDocsChecksum _checksum;
+    private readonly RtfDocumentReader _rtf;
+    private readonly TextStatistics _statistics;
+    private readonly DocsChecksum _checksum;
     private readonly ISharedFileReader _files;
 
     private readonly IFileSystem _fileSystem;
-    private readonly IScrivenerIds _ids;
+    private readonly ScrivenerIds _ids;
 
     public IntegrityCheck(
-        IRtfDocumentReader rtf, ITextStatistics statistics, IDocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem,
-        IScrivenerIds ids)
+        RtfDocumentReader rtf, TextStatistics statistics, DocsChecksum checksum, ISharedFileReader files, IFileSystem fileSystem,
+        ScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(statistics);

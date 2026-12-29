@@ -1,7 +1,7 @@
 using System.Text;
 
 using Scrivener.Core.IO.Services;
-using Scrivener.Core.Project.Abstractions;
+using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Models;
 using Scrivener.Core.Writing.Services;
 using Scrivener.Tests.Common.Composition.Services;
@@ -43,7 +43,7 @@ public sealed class ForWikiFiles : WikiExchangeTestBase
     public async Task WithoutWikiRoot_ThePolicyItselfRefuses()
     {
         var services = new TestServices(Fixture.WritableOptions());
-        var scrivx = services.Get<IScrivxParser>().Parse(File.ReadAllBytes(Fixture.ScrivxPath));
+        var scrivx = services.Get<ScrivxParser>().Parse(File.ReadAllBytes(Fixture.ScrivxPath));
 
         await Refused("WikiRoot is not configured", () => services.Get<WritePolicy>().Demand(
             WriteOperation.ExportToWiki, Opened.Find("Nowy dokument ą").Id, Path.GetFileName(Fixture.ScrivxPath),
