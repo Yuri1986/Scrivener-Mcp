@@ -8,4 +8,7 @@ public interface IScrivenerXml
     XDocument Load(byte[] content);
 
     byte[] ToBytes(XDocument xml);
+
+    /// <summary>A date the way Scrivener writes it: <c>2026-12-22 12:10:58 +0100</c>.</summary>
+    string FormatDate(DateTimeOffset time);
 }

@@ -35,15 +35,6 @@ internal sealed partial record ReleaseVersion(int Major, int Minor, int Patch, R
     public static ReleaseVersion Parse(string? text) => TryParse(text)
         ?? throw new ScrivenerException($"“{text}” is not a version number. Examples: 1.2.0, 1.2.0-rc.1, 1.2.1-dev.3.");
 
-    /// <summary>The lowest kind of release a channel covers: stable, rc (stable ones too) or dev (all).</summary>
-    public static ReleaseKind ParseChannel(string? channel) => channel?.Trim().ToLowerInvariant() switch
-    {
-        null or "" or "stable" => ReleaseKind.Stable,
-        "rc" => ReleaseKind.Rc,
-        "dev" => ReleaseKind.Dev,
-        _ => throw new ScrivenerException($"Unknown update channel “{channel}”. Allowed: stable, rc, dev."),
-    };
-
     public int CompareTo(ReleaseVersion? other) => other is null
         ? 1
         : (Major, Minor, Patch, Kind, Number).CompareTo((other.Major, other.Minor, other.Patch, other.Kind, other.Number));

@@ -7,7 +7,7 @@ namespace Scrivener.Core.IO.Services;
 /// <summary>Compares paths and makes sure they do not leave the allowed directory.</summary>
 public sealed class PathGuard : IPathGuard
 {
-    public static readonly StringComparison Comparison =
+    private static readonly StringComparison Comparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private static readonly string[] OneDriveVariables = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
@@ -23,6 +23,8 @@ public sealed class PathGuard : IPathGuard
         _fileSystem = fileSystem;
         _environment = environment;
     }
+
+    public bool Same(string a, string b) => string.Equals(a, b, Comparison);
 
     /// <summary>Whether the path, after resolving links, lies in the directory <paramref name="root"/> or is that directory.</summary>
     public bool IsReallyInside(string path, string root) =>

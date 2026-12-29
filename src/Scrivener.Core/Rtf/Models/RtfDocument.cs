@@ -1,8 +1,6 @@
 using System.Text;
 
-using Scrivener.Core.Rtf.Services;
 using Scrivener.Core.Text.Models;
-
 
 namespace Scrivener.Core.Rtf.Models;
 
@@ -34,7 +32,7 @@ public sealed partial class RtfDocument
         MarkdownLine? previous = null;
         foreach (var line in MarkdownLines(comments))
         {
-            body.Append(previous is { } last ? MarkdownLine.Separator(last, line) : "").Append(line.Text);
+            body.Append(previous is { } last ? last.SeparatorBefore(line) : "").Append(line.Text);
             previous = line;
         }
 
@@ -121,18 +119,31 @@ public sealed partial class RtfDocument
     private static List<IReadOnlyList<RtfRun>> Cells(RtfParagraph row)
     {
         var cells = new List<IReadOnlyList<RtfRun>>();
-        var cell = new RunBuilder();
+        var cell = new List<RtfRun>();
         foreach (var (text, style) in row.Runs)
         {
-            foreach (var c in text)
+            var parts = text.Split('\t');
+            for (var i = 0; i < parts.Length; i++)
             {
-                if (c == '\t')
+                if (i > 0)
                 {
-                    cells.Add(cell.Build());
+                    // A tab closes a cell; what follows the last tab belongs to no cell.
+                    cells.Add(cell);
+                    cell = [];
+                }
+
+                if (parts[i].Length == 0)
+                {
+                    continue;
+                }
+
+                if (cell.Count > 0 && cell[^1].Style == style)
+                {
+                    cell[^1] = cell[^1] with { Text = cell[^1].Text + parts[i] };
                 }
                 else
                 {
-                    cell.Append(c, style);
+                    cell.Add(new RtfRun(parts[i], style));
                 }
             }
         }

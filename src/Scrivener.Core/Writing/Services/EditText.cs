@@ -9,8 +9,6 @@ public sealed class EditText : IEditText
 {
     public string Lines(string text) => text.ReplaceLineEndings("\n");
 
-    public bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
-
     public string SingleLine(string value, string name)
     {
         var trimmed = value.Trim();

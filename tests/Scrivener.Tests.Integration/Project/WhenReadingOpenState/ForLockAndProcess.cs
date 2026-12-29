@@ -7,11 +7,11 @@ public sealed class ForLockAndProcess : ProjectAccessTestBase
     [Test]
     public async Task UsesBoth()
     {
-        await Assert.That(Access().GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Closed);
-        await Assert.That(Access(running: true).GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.ScrivenerRunning);
+        await Assert.That(State().GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Closed);
+        await Assert.That(State(running: true).GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.ScrivenerRunning);
 
         File.WriteAllText(Path.Combine(Fixture.DirectoryPath, "Files", "user.lock"), "[General]");
-        await Assert.That(Access(running: true).GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Open);
-        await Assert.That(Access().GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Locked);
+        await Assert.That(State(running: true).GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Open);
+        await Assert.That(State().GetOpenState(Fixture.DirectoryPath)).IsEqualTo(OpenState.Locked);
     }
 }

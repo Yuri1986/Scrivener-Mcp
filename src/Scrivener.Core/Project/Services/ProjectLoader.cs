@@ -3,34 +3,48 @@ using System.IO.Abstractions;
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.Project.Abstractions;
-using Scrivener.Core.Project.Models;
 using Scrivener.Core.Rtf.Abstractions;
-using Scrivener.Core.Text.Abstractions;
 
 namespace Scrivener.Core.Project.Services;
 
 public sealed class ProjectLoader : IProjectLoader
 {
-    private readonly ProjectParsers _parsers;
-
+    private readonly IScrivxParser _scrivx;
+    private readonly ISnapshotIndexParser _snapshots;
+    private readonly IRtfDocumentReader _rtf;
+    private readonly ICommentsParser _comments;
+    private readonly IXmlLoader _xml;
+    private readonly ISharedFileReader _files;
+    private readonly IPause _pause;
     private readonly IFileSystem _fileSystem;
+    private readonly IProjectNames _names;
+    private readonly IScrivenerIds _ids;
 
     public ProjectLoader(
-        IScrivxParser scrivx, ISnapshotIndexParser snapshots, IRtfDocumentReader rtf, ICommentsParser comments, IXmlLoader xml, ITextStatistics statistics,
-        ISharedFileReader files, IPause pause, IFileSystem fileSystem)
+        IScrivxParser scrivx, ISnapshotIndexParser snapshots, IRtfDocumentReader rtf, ICommentsParser comments, IXmlLoader xml,
+        ISharedFileReader files, IPause pause, IFileSystem fileSystem, IProjectNames names, IScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(scrivx);
         ArgumentNullException.ThrowIfNull(snapshots);
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(comments);
         ArgumentNullException.ThrowIfNull(xml);
-        ArgumentNullException.ThrowIfNull(statistics);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(pause);
         ArgumentNullException.ThrowIfNull(fileSystem);
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(ids);
 
+        _scrivx = scrivx;
+        _snapshots = snapshots;
+        _rtf = rtf;
+        _comments = comments;
+        _xml = xml;
+        _files = files;
+        _pause = pause;
         _fileSystem = fileSystem;
-        _parsers = new ProjectParsers(scrivx, snapshots, rtf, comments, xml, statistics, files, pause, fileSystem);
+        _names = names;
+        _ids = ids;
     }
 
     public ScrivenerProject Open(string directory)
@@ -54,6 +68,14 @@ public sealed class ProjectLoader : IProjectLoader
         var candidates = _fileSystem.File.Exists(expected) ? [expected] : _fileSystem.Directory.GetFiles(full, "*.scrivx");
         return candidates.Length != 1
             ? throw new ScrivenerException($"The folder {full} should contain one .scrivx file, but it has {candidates.Length}.")
-            : new ScrivenerProject(full, candidates[0], _parsers);
+            : Create(full, candidates[0]);
+    }
+
+    /// <summary>The project and the parts that read its files; they live as long as the project is open.</summary>
+    private ScrivenerProject Create(string directory, string scrivxPath)
+    {
+        var files = new ProjectFiles(_files, _pause, _fileSystem);
+        var snapshots = new ProjectSnapshots(directory, files, _snapshots, _rtf, _ids, _fileSystem);
+        return new ScrivenerProject(directory, scrivxPath, files, snapshots, _scrivx, _rtf, _comments, _xml, _names, _ids);
     }
 }

@@ -1,6 +1,6 @@
+using Scrivener.Core.Markdown.Abstractions;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Models;
-using Scrivener.Core.Text.Abstractions;
 using Scrivener.Wiki.Dialects.Abstractions;
 using Scrivener.Wiki.Dialects.Models;
 using Scrivener.Wiki.Storage.Abstractions;

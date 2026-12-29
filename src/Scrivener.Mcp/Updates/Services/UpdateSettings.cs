@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Mcp.Updates.Abstractions;
+using Scrivener.Mcp.Updates.Models;
 
 namespace Scrivener.Mcp.Updates.Services;
 
@@ -19,7 +20,7 @@ internal sealed class UpdateSettings : IUpdateSettings
         _folder = folder;
     }
 
-    public ServerOptions Load(TextWriter output)
+    public UpdateOptions Load(TextWriter output)
     {
         try
         {
@@ -33,14 +34,10 @@ internal sealed class UpdateSettings : IUpdateSettings
         }
 
         // Only these two settings: an invalid value of another one does not matter here.
-        static ServerOptions Bind(IConfigurationBuilder builder)
+        static UpdateOptions Bind(IConfigurationBuilder builder)
         {
             var configuration = builder.AddEnvironmentVariables(prefix: "SCRIVENERMCP_").Build();
-            return new ServerOptions
-            {
-                UpdateChannel = configuration[nameof(ServerOptions.UpdateChannel)] ?? "stable",
-                GitHubToken = configuration[nameof(ServerOptions.GitHubToken)],
-            };
+            return new UpdateOptions(configuration[nameof(ServerOptions.UpdateChannel)], configuration[nameof(ServerOptions.GitHubToken)]);
         }
     }
 

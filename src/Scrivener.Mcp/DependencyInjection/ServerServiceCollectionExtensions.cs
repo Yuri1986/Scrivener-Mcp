@@ -1,4 +1,3 @@
-using System.IO.Abstractions;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -6,6 +5,8 @@ using Microsoft.Extensions.Options;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Markdown.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
@@ -26,32 +27,37 @@ using Scrivener.Wiki.Synchronization.Services;
 
 namespace Scrivener.Mcp.DependencyInjection;
 
-/// <summary>Registrations of the services that every start of the server needs. The update services are registered in Program, only with CheckForUpdates=true.</summary>
+/// <summary>Registrations of the services that every start of the server needs. The update services have their own class.</summary>
 internal static class ServerServiceCollectionExtensions
 {
-    public static IServiceCollection AddScrivenerServices(this IServiceCollection services)
+    public static IServiceCollection AddScrivenerServices(this IServiceCollection services, StartupServices startup)
     {
+        ArgumentNullException.ThrowIfNull(startup);
+
+        services.AddSingleton(startup.FileSystem);
+        services.AddSingleton(startup.Environment);
+        services.AddSingleton(startup.FileReader);
+        services.AddSingleton(startup.Pause);
+        services.AddSingleton(startup.Retry);
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<ServerOptions>>().Value);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IScrivenerProcessDetector, ScrivenerProcessDetector>();
         services.AddSingleton<ProjectAccess>();
+        services.AddSingleton<ProjectState>();
         services.AddSingleton<ICodePages, CodePages>();
         services.AddSingleton<IRtfDocumentReader, RtfDocumentReader>();
         services.AddSingleton<IRtfStructure, RtfStructure>();
+        services.AddSingleton<IRtfEncoder, RtfEncoder>();
         services.AddSingleton<IRtfTextEditor, RtfTextEditor>();
         services.AddSingleton<ITextStatistics, TextStatistics>();
-        services.AddSingleton<IFileSystem, FileSystem>();
-        services.AddSingleton<ISystemEnvironment, SystemEnvironment>();
-        services.AddSingleton<ISharedFileReader, SharedFileReader>();
         services.AddSingleton<IPathGuard, PathGuard>();
         services.AddSingleton<IWikiPaths, WikiPaths>();
-        services.AddSingleton<IPause, ThreadPause>();
-        services.AddSingleton<IFileRetry, FileRetry>();
         services.AddSingleton<ToolRefusals>();
         services.AddSingleton<IFrontMatter, FrontMatter>();
         services.AddSingleton<IYamlText, YamlText>();
         services.AddSingleton<IWikiArticleReader, WikiArticleReader>();
         services.AddSingleton<IWikiStoreFactory, FileWikiStoreFactory>();
+        services.AddSingleton<IWikiCatalog, WikiCatalog>();
         services.AddSingleton<ICodeMask, CodeMask>();
         services.AddSingleton<ILinkReplacer, LinkReplacer>();
         services.AddSingleton<MarkdownDialect>();
@@ -69,8 +75,16 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ICommentsParser, CommentsParser>();
         services.AddSingleton<IScrivxParser, ScrivxParser>();
         services.AddSingleton<ISnapshotIndexParser, SnapshotIndexParser>();
+        services.AddSingleton<IScrivenerIds, ScrivenerIds>();
+        services.AddSingleton<IProjectNames, ProjectNames>();
         services.AddSingleton<IProjectLoader, ProjectLoader>();
         services.AddSingleton<IIntegrityCheck, IntegrityCheck>();
+        services.AddSingleton<IDocumentTexts, DocumentTexts>();
+        services.AddSingleton<IBinderTexts, BinderTexts>();
+        services.AddSingleton<ISnapshotTexts, SnapshotTexts>();
+        services.AddSingleton<IProjectSearch, ProjectSearch>();
+        services.AddSingleton<MetadataQuery>();
+        services.AddSingleton<IOutlineExport, OutlineExport>();
         services.AddSingleton<IPager, Pager>();
         services.AddSingleton<ProjectSession>();
         services.AddSingleton<WikiSession>();
@@ -87,6 +101,7 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ProjectWriter>();
         services.AddSingleton<IEditText, EditText>();
         services.AddSingleton<IEditPlans, EditPlans>();
+        services.AddSingleton<RtfTemplates>();
         services.AddSingleton<IPageWriter, PageWriter>();
         services.AddSingleton<IArticleStates, ArticleStates>();
         services.AddSingleton<ProjectEditor>();
@@ -95,6 +110,8 @@ internal static class ServerServiceCollectionExtensions
         services.AddSingleton<ArticleEditor>();
         services.AddSingleton<WikiExchange>();
         services.AddSingleton<IArticleDifferences, ArticleDifferences>();
+        services.AddSingleton<WikiLinks>();
+        services.AddSingleton<ArticleFromDocument>();
         services.AddSingleton<WikiSync>();
 
         return services;

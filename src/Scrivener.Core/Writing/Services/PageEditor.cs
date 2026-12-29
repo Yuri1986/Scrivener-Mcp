@@ -1,5 +1,7 @@
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
@@ -15,8 +17,10 @@ public sealed class PageEditor
     private readonly IPageWriter _pages;
     private readonly IEditText _text;
     private readonly ChangeHistory _history;
+    private readonly IScrivenerIds _ids;
 
-    public PageEditor(ServerOptions options, TimeProvider clock, IEditPlans plans, IPageWriter pages, IEditText text, ChangeHistory history)
+    public PageEditor(
+        ServerOptions options, TimeProvider clock, IEditPlans plans, IPageWriter pages, IEditText text, ChangeHistory history, IScrivenerIds ids)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clock);
@@ -24,6 +28,7 @@ public sealed class PageEditor
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(ids);
 
         _options = options;
         _clock = clock;
@@ -31,6 +36,7 @@ public sealed class PageEditor
         _pages = pages;
         _text = text;
         _history = history;
+        _ids = ids;
     }
 
     /// <summary>Creates a page in the server's folder. A missing folder is created with it.</summary>
@@ -42,13 +48,11 @@ public sealed class PageEditor
     {
         var name = _text.Title(title, "title");
         var body = _text.Content(content);
-        var (folder, newFolder) = _pages.Place(project, _options.InboxFolderTitle, parent, name);
-        var id = _pages.NewId();
-        var path = _pages.PathOf(_options.InboxFolderTitle, folder, newFolder, name);
+        var page = new NewPage(_options.InboxFolderTitle, _pages.Place(project, _options.InboxFolderTitle, parent, name), _ids.Create(), name, body);
         List<string> created = [];
-        var entry = _plans.Write(project, new ChangeRequest("create_page", WriteOperation.CreatePage, id, path, "content", "", body), plan =>
-            created = _pages.AddPage(project, plan, _options.InboxFolderTitle, folder, newFolder, id, name, body, _ => { }));
-        return new PageResult(id, path, entry, created);
+        var entry = _plans.Write(project, new ChangeRequest(ToolNames.CreatePage, WriteOperation.CreatePage, page.Id, page.Path, "content", "", body), plan =>
+            created = _pages.AddPage(project, plan, page, _ => { }));
+        return new PageResult(page.Id, page.Path, entry, created);
     }
 
     /// <summary>Replaces the content of a page created by the server. Overwrites the author's changes only on explicit request.</summary>
@@ -75,7 +79,7 @@ public sealed class PageEditor
             {
                 throw new ScrivenerException(
                     $"The page “{item.Title}” has changed since the server last wrote it, probably because the author edited it. " +
-                    "Read it with read_document and take those changes into account. With the author's consent, use overwrite=true.");
+                    $"Read it with {ToolNames.ReadDocument} and take those changes into account. With the author's consent, use overwrite=true.");
             }
 
             if (_pages.Rendered(project, body) == before)
@@ -84,13 +88,10 @@ public sealed class PageEditor
             }
         }
 
-        var entry = _plans.Write(project, new ChangeRequest("update_page", WriteOperation.UpdatePage, item.Id, item.Path, "content", before, body), plan =>
+        var entry = _plans.Write(project, new ChangeRequest(ToolNames.UpdatePage, WriteOperation.UpdatePage, item.Id, item.Path, "content", before, body), plan =>
         {
-            var scrivx = Path.GetFileName(project.ScrivxPath);
-            var editor = _plans.Binder(plan, scrivx);
-            editor.Touch(item.Id, _clock.GetLocalNow());
-            plan.Write(scrivx, editor.ToBytes());
-            _pages.WritePage(project, plan, item.Id, body, plan.Read(item.DataFile("content.rtf")) ?? _pages.Template(project, plan));
+            _plans.EditBinder(project, plan, item.Id, _clock.GetLocalNow(), _ => { });
+            _pages.WritePage(project, plan, item.Id, body);
         });
         return new PageResult(item.Id, item.Path, entry, []);
     }

@@ -11,5 +11,5 @@ public sealed class ForUnknownId : ProjectTestBase
     [Arguments("../../Files/2026-12-21-22-22-05+0100")]
     [Arguments("")]
     public async Task IsRejected(string id) =>
-        await Assert.That(Assert.Throws<ScrivenerException>(() => Fixture.Open().FindSnapshot(id)).Message).Contains("list_snapshots");
+        await Assert.That(Assert.Throws<ScrivenerException>(() => Fixture.Open().Snapshots.Find(id)).Message).Contains("list_snapshots");
 }

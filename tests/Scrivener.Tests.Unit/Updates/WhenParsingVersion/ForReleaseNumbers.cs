@@ -1,4 +1,3 @@
-using Scrivener.Core.Common.Exceptions;
 using Scrivener.Mcp.Updates.Models;
 
 using TUnit.Assertions.Enums;
@@ -26,6 +25,4 @@ public sealed class ForReleaseNumbers
     [Arguments(null)]
     public async Task RejectsOtherText(string? text) => await Assert.That(ReleaseVersion.TryParse(text)).IsNull();
 
-    [Test]
-    public void UnknownChannel_IsRefused() => Assert.Throws<ScrivenerException>(() => ReleaseVersion.ParseChannel("nightly"));
 }

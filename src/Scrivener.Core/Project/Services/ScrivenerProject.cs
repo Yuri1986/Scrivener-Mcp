@@ -1,44 +1,65 @@
-using System.Collections.Concurrent;
 using System.Text;
-using System.Xml;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Models;
+using Scrivener.Core.Rtf.Abstractions;
 using Scrivener.Core.Rtf.Models;
-
 
 namespace Scrivener.Core.Project.Services;
 
 /// <summary>
-/// Read-only <c>.scriv</c> project. The binder state and document content refresh themselves
+/// Read-only <c>.scriv</c> project: its binder and the files of its documents. Both refresh themselves
 /// when the modification time or the size of a file changes.
 /// </summary>
 public sealed class ScrivenerProject
 {
-    private const int ReadAttempts = 5;
-    private const string SnapshotsSuffix = ".snapshots";
-
     private readonly Lock _gate = new();
-    private readonly ConcurrentDictionary<string, (FileStamp Stamp, object Value)> _cache = new();
-    private (FileStamp Stamp, Snapshot Value)? _current;
+    private readonly ProjectFiles _files;
+    private readonly IScrivxParser _scrivx;
+    private readonly IRtfDocumentReader _rtf;
+    private readonly ICommentsParser _comments;
+    private readonly IXmlLoader _xml;
+    private readonly IProjectNames _names;
+    private readonly IScrivenerIds _ids;
 
-    private readonly record struct FileStamp(DateTime Modified, long Length);
+    private sealed record Binder(ScrivxContent Content, ILookup<string, BinderItem> ById);
 
-    private sealed record Snapshot(ScrivxContent Content, ILookup<string, BinderItem> ById);
-
-    private readonly ProjectParsers _parsers;
-
-    internal ScrivenerProject(string directory, string scrivxPath, ProjectParsers parsers)
+    internal ScrivenerProject(
+        string directory, string scrivxPath, ProjectFiles files, ProjectSnapshots snapshots, IScrivxParser scrivx, IRtfDocumentReader rtf,
+        ICommentsParser comments, IXmlLoader xml, IProjectNames names, IScrivenerIds ids)
     {
+        ArgumentNullException.ThrowIfNull(directory);
+        ArgumentNullException.ThrowIfNull(scrivxPath);
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(snapshots);
+        ArgumentNullException.ThrowIfNull(scrivx);
+        ArgumentNullException.ThrowIfNull(rtf);
+        ArgumentNullException.ThrowIfNull(comments);
+        ArgumentNullException.ThrowIfNull(xml);
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentNullException.ThrowIfNull(ids);
+
         DirectoryPath = directory;
         ScrivxPath = scrivxPath;
-        _parsers = parsers;
+        Snapshots = snapshots;
+        _files = files;
+        _scrivx = scrivx;
+        _rtf = rtf;
+        _comments = comments;
+        _xml = xml;
+        _names = names;
+        _ids = ids;
         Load();
     }
 
     public string DirectoryPath { get; }
 
     public string ScrivxPath { get; }
+
+    /// <summary>The versions of documents that the author saved in Scrivener.</summary>
+    public ProjectSnapshots Snapshots { get; }
 
     /// <summary>Permanent project identifier assigned by Scrivener. A copy of the project has the same one.</summary>
     public string Identifier => Load().Content.Identifier;
@@ -55,6 +76,21 @@ public sealed class ScrivenerProject
     /// <summary>All items in binder order, including the trash.</summary>
     public IEnumerable<BinderItem> ItemsWithTrash() => Roots.SelectMany(r => r.SelfAndDescendants());
 
+    /// <summary>
+    /// The items of a scope: <c>all</c> or nothing = the whole project without the trash, <c>draft</c> = the manuscript,
+    /// <c>research</c> = the research, anything else = the UUID, title or path of a folder, with what lies below it.
+    /// </summary>
+    public IEnumerable<BinderItem> ItemsIn(string? scope) => scope?.Trim().ToUpperInvariant() switch
+    {
+        null or "" or "ALL" => Items(),
+        "DRAFT" => Items().Where(i => i.IsInDraft),
+        "RESEARCH" => Items().Where(i => i.Root.Type == BinderItemTypes.Research),
+        _ => Find(scope).SelfAndDescendants(),
+    };
+
+    /// <summary>The item with this UUID, also when it lies in the trash; <c>null</c> when the binder has none. The first one when the binder repeats a UUID.</summary>
+    public BinderItem? FindById(string id) => Load().ById[id].FirstOrDefault();
+
     /// <summary>Finds an item by UUID, full binder path or title. An ambiguous reference is an error that lists the candidates.</summary>
     public BinderItem Find(string reference)
     {
@@ -64,9 +100,9 @@ public sealed class ScrivenerProject
             throw new ScrivenerException("Give the UUID, title or path of a document.");
         }
 
-        var snapshot = Load();
-        var all = snapshot.Content.Items.ToList();
-        List<BinderItem> matches = [.. snapshot.ById[key]];
+        var binder = Load();
+        var all = binder.Content.Items.ToList();
+        List<BinderItem> matches = [.. binder.ById[key]];
         if (matches.Count == 0)
         {
             matches = all.FindAll(i => Same(i.Path));
@@ -84,155 +120,54 @@ public sealed class ScrivenerProject
         return matches.Count switch
         {
             1 => matches[0],
-            0 => throw new ScrivenerException($"Document “{reference}” not found. Use get_binder to see titles and UUIDs."),
+            0 => throw new ScrivenerException($"Document “{reference}” not found. Use {ToolNames.GetBinder} to see titles and UUIDs."),
             _ => throw new ScrivenerException(
                 $"“{reference}” matches {matches.Count} items. Give a UUID:\n" +
                 string.Join('\n', matches.Take(20).Select(m => $"- {m.Id}  {m.Path}"))),
         };
 
-        bool Same(string value) => string.Equals(value.Normalize(NormalizationForm.FormC), key, StringComparison.OrdinalIgnoreCase);
+        bool Same(string value) => _names.Same(value, key);
     }
+
+    /// <summary>Where a file lies on the disk, given the way a change names it: relative to the project directory, with <c>/</c>.</summary>
+    public string FullPath(string relative) => Path.Combine([DirectoryPath, .. relative.Split('/')]);
 
     /// <summary>Project styles; an empty set when the file does not exist.</summary>
     public StyleSheet Styles =>
-        Cached(Path.Combine(DirectoryPath, "Files", "styles.xml"), StyleSheet.Parse, "styles.xml") ?? StyleSheet.Empty;
+        _files.Read(Path.Combine(DirectoryPath, "Files", "styles.xml"), b => StyleSheet.Parse(_xml.Load(b)), "styles.xml") ?? StyleSheet.Empty;
 
     public RtfDocument ReadContent(BinderItem item) => Cached(item, "content.rtf", b =>
-    {
         // Style numbers in the content only make sense together with content.styles, which Scrivener saves along with it.
-        var ids = Cached(item, "content.styles", StyleSheet.ParseIds) ?? [];
-        return _parsers.Rtf.Read(b, Styles.Resolver(ids));
-    }) ?? RtfDocument.Empty;
+        _rtf.Read(b, Styles.Resolver(Cached(item, "content.styles", styles => styles)))) ?? RtfDocument.Empty;
 
-    public RtfDocument ReadNotes(BinderItem item) => Cached(item, "notes.rtf", b => _parsers.Rtf.Read(b)) ?? RtfDocument.Empty;
+    public RtfDocument ReadNotes(BinderItem item) => Cached(item, "notes.rtf", b => _rtf.Read(b)) ?? RtfDocument.Empty;
 
     public string ReadSynopsis(BinderItem item) =>
         (Cached(item, "synopsis.txt", b => Encoding.UTF8.GetString(b).TrimStart('\uFEFF').ReplaceLineEndings("\n")) ?? "").Trim();
 
     public IReadOnlyDictionary<string, DocumentComment> ReadComments(BinderItem item) =>
-        Cached(item, "content.comments", b => _parsers.Comments.Parse(_parsers.Xml.Load(b).Root)) ?? [];
+        Cached(item, "content.comments", b => _comments.Parse(_xml.Load(b).Root)) ?? [];
 
-    public int CountWords(BinderItem item) => _parsers.Statistics.CountWords(ReadContent(item).PlainText);
-
-    /// <summary>UUIDs of documents that have a snapshot directory, including those removed from the binder.</summary>
-    public IReadOnlyList<string> SnapshotDocumentIds()
-    {
-        var directory = Path.Combine(DirectoryPath, "Snapshots");
-        return _parsers.FileSystem.Directory.Exists(directory)
-            ? [.. _parsers.FileSystem.Directory.EnumerateDirectories(directory, "*" + SnapshotsSuffix)
-                .Select(d => Path.GetFileName(d)[..^SnapshotsSuffix.Length]).Where(IsUuid).Order(StringComparer.OrdinalIgnoreCase)]
-            : [];
-    }
-
-    /// <summary>Snapshots of a document from the oldest: index entries and files without an entry.</summary>
-    public IReadOnlyList<DocumentSnapshot> Snapshots(string documentId)
-    {
-        if (!IsUuid(documentId) || !_parsers.FileSystem.Directory.Exists(SnapshotsDirectory(documentId)))
-        {
-            return [];
-        }
-
-        var stamps = _parsers.FileSystem.Directory.EnumerateFiles(SnapshotsDirectory(documentId), "*.rtf")
-            .Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var entries = SnapshotEntries(documentId);
-        return [.. entries.Select(e => new DocumentSnapshot(documentId, e.Stamp, e.Title, stamps.Contains(e.Stamp)))
-            .Concat(stamps.Except(entries.Select(e => e.Stamp), StringComparer.OrdinalIgnoreCase)
-                .Select(s => new DocumentSnapshot(documentId, s, null, true)))
-            .OrderBy(s => s.Stamp, StringComparer.Ordinal)];
-    }
-
-    /// <summary>Finds a snapshot by the identifier from <see cref="DocumentSnapshot.Id"/>.</summary>
-    public DocumentSnapshot FindSnapshot(string snapshotId)
-    {
-        var id = snapshotId.Trim();
-        return Snapshots(id.Split('/')[0]).FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ScrivenerException($"Snapshot “{snapshotId}” not found. Use list_snapshots to see the identifiers.");
-    }
-
-    public RtfDocument ReadSnapshot(DocumentSnapshot snapshot) =>
-        Cached(Path.Combine(SnapshotsDirectory(snapshot.DocumentId), snapshot.Stamp + ".rtf"), b => _parsers.Rtf.Read(b), $"snapshot {snapshot.Id}")
-        ?? throw new ScrivenerException($"Snapshot {snapshot.Id} has an entry in the index, but its content file is missing.");
-
-    public IReadOnlyDictionary<string, DocumentComment> ReadSnapshotComments(DocumentSnapshot snapshot) =>
-        SnapshotEntries(snapshot.DocumentId).FirstOrDefault(e => e.Stamp == snapshot.Stamp)?.Comments
-        ?? new Dictionary<string, DocumentComment>();
-
-    /// <summary>The UUID comes from a file and becomes a directory name, so it must be a real GUID.</summary>
-    internal static bool IsUuid(string value) => Guid.TryParseExact(value, "D", out _);
-
-    private string SnapshotsDirectory(string documentId) => Path.Combine(DirectoryPath, "Snapshots", documentId + SnapshotsSuffix);
-
-    private SnapshotEntry[] SnapshotEntries(string documentId) =>
-        Cached(Path.Combine(SnapshotsDirectory(documentId), "index.xml"), _parsers.Snapshots.Parse, $"snapshot index of document {documentId}") ?? [];
-
+    /// <summary>A file of the document. The UUID comes from the binder file and becomes a directory name, so it has to prove to be one.</summary>
     private T? Cached<T>(BinderItem item, string fileName, Func<byte[], T> parse)
         where T : class
     {
-        return !IsUuid(item.Id)
+        return !_ids.IsValid(item.Id)
             ? null
-            : Cached(Path.Combine(DirectoryPath, "Files", "Data", item.Id, fileName), parse, $"{fileName} of document “{item.Title}”");
+            : _files.Read(FullPath(item.DataFile(fileName)), parse, $"{fileName} of document “{item.Title}”");
     }
 
-    private T? Cached<T>(string path, Func<byte[], T> parse, string description)
-        where T : class
-    {
-        if (Stamp(path) is not { } stamp)
-        {
-            return null;
-        }
-
-        if (_cache.TryGetValue(path, out var hit) && hit.Stamp == stamp)
-        {
-            return (T)hit.Value;
-        }
-
-        var value = ReadWithRetry(path, parse, description);
-        _cache[path] = (stamp, value);
-        return value;
-    }
-
-    private Snapshot Load()
+    private Binder Load()
     {
         lock (_gate)
         {
-            var stamp = Stamp(ScrivxPath) ?? throw new ScrivenerException($"The project file is gone: {ScrivxPath}");
-            if (_current is { } known && known.Stamp == stamp)
-            {
-                return known.Value;
-            }
-
-            var content = ReadWithRetry(ScrivxPath, _parsers.Scrivx.Parse, ".scrivx file");
-            var byId = content.Items.ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase);
-            var snapshot = new Snapshot(content, byId);
-            _current = (stamp, snapshot);
-            return snapshot;
+            return _files.Read(ScrivxPath, Parse, ".scrivx file") ?? throw new ScrivenerException($"The project file is gone: {ScrivxPath}");
         }
-    }
 
-    private FileStamp? Stamp(string path)
-    {
-        var info = _parsers.FileSystem.FileInfo.New(path);
-        return info.Exists ? new FileStamp(info.LastWriteTimeUtc, info.Length) : null;
-    }
-
-    /// <summary>Scrivener saves every few seconds; a read during a save may hit an incomplete file.</summary>
-    private T ReadWithRetry<T>(string path, Func<byte[], T> parse, string description)
-    {
-        for (var attempt = 1; ; attempt++)
+        Binder Parse(byte[] content)
         {
-            try
-            {
-                return parse(_parsers.Files.ReadAllBytes(path));
-            }
-            catch (Exception e) when (e is IOException or XmlException or InvalidDataException or UnauthorizedAccessException)
-            {
-                if (attempt == ReadAttempts)
-                {
-                    throw new ScrivenerException($"Could not read: {description}. {e.Message}", e);
-                }
-
-                _parsers.Pause.Wait(TimeSpan.FromMilliseconds(50 * attempt));
-            }
+            var binder = _scrivx.Parse(content);
+            return new Binder(binder, binder.Items.ToLookup(i => i.Id, StringComparer.OrdinalIgnoreCase));
         }
     }
 }

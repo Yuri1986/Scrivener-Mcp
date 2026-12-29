@@ -1,7 +1,8 @@
+using System.Globalization;
 using System.Text;
-using System.Xml;
 using System.Xml.Linq;
 
+using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Writing.Abstractions;
 
 namespace Scrivener.Core.Writing.Services;
@@ -9,12 +10,16 @@ namespace Scrivener.Core.Writing.Services;
 /// <summary>XML laid out like Scrivener's: 4 spaces, LF, no BOM, <c>&amp;quot;</c> in text. Reading and writing without changes gives the same bytes.</summary>
 public sealed class ScrivenerXml : IScrivenerXml
 {
-    public XDocument Load(byte[] content)
+    private readonly IXmlLoader _loader;
+
+    public ScrivenerXml(IXmlLoader loader)
     {
-        using var stream = new MemoryStream(content);
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-        return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+        ArgumentNullException.ThrowIfNull(loader);
+
+        _loader = loader;
     }
+
+    public XDocument Load(byte[] content) => _loader.LoadForEditing(content);
 
     public byte[] ToBytes(XDocument xml)
     {
@@ -22,6 +27,10 @@ public sealed class ScrivenerXml : IScrivenerXml
         Write(text, xml.Root!, 0);
         return Encoding.UTF8.GetBytes(text.Append('\n').ToString());
     }
+
+    public string FormatDate(DateTimeOffset time) =>
+        time.ToString("yyyy-MM-dd HH:mm:ss ", CultureInfo.InvariantCulture)
+        + time.ToString("zzz", CultureInfo.InvariantCulture).Replace(":", "", StringComparison.Ordinal);
 
     private static void Write(StringBuilder text, XElement element, int depth)
     {

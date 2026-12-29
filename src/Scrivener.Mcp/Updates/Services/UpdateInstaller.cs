@@ -4,6 +4,7 @@ using System.IO.Compression;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.IO.Abstractions;
+using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
 
@@ -13,7 +14,7 @@ namespace Scrivener.Mcp.Updates.Services;
 /// Replaces the server exe. Windows does not allow overwriting a running exe, but it allows renaming it, so the previous version stays next to it
 /// as <c>ScrivenerMcp.previous.exe</c>, and the new one works from the next start. Other files, including appsettings.json, are not touched.
 /// </summary>
-internal sealed class UpdateInstaller
+internal sealed class UpdateInstaller : IUpdateInstaller
 {
     private const string PreviousSuffix = ".previous";
     private const string PackageEntry = "ScrivenerMcp.exe";
@@ -33,28 +34,33 @@ internal sealed class UpdateInstaller
     internal UpdateInstaller(
         string exePath, Func<string, ReleaseVersion?> readVersion, Func<string, CancellationToken, Task<string>> run, IFileRetry retry, IFileSystem fileSystem)
     {
+        ArgumentNullException.ThrowIfNull(exePath);
+        ArgumentNullException.ThrowIfNull(readVersion);
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(retry);
+        ArgumentNullException.ThrowIfNull(fileSystem);
+
+        _readVersion = readVersion;
+        _run = run;
         _retry = retry;
         _fileSystem = fileSystem;
         var name = Path.GetFileNameWithoutExtension(exePath);
         name = name.EndsWith(PreviousSuffix, StringComparison.OrdinalIgnoreCase) ? name[..^PreviousSuffix.Length] : name;
         _target = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exePath))!, name + Path.GetExtension(exePath));
         PreviousPath = Sibling(PreviousSuffix);
-        _readVersion = readVersion;
-        _run = run;
     }
 
-    /// <summary>The version that will run next time.</summary>
     public ReleaseVersion? Installed => _fileSystem.File.Exists(_target) ? _readVersion(_target) : null;
 
     public ReleaseVersion? Previous => _fileSystem.File.Exists(PreviousPath) ? _readVersion(PreviousPath) : null;
 
     public string PreviousPath { get; }
 
-    /// <summary>
-    /// Installs the exe from the package. Runs it on trial before the swap, so a file that is damaged or blocked by Windows changes nothing.
-    /// </summary>
     public async Task InstallAsync(ReleaseVersion version, byte[] package, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(package);
+
         using var _ = Lock();
         if (version == Installed)
         {
@@ -94,7 +100,6 @@ internal sealed class UpdateInstaller
         }
     }
 
-    /// <summary>Swaps the current and the previous version, so repeating it returns to the newer one.</summary>
     public void Rollback()
     {
         using var _ = Lock();
@@ -109,13 +114,11 @@ internal sealed class UpdateInstaller
         {
             Swap(restored);
         }
-        catch
+        catch (Exception e)
         {
-            if (!_fileSystem.File.Exists(PreviousPath) && _fileSystem.File.Exists(restored))
-            {
-                _fileSystem.File.Move(restored, PreviousPath);
-            }
-
+            var failures = new List<Exception>();
+            PutBack(restored, PreviousPath, failures);
+            ThrowIfNotPutBack(e, failures);
             throw;
         }
     }
@@ -164,22 +167,52 @@ internal sealed class UpdateInstaller
 
             _retry.Run(() => _fileSystem.File.Move(candidate, _target));
         }
-        catch
+        catch (Exception e)
         {
+            var failures = new List<Exception>();
             if (moved)
             {
-                _retry.Run(() => _fileSystem.File.Move(PreviousPath, _target));
+                PutBack(PreviousPath, _target, failures);
             }
 
             if (retired is not null)
             {
-                _retry.Run(() => _fileSystem.File.Move(retired, PreviousPath));
+                PutBack(retired, PreviousPath, failures);
             }
 
+            ThrowIfNotPutBack(e, failures);
             throw;
         }
 
         RemoveRetired();
+    }
+
+    /// <summary>Moves a file back after a failed swap. A failure of the move is noted, so that it stops neither the next move nor the report of the first error.</summary>
+    private void PutBack(string from, string to, List<Exception> failures)
+    {
+        try
+        {
+            if (_fileSystem.File.Exists(from) && !_fileSystem.File.Exists(to))
+            {
+                _retry.Run(() => _fileSystem.File.Move(from, to));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            failures.Add(new IOException($"{Path.GetFileName(from)} could not be moved back to {Path.GetFileName(to)}: {e.Message}", e));
+        }
+    }
+
+    /// <summary>When a file could not be moved back, says which and why, and keeps the error that started it as the first cause.</summary>
+    private void ThrowIfNotPutBack(Exception cause, List<Exception> failures)
+    {
+        if (failures.Count > 0)
+        {
+            throw new ScrivenerException(
+                $"The swap failed ({cause.Message}), and the files in {Path.GetDirectoryName(_target)} are not as they were: {string.Join(" ", failures.Select(f => f.Message))} "
+                    + $"If {Path.GetFileName(_target)} is missing, give that name to {Path.GetFileName(PreviousPath)}.",
+                new AggregateException([cause, .. failures]));
+        }
     }
 
     private FileStream Lock()

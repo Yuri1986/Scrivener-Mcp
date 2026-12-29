@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Project.Models;
 using Scrivener.Core.Writing.Abstractions;
 using Scrivener.Core.Writing.Models;
 
@@ -11,17 +12,16 @@ namespace Scrivener.Core.Writing.Services;
 /// <summary>The <c>Files/Data/docs.checksum</c> file: sorted <c>UUID/file=sha1</c> lines (docs/FORMAT.md, 6).</summary>
 public sealed class DocsChecksum : IDocsChecksum
 {
-    public const string Path = "Files/Data/docs.checksum";
-    private const string DataPrefix = "Files/Data/";
+    public const string Path = DocumentFile.Root + "docs.checksum";
 
     public byte[] Update(byte[] current, IEnumerable<FileChange> changes)
     {
         var entries = Parse(current) ?? throw new ScrivenerException("The docs.checksum file has an unknown format, so writing is on hold.");
-        foreach (var change in changes.Where(c => c.Path.StartsWith(DataPrefix, StringComparison.Ordinal)
+        foreach (var change in changes.Where(c => c.Path.StartsWith(DocumentFile.Root, StringComparison.Ordinal)
             // Scrivener does not include this file in the checksums.
             && !c.Path.EndsWith("/content.styles", StringComparison.Ordinal)))
         {
-            var key = change.Path[DataPrefix.Length..];
+            var key = change.Path[DocumentFile.Root.Length..];
             if (change.After is null)
             {
                 entries.Remove(key);

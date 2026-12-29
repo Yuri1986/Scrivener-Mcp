@@ -17,7 +17,7 @@ public sealed class ForChangedDocument : WikiExchangeTestBase
         var before = State();
 
         var preview = Sync.Push(Opened, Store, id, PushStep.Preview, OtherSideChanges.Protect);
-        await Assert.That(preview.Outcome).Contains("nothing was written");
+        await Assert.That(preview.Outcome).IsEqualTo(SyncOutcome.Preview);
         await Assert.That(preview.Difference).Contains("[-Drugi wiersz-]{+Corrected line+}");
         await Assert.That(State()).IsEquivalentTo(before);
 

@@ -1,7 +1,6 @@
 using System.Text;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Configuration.Models;
 using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
@@ -85,11 +84,12 @@ internal sealed class UpdateCommand
                     return 0;
                 case [RollbackArgument]:
                     // Without settings and network: a rollback must not depend on anything that may be broken.
-                    await output.WriteLineAsync(CreateUpdater(null).Rollback()).ConfigureAwait(false);
+                    await output.WriteLineAsync(CreateUpdater(UpdateOptions.Default).Rollback()).ConfigureAwait(false);
                     return 0;
                 case [UpdateArgument, .. var rest] when ParseUpdate(rest) is { } request:
                     var options = _settings.Load(output);
-                    await UpdateAsync(request, options, CreateUpdater(options.GitHubToken), output, cancellationToken).ConfigureAwait(false);
+                    var updater = CreateUpdater(request.Channel is { } channel ? options with { Channel = channel } : options);
+                    await UpdateAsync(request, updater, output, cancellationToken).ConfigureAwait(false);
                     return 0;
                 default:
                     await output.WriteLineAsync(Usage).ConfigureAwait(false);
@@ -108,7 +108,7 @@ internal sealed class UpdateCommand
         }
     }
 
-    private static async Task UpdateAsync(Request request, ServerOptions options, Updater updater, TextWriter output, CancellationToken cancellationToken)
+    private static async Task UpdateAsync(Request request, IUpdater updater, TextWriter output, CancellationToken cancellationToken)
     {
         await output.WriteLineAsync($"Running version: {ReleaseVersion.RunningText}").ConfigureAwait(false);
         Release? release;
@@ -118,7 +118,7 @@ internal sealed class UpdateCommand
         }
         else
         {
-            release = await updater.FindLatestAsync(ReleaseVersion.ParseChannel(request.Channel ?? options.UpdateChannel), cancellationToken).ConfigureAwait(false);
+            release = await updater.FindLatestAsync(cancellationToken).ConfigureAwait(false);
             if (release is null)
             {
                 await output.WriteLineAsync("This channel has no releases yet. Other channels: --channel rc or --channel dev.").ConfigureAwait(false);
@@ -164,10 +164,10 @@ internal sealed class UpdateCommand
         return request.Version is not null && request.Channel is not null ? null : request;
     }
 
-    private Updater CreateUpdater(string? token)
+    private IUpdater CreateUpdater(UpdateOptions options)
     {
         _preloader.Preload();
-        return _updaters.Create(token);
+        return _updaters.Create(options);
     }
 
     private sealed record Request(ReleaseVersion? Version, string? Channel, bool CheckOnly);

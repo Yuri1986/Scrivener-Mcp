@@ -6,7 +6,8 @@ namespace Scrivener.Core.Rtf.Models;
 /// </summary>
 internal readonly record struct MarkdownLine(string Text, MarkdownLineKind Kind, int Index, int Last)
 {
-    public static string Separator(MarkdownLine previous, MarkdownLine next) => (previous.Kind, next.Kind) switch
+    /// <summary>What stands between this line and the one after it.</summary>
+    public string SeparatorBefore(MarkdownLine next) => (Kind, next.Kind) switch
     {
         (MarkdownLineKind.ListItem, MarkdownLineKind.ListItem) or (MarkdownLineKind.Note, MarkdownLineKind.Note) => "\n",
         (MarkdownLineKind.Quote, MarkdownLineKind.Quote) => "\n>\n",

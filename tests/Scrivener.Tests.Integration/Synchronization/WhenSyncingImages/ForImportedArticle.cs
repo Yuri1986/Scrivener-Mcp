@@ -53,7 +53,7 @@ public sealed class ForImportedArticle : ArticleViewTestBase
     {
         var id = ImportWithImages();
         WriteImage("Pictures/ala.jpg", TestImages.Jpeg(300, 200));
-        await Assert.That(Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome).Contains("no change");
+        await Assert.That(Sync.Pull(Opened, Store, id, OtherSideChanges.Protect).Outcome).IsEqualTo(SyncOutcome.Unchanged);
 
         Sync.Pull(Opened, Store, id, OtherSideChanges.Discard);
 

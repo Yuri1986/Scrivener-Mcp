@@ -1,4 +1,5 @@
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Project.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
@@ -39,22 +40,19 @@ public sealed class ManuscriptEditor
         var item = project.Find(document);
         _policy.DemandManuscriptEdits(item);
         var before = Paragraphs(project, item);
-        var result = _plans.Apply(project, item, "edit_manuscript", WriteOperation.EditManuscript, "text", find, replace, plan =>
+        var request = new ChangeRequest(ToolNames.EditManuscript, WriteOperation.EditManuscript, item.Id, item.Path, "text", find, replace);
+        var result = request.Result(_plans.Write(project, request, plan =>
         {
             var path = item.DataFile("content.rtf");
             var current = plan.Read(path) ?? throw new ScrivenerException($"“{item.Title}” has no text yet. Write the first words in Scrivener.");
-            var edited = _rtf.Replace(current, find, replace);
-            if (edited.AsSpan().SequenceEqual(current))
+            if (_rtf.Replace(current, find, replace) is not { } edited)
             {
                 return;
             }
 
             plan.Write(path, edited);
-            var scrivx = Path.GetFileName(project.ScrivxPath);
-            var editor = _plans.Binder(plan, scrivx);
-            editor.Touch(item.Id, _clock.GetLocalNow());
-            plan.Write(scrivx, editor.ToBytes());
-        });
+            _plans.EditBinder(project, plan, item.Id, _clock.GetLocalNow(), _ => { });
+        }));
         var after = Paragraphs(project, item);
         return result with { Before = Different(before, after), After = Different(after, before) };
     }

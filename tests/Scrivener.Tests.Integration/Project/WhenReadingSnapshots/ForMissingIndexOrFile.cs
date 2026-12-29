@@ -12,11 +12,11 @@ public sealed class ForMissingIndexOrFile : ProjectTestBase
         File.Delete(Path.Combine(SnapshotFolder(TestProject.Scene1), "2026-12-21-22-22-05+0100.rtf"));
         var project = Fixture.Open();
 
-        var unindexed = project.Snapshots(TestProject.Scene2).Single();
+        var unindexed = project.Snapshots.Of(TestProject.Scene2).Single();
         await Assert.That(unindexed.Title).IsNull();
-        await Assert.That(project.ReadSnapshot(unindexed).PlainText).StartsWith("Łąka pachniała");
-        var missing = project.Snapshots(TestProject.Scene1)[0];
+        await Assert.That(project.Snapshots.Read(unindexed).PlainText).StartsWith("Łąka pachniała");
+        var missing = project.Snapshots.Of(TestProject.Scene1)[0];
         await Assert.That(missing.HasFile).IsFalse();
-        await Assert.That(Assert.Throws<ScrivenerException>(() => project.ReadSnapshot(missing)).Message).Contains("content file is missing");
+        await Assert.That(Assert.Throws<ScrivenerException>(() => project.Snapshots.Read(missing)).Message).Contains("content file is missing");
     }
 }

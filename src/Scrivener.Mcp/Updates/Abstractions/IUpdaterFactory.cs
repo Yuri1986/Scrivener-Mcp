@@ -1,10 +1,10 @@
-using Scrivener.Mcp.Updates.Services;
+using Scrivener.Mcp.Updates.Models;
 
 namespace Scrivener.Mcp.Updates.Abstractions;
 
 internal interface IUpdaterFactory
 {
     /// <summary>The updater of the running server.</summary>
-    /// <param name="token">GitHub token from the settings; needed only for a private repository.</param>
-    Updater Create(string? token);
+    /// <param name="options">The channel and the token from the settings.</param>
+    IUpdater Create(UpdateOptions options);
 }

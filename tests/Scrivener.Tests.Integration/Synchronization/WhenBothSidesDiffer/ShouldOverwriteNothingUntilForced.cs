@@ -36,10 +36,9 @@ public sealed class ShouldOverwriteNothingUntilForced : WikiExchangeTestBase
         await Assert.That(State()).IsEquivalentTo(before);
 
         var result = Sync.Pull(Opened, Store, id, OtherSideChanges.Protect);
-        await Assert.That(result.Outcome).Contains("CONFLICT");
+        await Assert.That(result.Outcome).IsEqualTo(SyncOutcome.Conflict);
         await Assert.That(result.Difference).Contains("wiki");
         await Assert.That(result.Difference).Contains("Scrivener");
-        await Assert.That(result.Outcome).Contains("resolve_differences");
         await Assert.That(State()).IsEquivalentTo(before);
 
         Sync.Push(Opened, Store, id, PushStep.Write, OtherSideChanges.Protect);

@@ -46,7 +46,8 @@ public sealed partial class SearchIndex : ISearchIndex
             }
 
             Update(documents, changes, before, after, read);
-            return _xml.ToBytes(xml);
+            var updated = _xml.ToBytes(xml);
+            return updated.AsSpan().SequenceEqual(current) ? null : updated;
         }
         catch (Exception e) when (e is XmlException or InvalidDataException)
         {
@@ -106,7 +107,7 @@ public sealed partial class SearchIndex : ISearchIndex
             var value = Printable(field switch
             {
                 "Title" => item.Title,
-                "Synopsis" => read($"Files/Data/{item.Id}/synopsis.txt") is { } synopsis ? Encoding.UTF8.GetString(synopsis) : "",
+                "Synopsis" => read(item.DataFile("synopsis.txt")) is { } synopsis ? Encoding.UTF8.GetString(synopsis) : "",
                 "Text" => Rtf("content.rtf"),
                 "Notes" => Rtf("notes.rtf"),
                 _ => Custom(item),
@@ -135,7 +136,7 @@ public sealed partial class SearchIndex : ISearchIndex
             }
         }
 
-        string Rtf(string file) => read($"Files/Data/{item.Id}/{file}") is { } rtf ? _rtf.Read(rtf).PlainText : "";
+        string Rtf(string file) => read(item.DataFile(file)) is { } rtf ? _rtf.Read(rtf).PlainText : "";
     }
 
     private static XElement? Find(XElement documents, string id) =>
@@ -155,6 +156,6 @@ public sealed partial class SearchIndex : ISearchIndex
 
     private static string Printable(string text) => string.Concat(text.Where(c => c >= ' ' || c is '\n' or '\t'));
 
-    [GeneratedRegex(@"^Files/Data/(?<id>[^/]+)/(?<file>[^/]+)\z")]
+    [GeneratedRegex("^" + DocumentFile.Root + @"(?<id>[^/]+)/(?<file>[^/]+)\z")]
     private static partial Regex DataFile();
 }

@@ -2,6 +2,8 @@ using System.IO.Abstractions;
 
 using Scrivener.Core.IO.Abstractions;
 using Scrivener.Core.IO.Services;
+using Scrivener.Core.Markdown.Abstractions;
+using Scrivener.Core.Markdown.Services;
 using Scrivener.Core.Project.Abstractions;
 using Scrivener.Core.Project.Services;
 using Scrivener.Core.Rtf.Abstractions;
@@ -25,7 +27,9 @@ public static class TestParts
 
     public static ISharedFileReader Files { get; } = new SharedFileReader();
 
-    public static IPathGuard Guard { get; } = new PathGuard(FileSystem, new SystemEnvironment());
+    public static ISystemEnvironment Environment { get; } = new SystemEnvironment();
+
+    public static IPathGuard Guard { get; } = new PathGuard(FileSystem, Environment);
 
     public static IWikiPaths WikiPaths { get; } = new WikiPaths(Guard);
 
@@ -39,19 +43,27 @@ public static class TestParts
 
     public static ITextDiff Diff { get; } = new TextDiff();
 
-    public static IRtfWriter Writer { get; } = new RtfWriter(Markdown);
+    public static IRtfEncoder Encoder { get; } = new RtfEncoder();
 
-    public static IRtfTextEditor TextEditor { get; } = new RtfTextEditor(new CodePages(), Rtf, Diff);
+    public static IRtfWriter Writer { get; } = new RtfWriter(Markdown, Encoder);
+
+    public static IRtfTextEditor TextEditor { get; } = new RtfTextEditor(new CodePages(), Rtf, Diff, Encoder);
 
     public static IRtfStructure Structure { get; } = new RtfStructure(new CodePages());
 
-    public static IScrivenerXml Xml { get; } = new ScrivenerXml();
+    public static IXmlLoader XmlLoader { get; } = new XmlLoader();
+
+    public static IScrivenerXml Xml { get; } = new ScrivenerXml(XmlLoader);
 
     public static IDocsChecksum Checksum { get; } = new DocsChecksum();
 
     public static IMarkdownMerge Merge { get; } = new MarkdownMerge(Rtf, Markdown, Diff, Writer, new PolishMarkers());
 
-    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum, Files, FileSystem);
+    public static IScrivenerIds Ids { get; } = new ScrivenerIds();
+
+    public static IProjectNames Names { get; } = new ProjectNames();
+
+    public static IIntegrityCheck Integrity { get; } = new IntegrityCheck(Rtf, Statistics, Checksum, Files, FileSystem, Ids);
 
     public static IProjectLoader Loader { get; } = CreateLoader();
 
@@ -72,8 +84,7 @@ public static class TestParts
 
     private static ProjectLoader CreateLoader()
     {
-        var xml = new XmlLoader();
         var comments = new CommentsParser(Rtf);
-        return new ProjectLoader(new ScrivxParser(), new SnapshotIndexParser(xml, comments), Rtf, comments, xml, Statistics, Files, new ThreadPause(), FileSystem);
+        return new ProjectLoader(new ScrivxParser(XmlLoader), new SnapshotIndexParser(XmlLoader, comments), Rtf, comments, XmlLoader, Files, new ThreadPause(), FileSystem, Names, Ids);
     }
 }

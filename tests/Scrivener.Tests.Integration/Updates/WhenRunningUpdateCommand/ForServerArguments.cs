@@ -1,4 +1,4 @@
-using Scrivener.Core.Configuration.Models;
+using Scrivener.Mcp.Updates.Models;
 using Scrivener.Mcp.Updates.Services;
 using Scrivener.Tests.Common.Updates.Services;
 
@@ -13,6 +13,6 @@ public sealed class ForServerArguments : UpdateTestBase
         await Assert.That(Command("--AllowWrites=true").IsRequested).IsFalse();
 
         UpdateCommand Command(params string[] args) =>
-            new(args, new FixedUpdateSettings(new ServerOptions()), new ScriptedUpdaterFactory(token => CreateUpdater(token: token)), new NoPreload());
+            new(args, new FixedUpdateSettings(UpdateOptions.Default), new ScriptedUpdaterFactory(options => CreateUpdater(options)), new NoPreload());
     }
 }

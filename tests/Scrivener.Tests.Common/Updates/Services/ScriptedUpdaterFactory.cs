@@ -1,14 +1,14 @@
 using Scrivener.Mcp.Updates.Abstractions;
-using Scrivener.Mcp.Updates.Services;
+using Scrivener.Mcp.Updates.Models;
 
 namespace Scrivener.Tests.Common.Updates.Services;
 
-/// <summary>Creates the updater a test describes, for the token the command passes.</summary>
+/// <summary>Creates the updater a test describes, for the settings the command passes.</summary>
 internal sealed class ScriptedUpdaterFactory : IUpdaterFactory
 {
-    private readonly Func<string?, Updater> _create;
+    private readonly Func<UpdateOptions, IUpdater> _create;
 
-    public ScriptedUpdaterFactory(Func<string?, Updater> create) => _create = create;
+    public ScriptedUpdaterFactory(Func<UpdateOptions, IUpdater> create) => _create = create;
 
-    public Updater Create(string? token) => _create(token);
+    public IUpdater Create(UpdateOptions options) => _create(options);
 }

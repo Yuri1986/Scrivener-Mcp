@@ -38,6 +38,21 @@ public class ShouldKeepDependencyDirection : ArchitectureTestBase
     }
 
     [Test]
+    [Arguments("Scrivener.Core.Text", "Scrivener.Core.Rtf")]
+    [Arguments("Scrivener.Core.Text", "Scrivener.Core.Markdown")]
+    [Arguments("Scrivener.Core.Rtf", "Scrivener.Core.Markdown")]
+    public async Task ForFormattedTextFolders(string lower, string higher)
+    {
+        var offenders = AllSourceTypes()
+            .Where(type => IsUnder(type, lower))
+            .SelectMany(type => ReferencedTypes(type).Where(used => IsUnder(used, higher)).Select(used => $"{type.FullName} -> {used.FullName}"))
+            .Distinct()
+            .ToList();
+
+        await Assert.That(offenders).IsEmpty().Because("Rtf builds on Text, and Markdown on both, never the other way round");
+    }
+
+    [Test]
     public async Task ForUnusedAllowListEntries()
     {
         var stale = Stale(ModelsUsingServices(), AllowedModelsToServices).ToList();
@@ -69,6 +84,8 @@ public class ShouldKeepDependencyDirection : ArchitectureTestBase
         var offending = uses.Select(use => use.Type.FullName!).ToHashSet(StringComparer.Ordinal);
         return allowed.Keys.Where(entry => !offending.Contains(entry));
     }
+
+    private static bool IsUnder(Type type, string folder) => type.Namespace?.StartsWith(folder + ".", StringComparison.Ordinal) == true;
 
     private static bool IsOurs(Type type) => type.Namespace?.StartsWith("Scrivener.", StringComparison.Ordinal) == true;
 }

@@ -1,11 +1,11 @@
 using System.ComponentModel;
 using System.Text;
 
-using Microsoft.Extensions.Options;
 
 using ModelContextProtocol.Server;
 
 using Scrivener.Core.Common.Exceptions;
+using Scrivener.Core.Common.Models;
 using Scrivener.Core.Configuration.Models;
 using Scrivener.Core.Project.Services;
 using Scrivener.Mcp.Hosting.Abstractions;
@@ -31,16 +31,20 @@ public sealed class WikiExchangeTools
     private readonly WikiSession _wiki;
     private readonly WikiExchange _exchange;
     private readonly WikiSync _sync;
+    private readonly WikiLinks _links;
     private readonly WikiReminder _reminder;
-    private readonly IOptions<ServerOptions> _options;
+    private readonly ServerOptions _options;
     private readonly IPager _pager;
 
-    public WikiExchangeTools(ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiReminder reminder, IOptions<ServerOptions> options, IPager pager)
+    public WikiExchangeTools(
+        ProjectSession session, WikiSession wiki, WikiExchange exchange, WikiSync sync, WikiLinks links, WikiReminder reminder,
+        ServerOptions options, IPager pager)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(wiki);
         ArgumentNullException.ThrowIfNull(exchange);
         ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(reminder);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(pager);
@@ -49,12 +53,13 @@ public sealed class WikiExchangeTools
         _wiki = wiki;
         _exchange = exchange;
         _sync = sync;
+        _links = links;
         _reminder = reminder;
         _options = options;
         _pager = pager;
     }
 
-    [McpServerTool(Name = "import_from_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ImportFromWiki, ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a document in the project from a wiki article (in the WikiFolderTitle folder) and links it to the article. " +
         "The summary becomes the synopsis, and the tags become keywords. Links to articles that are already in the project become clickable. Only the scrivener block in front matter is added to the article." + Requirements)]
     public ImportSummary Import(
@@ -67,26 +72,26 @@ public sealed class WikiExchangeTools
             return result with { Reminder = _reminder.Pending(project) };
         });
 
-    [McpServerTool(Name = "export_to_wiki", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ExportToWiki, ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a new wiki article from a document outside the manuscript and links the two. Does not overwrite an existing article." + Requirements)]
     public ExportResult Export(
         [Description(DocumentDescription)] string document,
         [Description("Path of the new article; empty = the document title in the main wiki directory")] string? wikiPath = null) =>
         Use((project, store) => _exchange.Export(project, store, document, wikiPath));
 
-    [McpServerTool(Name = "unlink", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.Unlink, ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Removes the link between a document and its wiki article. The content stays on both sides." + Requirements)]
     public ExportResult Unlink([Description(DocumentDescription)] string document) =>
         Use((project, store) => _exchange.Unlink(project, store, document));
 
-    [McpServerTool(Name = "link_status", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.LinkStatus, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("State of the links to the wiki: in sync, to pull (the wiki changed), to push deliberately (Scrivener changed), conflict, broken.")]
     public string Status(
         [Description(DocumentDescription + "; empty = all")] string? document = null,
         [Description("Article path, instead of a document")] string? wikiPath = null,
         [Description("Page number of the result, from 1")] int page = 1) => Use((project, store) =>
     {
-        var pairs = _sync.Status(project, store, document, wikiPath);
+        var pairs = _links.Status(project, store, document, wikiPath);
         var text = new StringBuilder($"Links: {pairs.Count}\n");
         foreach (var group in pairs.GroupBy(p => p.State).OrderByDescending(g => g.Key))
         {
@@ -100,10 +105,10 @@ public sealed class WikiExchangeTools
             }).Append('\n').AppendJoin("", group.Select(p => $"- {p.Document} ↔ {p.WikiPath}{(p.Detail.Length > 0 ? $" — {p.Detail}" : "")}\n"));
         }
 
-        return _pager.Page(text.ToString().TrimEnd(), page, _options.Value.MaxResultChars);
+        return _pager.Page(text.ToString().TrimEnd(), page, _options.MaxResultChars);
     });
 
-    [McpServerTool(Name = "pull_from_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.PullFromWiki, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Updates a linked document from its wiki article: content, synopsis and keywords. Give document or all=true. " +
         "When both sides have changed, it overwrites nothing and shows the difference; then use resolve_differences." + Requirements)]
     public string Pull(
@@ -121,27 +126,13 @@ public sealed class WikiExchangeTools
             return Describe(_sync.Pull(project, store, document!, force ? OtherSideChanges.Discard : OtherSideChanges.Protect));
         }
 
-        var text = new StringBuilder();
-        foreach (var pair in _sync.Status(project, store, null, null).Where(p => p.State is LinkState.Pull or LinkState.Conflict || p.IsOutdated))
-        {
-            string outcome;
-            try
-            {
-                outcome = _sync.Pull(project, store, pair.DocumentId!, OtherSideChanges.Protect).Outcome;
-            }
-            catch (ScrivenerException e)
-            {
-                // A refusal for one document does not stop the others; the earlier ones are already written.
-                outcome = e.Message;
-            }
-
-            text.Append("- ").Append(pair.Document).Append(" ↔ ").Append(pair.WikiPath).Append(": ").Append(outcome).Append('\n');
-        }
-
-        return text.Length > 0 ? Shortened(text.ToString().TrimEnd()) : "There is nothing to pull from the wiki.";
+        var attempts = _sync.PullAll(project, store);
+        return attempts.Count == 0
+            ? "There is nothing to pull from the wiki."
+            : Shortened(string.Join('\n', attempts.Select(a => $"- {a.Pair.Document} ↔ {a.Pair.WikiPath}: {(a.Result is { } result ? Outcome(result) : a.Refusal)}")));
     });
 
-    [McpServerTool(Name = "push_to_wiki", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.PushToWiki, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Transfers changes from a document to its existing wiki article. The wiki is the source of truth, so call it without confirm first, " +
         "show the author the preview and repeat with confirm=true only once they agree. Unchanged paragraphs keep their form from the wiki." + Requirements)]
     public string Push(
@@ -152,10 +143,10 @@ public sealed class WikiExchangeTools
         Use((project, store) =>
         {
             var result = _sync.Push(project, store, document, confirm ? PushStep.Write : PushStep.Preview, force ? OtherSideChanges.Discard : OtherSideChanges.Protect);
-            return confirm ? Describe(result) : _pager.Page(Text(result), page, _options.Value.MaxResultChars);
+            return confirm ? Describe(result) : _pager.Page(Text(result), page, _options.MaxResultChars);
         });
 
-    [McpServerTool(Name = "resolve_differences", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = ToolNames.ResolveDifferences, ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("Settles the differences between a linked document and its wiki article one by one. Call it first with the document alone: it writes nothing and returns " +
         "a numbered list with both versions of each place, and the version of the list. Show the author the whole list and ask which side to keep for each number. " +
         "Never choose for them: sometimes the wiki is current, sometimes Scrivener. Then call it again with version and every number in fromWiki or fromScrivener; " +
@@ -168,25 +159,9 @@ public sealed class WikiExchangeTools
         [Description("Page number of the list, from 1")] int page = 1) => Use((project, store) =>
     {
         int[] wiki = fromWiki ?? [], scrivener = fromScrivener ?? [];
-        if (string.IsNullOrWhiteSpace(version))
-        {
-            return wiki.Length + scrivener.Length > 0
-                ? throw new ScrivenerException("Give the version of the list that the author has seen. Call without numbers to get the list.")
-                : _pager.Page(Text(_sync.Compare(project, store, document)), page, _options.Value.MaxResultChars);
-        }
-
-        if (wiki.Intersect(scrivener).ToList() is { Count: > 0 } both)
-        {
-            throw new ScrivenerException($"Both sides were chosen for: {string.Join(", ", both)}.");
-        }
-
-        var choices = wiki.Distinct().ToDictionary(n => n, _ => ArticleSide.Wiki);
-        foreach (var number in scrivener)
-        {
-            choices[number] = ArticleSide.Scrivener;
-        }
-
-        return Describe(_sync.Resolve(project, store, document, version.Trim(), choices));
+        return string.IsNullOrWhiteSpace(version) && wiki.Length + scrivener.Length == 0
+            ? _pager.Page(Text(_sync.Compare(project, store, document)), page, _options.MaxResultChars)
+            : Describe(_sync.Resolve(project, store, document, version, wiki, scrivener));
     });
 
     private static string Text(ArticleComparison comparison)
@@ -228,12 +203,27 @@ public sealed class WikiExchangeTools
     private string Describe(SyncResult result) => Shortened(Text(result));
 
     /// <summary>The result of a write has no pages: asking for the next one would repeat the write.</summary>
-    private string Shortened(string text) => text.Length <= _options.Value.MaxResultChars
+    private string Shortened(string text) => text.Length <= _options.MaxResultChars
         ? text
-        : text[.._options.Value.MaxResultChars] + "\n… (shortened; the whole text is in the change journal)";
+        : text[.._options.MaxResultChars] + "\n… (shortened; the whole text is in the change journal)";
 
     private static string Text(SyncResult result) =>
-        $"{result.Document} ↔ {result.WikiPath}\n{result.Outcome}" + (result.Difference.Length > 0 ? $"\n\nChanges in the article:\n{result.Difference}" : "");
+        $"{result.Document} ↔ {result.WikiPath}\n{Outcome(result)}" + (result.Difference.Length > 0 ? $"\n\nChanges in the article:\n{result.Difference}" : "");
+
+    private static string Outcome(SyncResult result) => result.Outcome switch
+    {
+        SyncOutcome.Unchanged => "no change: both sides match",
+        SyncOutcome.Refreshed => "refreshed the look of the document; the content did not change",
+        SyncOutcome.Updated => "updated the document." +
+            (result.ArticleTitle is { } title ? $" The article title is “{title}”; the server does not change titles in the binder." : ""),
+        SyncOutcome.Conflict => "CONFLICT: both sides have changed, so nothing was overwritten. Neither side is right by default. " +
+            $"List the differences with {ToolNames.ResolveDifferences} and ask the author which side to keep for each.",
+        SyncOutcome.Preview => (result.State == LinkState.Conflict ? "CONFLICT: both sides have changed. " : "") +
+            "Preview, nothing was written. Show it to the author and, once they agree, call again with confirm=true" +
+            (result.State is LinkState.Push ? "." : " and force=true to discard the changes from the wiki."),
+        SyncOutcome.Written => "written to the wiki",
+        _ => "written; both sides now have the same version",
+    };
 
     private T Use<T>(Func<ScrivenerProject, IWikiStore, T> operation) =>
         _wiki.Use(store => _session.Use(project => operation(project, store)));

@@ -10,5 +10,6 @@ public interface IRtfTextEditor
     /// <param name="rtf">File content.</param>
     /// <param name="find">Plain text of the passage; a line feed is a paragraph end.</param>
     /// <param name="replace">New plain text of the passage.</param>
-    byte[] Replace(byte[] rtf, string find, string replace);
+    /// <returns>The new file content; <c>null</c> when the passage already reads like that, so there is nothing to change.</returns>
+    byte[]? Replace(byte[] rtf, string find, string replace);
 }

@@ -10,14 +10,23 @@ namespace Scrivener.Core.Text.Services;
 /// </summary>
 public sealed partial class PolishMarkers : IPolishMarkers
 {
+    /// <summary>The word in the marker of an image, <c>![obraz]</c>.</summary>
+    public const string ImageWord = "obraz";
+
+    /// <summary>"Yes" as the author may say it for a yes/no field, because the author's prompts may be in Polish.</summary>
+    public const string Yes = "tak";
+
+    /// <summary>"No" as the author may say it for a yes/no field.</summary>
+    public const string No = "nie";
+
     public string ToEnglish(string markdown) => Marker().Replace(markdown, m => m.Value switch
     {
-        "![obraz]" => "![image]",
+        "![" + ImageWord + "]" => "![image]",
         "[Adnotacja: " => "[Annotation: ",
         "Przypis: " => "Footnote: ",
         _ => "Comment: ",
     });
 
-    [GeneratedRegex(@"!\[obraz\](?!\()|\[Adnotacja: |(?<=^\[\^[0-9]+\]: )(?:Przypis|Komentarz): ", RegexOptions.Multiline)]
+    [GeneratedRegex(@"!\[" + ImageWord + @"\](?!\()|\[Adnotacja: |(?<=^\[\^[0-9]+\]: )(?:Przypis|Komentarz): ", RegexOptions.Multiline)]
     private static partial Regex Marker();
 }

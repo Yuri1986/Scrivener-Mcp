@@ -1,9 +1,8 @@
 using Scrivener.Wiki.Dialects.Models;
-using Scrivener.Wiki.Dialects.Services;
 
 namespace Scrivener.Wiki.Dialects.Abstractions;
 
-/// <summary>Syntax that depends on the wiki tool. A new dialect is a new class added to <see cref="WikiDialects"/>.</summary>
+/// <summary>Syntax that depends on the wiki tool. A new dialect is a new class registered in the container as an <see cref="IWikiDialect"/>.</summary>
 public interface IWikiDialect
 {
     string Name { get; }

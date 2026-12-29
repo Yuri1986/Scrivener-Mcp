@@ -28,13 +28,17 @@ public sealed partial class WikiPaths : IWikiPaths
     public string Normalize(string path)
     {
         var relative = path.Trim().Replace('\\', '/');
-        if (!relative.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
+        if (!IsArticle(relative))
         {
             relative += Extension;
         }
 
         return Checked(relative, path);
     }
+
+    public bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    public bool IsArticle(string path) => path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
 
     public bool IsImage(string path) => ImageExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase));
 

@@ -53,8 +53,8 @@ public sealed partial class MarkdownDialect : IWikiDialect
         return $"[{text}]({(path.AsSpan().ContainsAny(" ()") ? $"<{path}>" : path)})";
     }
 
-    internal static IEnumerable<LinkMatch> Matches(string masked) =>
-        LinkPattern().Matches(masked).Select(Read).Where(l => l.Link.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && IsLocal(l.Link));
+    internal IEnumerable<LinkMatch> Matches(string masked) =>
+        LinkPattern().Matches(masked).Select(Read).Where(l => _paths.IsArticle(l.Link.Target) && IsLocal(l.Link));
 
     internal IEnumerable<LinkMatch> ImageMatches(string masked) =>
         ImagePattern().Matches(masked).Select(Read).Where(l => _paths.IsImage(l.Link.Target) && IsLocal(l.Link));

@@ -1,4 +1,3 @@
-using Scrivener.Core.Rtf.Models;
 using Scrivener.Tests.Common.Composition.Services;
 using Scrivener.Tests.Common.Project.Services;
 
@@ -37,7 +36,7 @@ public sealed class ForFilesSavedByScrivener
     public async Task ReadsBlockQuoteThroughProjectStyles()
     {
         var directory = Path.Combine(TestProject.FixturesDirectory, "style");
-        var ids = StyleSheet.ParseIds(File.ReadAllBytes(Path.Combine(directory, "content.styles")));
+        var ids = File.ReadAllBytes(Path.Combine(directory, "content.styles"));
         using var files = new TestProject();
         var styles = files.Open().Styles;
 
@@ -54,7 +53,7 @@ public sealed class ForFilesSavedByScrivener
     {
         var directory = Path.Combine(TestProject.FixturesDirectory, "style", "saved");
         using var files = new TestProject();
-        var ids = StyleSheet.ParseIds(File.ReadAllBytes(Path.Combine(directory, name + ".styles")));
+        var ids = File.ReadAllBytes(Path.Combine(directory, name + ".styles"));
 
         var markdown = TestParts.Rtf.Read(File.ReadAllBytes(Path.Combine(directory, name + ".rtf")), files.Open().Styles.Resolver(ids)).ToMarkdown();
 

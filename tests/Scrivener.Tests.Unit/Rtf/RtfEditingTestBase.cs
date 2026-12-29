@@ -10,7 +10,8 @@ public abstract class RtfEditingTestBase : RtfReadingTestBase
     /// <summary>Edits a document with this body and returns the new body.</summary>
     protected static string Edit(string body, string find, string replace)
     {
-        var edited = Encoding.Latin1.GetString(TestParts.TextEditor.Replace(Encoding.Latin1.GetBytes(Header + body + "}"), find, replace));
+        var rtf = Encoding.Latin1.GetBytes(Header + body + "}");
+        var edited = Encoding.Latin1.GetString(TestParts.TextEditor.Replace(rtf, find, replace) ?? rtf);
         return edited[Header.Length..^1];
     }
 

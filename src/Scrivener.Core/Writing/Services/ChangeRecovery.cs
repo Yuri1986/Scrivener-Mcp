@@ -95,7 +95,7 @@ public sealed partial class ChangeRecovery
     /// <summary>Settles a change during which the server stopped working: the project returns to the state from before it.</summary>
     public void RecoverInterrupted(ScrivenerProject project, ChangeStore store)
     {
-        foreach (var entry in store.Pending().Where(e => ProjectAccess.SamePath(e.Project, project.DirectoryPath)))
+        foreach (var entry in store.Pending(project.DirectoryPath))
         {
             if (store.Journal.Read().Any(e => e.Id == entry.Id))
             {

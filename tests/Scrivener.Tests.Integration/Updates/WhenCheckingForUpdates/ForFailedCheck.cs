@@ -1,10 +1,8 @@
 using System.Net;
 
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Configuration.Models;
 using Scrivener.Mcp.Updates.Services;
 
 namespace Scrivener.Tests.Integration.Updates.WhenCheckingForUpdates;
@@ -15,7 +13,7 @@ public sealed class ForFailedCheck : UpdateTestBase
     public async Task KeepsTheReasonUntilNextSuccess()
     {
         GitHub.Add("1.1.0");
-        using var monitor = new UpdateMonitor(CreateUpdater(), Options.Create(new ServerOptions()), NullLogger<UpdateMonitor>.Instance);
+        using var monitor = new UpdateMonitor(CreateUpdater(), NullLogger<UpdateMonitor>.Instance);
         await Assert.That(monitor.Failure).IsNull();
 
         GitHub.Status = HttpStatusCode.NotFound;

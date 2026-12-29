@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
-using Scrivener.Core.Configuration.Models;
 using Scrivener.Mcp.Updates.Abstractions;
 using Scrivener.Mcp.Updates.Models;
 
@@ -16,21 +14,18 @@ internal sealed partial class UpdateMonitor : BackgroundService, IUpdateStatus
 {
     private const int MaxNotesChars = 1500;
 
-    private readonly Updater _updater;
-    private readonly IOptions<ServerOptions> _options;
+    private readonly IUpdater _updater;
     private readonly ILogger<UpdateMonitor> _logger;
     private volatile Release? _latest;
     private volatile string? _failure;
     private int _announced = 1;
 
-    public UpdateMonitor(Updater updater, IOptions<ServerOptions> options, ILogger<UpdateMonitor> logger)
+    public UpdateMonitor(IUpdater updater, ILogger<UpdateMonitor> logger)
     {
         ArgumentNullException.ThrowIfNull(updater);
-        ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
 
         _updater = updater;
-        _options = options;
         _logger = logger;
     }
 
@@ -52,7 +47,7 @@ internal sealed partial class UpdateMonitor : BackgroundService, IUpdateStatus
     {
         try
         {
-            _latest = await _updater.FindLatestAsync(ReleaseVersion.ParseChannel(_options.Value.UpdateChannel), cancellationToken).ConfigureAwait(false);
+            _latest = await _updater.FindLatestAsync(cancellationToken).ConfigureAwait(false);
             _failure = null;
         }
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)

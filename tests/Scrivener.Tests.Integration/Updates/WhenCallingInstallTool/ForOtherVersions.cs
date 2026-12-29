@@ -1,7 +1,5 @@
-using Microsoft.Extensions.Options;
 
 using Scrivener.Core.Common.Exceptions;
-using Scrivener.Core.Configuration.Models;
 using Scrivener.Mcp.Tools.Services;
 
 namespace Scrivener.Tests.Integration.Updates.WhenCallingInstallTool;
@@ -17,7 +15,7 @@ public sealed class ForOtherVersions : UpdateTestBase
     public async Task RefusesThem(string version, string expected)
     {
         GitHub.Add("1.2.0-rc.1").Add("0.9.0").Add("1.0.0").Add("1.1.0");
-        var tool = new UpdateTools(CreateUpdater(), Options.Create(new ServerOptions()));
+        var tool = new UpdateTools(CreateUpdater());
 
         await Assert.That((await Assert.ThrowsAsync<ScrivenerException>(() => tool.InstallUpdate(version, Token)))!.Message).Contains(expected);
         await Assert.That(File.ReadAllText(Exe)).IsEqualTo("1.0.0");

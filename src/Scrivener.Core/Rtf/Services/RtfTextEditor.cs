@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 using Scrivener.Core.Common.Exceptions;
 using Scrivener.Core.Rtf.Abstractions;
@@ -8,14 +9,18 @@ using Scrivener.Core.Text.Models;
 
 namespace Scrivener.Core.Rtf.Services;
 
-public sealed class RtfTextEditor : IRtfTextEditor
+public sealed partial class RtfTextEditor : IRtfTextEditor
 {
     private readonly ICodePages _codePages;
     private readonly IRtfDocumentReader _reader;
     private readonly ITextDiff _diff;
+    private readonly IRtfEncoder _encoder;
 
-    public RtfTextEditor(ICodePages codePages, IRtfDocumentReader reader, ITextDiff diff)
+    public RtfTextEditor(ICodePages codePages, IRtfDocumentReader reader, ITextDiff diff, IRtfEncoder encoder)
     {
+        ArgumentNullException.ThrowIfNull(encoder);
+
+        _encoder = encoder;
         ArgumentNullException.ThrowIfNull(codePages);
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(diff);
@@ -25,17 +30,17 @@ public sealed class RtfTextEditor : IRtfTextEditor
         _diff = diff;
     }
 
-    public byte[] Replace(byte[] rtf, string find, string replace)
+    public byte[]? Replace(byte[] rtf, string find, string replace)
     {
         var view = Read(rtf);
-        var (passage, replacement) = (RtfTextView.Normalize(find), RtfTextView.Normalize(replace));
+        var (passage, replacement) = (Normalize(find), Normalize(replace));
         var start = Locate(view.Text, passage);
         if (passage == replacement)
         {
-            return rtf;
+            return null;
         }
 
-        var planner = new RtfPatchPlanner(view);
+        var planner = new RtfPatchPlanner(view, _encoder);
         var changed = Encoding.Latin1.GetBytes(view.Map.With(Hunks(passage, replacement, start).SelectMany(planner.Plan)));
         Verify(view, Read(changed), string.Concat(view.Text.AsSpan(0, start), replacement, view.Text.AsSpan(start + passage.Length)));
         return changed;
@@ -116,9 +121,15 @@ public sealed class RtfTextEditor : IRtfTextEditor
             throw new ScrivenerException("The change would remove all the text of a link, comment, footnote or annotation. Leave part of it, or make this change in Scrivener.");
         }
 
-        if (after.Text != RtfTextView.Normalize(expected).Trim())
+        if (after.Text != Normalize(expected).Trim())
         {
             throw new ScrivenerException("The change could not be made exactly as asked, so nothing was written. Make it in Scrivener or in smaller parts.");
         }
     }
+
+    /// <summary>Puts a text given from outside into the form of <see cref="RtfTextView.Text"/>.</summary>
+    private static string Normalize(string text) => Gaps().Replace(text.ReplaceLineEndings("\n"), "\n");
+
+    [GeneratedRegex(RtfTextView.Gaps)]
+    private static partial Regex Gaps();
 }
