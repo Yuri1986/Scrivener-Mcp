@@ -32,8 +32,8 @@ Done differently from the review's proposal, and open for the author:
 - F-06: the tool names have one home, `ToolNames` in `Scrivener.Core`, and the tools take their names from it. They did not leave Core,
   because the change journal stores the name of the tool and the refusals name the tool to use; moving them out means a change of the
   journal's content and a type for every refusal that gives a hint.
-- F-08: the update factories return interfaces. The other interfaces that name service classes wait for F-09, which decides whether
-  those interfaces stay at all.
+- F-08: the update factories return interfaces. The other interfaces that name classes stay as they are, because F-09 kept the
+  interfaces and the classes they name are objects of one project or one operation (`docs/solid-exceptions.md`).
 - F-19: `CheckForUpdates` is still read from the configuration in `Program.cs`, because the list of tools is fixed before the container
   and its options exist.
 
@@ -49,7 +49,7 @@ Corner cases that now follow the one rule of their fact (no other behaviour chan
 
 - F-04, decided by the author: the code that writes a wiki file stays in `Scrivener.Core`. The rule in `CLAUDE.md` changes and ADR 0017
   says that Core knows the wiki file its write transaction covers.
-- F-09: waits for the author's choice between removing the interfaces nobody substitutes and keeping them as an approved exception.
+- F-09, decided by the author: the interfaces stay, and CA1822 stays on. ADR 0018 records the count, the choice and its price.
 
 ## Verification
 
