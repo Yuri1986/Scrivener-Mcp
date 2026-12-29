@@ -42,12 +42,13 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 /
 ├─ src/
 │  ├─ Scrivener.Core/               model, parser, RTF and Markdown, write policy and writer. No MCP, no wiki.
-│  │  ├─ Common/                    ScrivenerException
+│  │  ├─ Common/                    ScrivenerException, the names of the server's operations (ToolNames)
 │  │  ├─ Configuration/             ServerOptions
 │  │  ├─ IO/                        shared reads, atomic writes, path checks
-│  │  ├─ Project/                   the project and its binder, opening and reading it, access rules, integrity check
-│  │  ├─ Rtf/                       RTF reader and writer, styles
-│  │  ├─ Text/                      Markdown, diff, front matter, text helpers
+│  │  ├─ Project/                   the project and its binder, opening and reading it, access rules, searches, integrity check
+│  │  ├─ Text/                      diff, front matter, the Markdown grammar, text helpers. Names nothing of Rtf or Markdown.
+│  │  ├─ Rtf/                       RTF reader, text edits inside RTF, styles. Names nothing of Markdown.
+│  │  ├─ Markdown/                  Markdown to RTF and back: the parser, the RTF writer, the merge. Sits above Rtf and Text.
 │  │  └─ Writing/                   WritePolicy, ProjectWriter and the parts of a write, the editors, change journal, search index
 │  ├─ Scrivener.Wiki/               the wiki as Markdown files
 │  │  ├─ Dialects/                  IWikiDialect and the link syntaxes
@@ -55,7 +56,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 │  │  ├─ Exchange/                  import, export, how an article looks in Scrivener
 │  │  └─ Synchronization/           link status, pull and push
 │  └─ Scrivener.Mcp/                the exe: Program.cs
-│     ├─ DependencyInjection/       service registrations
+│     ├─ DependencyInjection/       service registrations, and the services made before the container (StartupServices)
 │     ├─ Hosting/                   sessions, paging, the file log
 │     ├─ Tools/                     the MCP tools and their result records
 │     └─ Updates/                   update from this repository's Releases
@@ -100,7 +101,7 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 - `<Concern>/When<Something happens>/For<Subject or case>.cs`, whose test methods state the expected outcome, or
 - `<Concern>/When<Something happens>/Should<Outcome>.cs`, whose test methods name the case, whichever groups more tests together.
 - Examples: `Writing/WhenApplyingChange/ForDraftContent.cs`, `Text/WhenRenderingDiff/ShouldLoseNothing.cs`.
-- Concerns are the ones of `src` (`IO`, `Project`, `Rtf`, `Text`, `Writing`, `Dialects`, `Storage`, `Exchange`, `Synchronization`, `Updates`, ...).
+- Concerns are the ones of `src` (`IO`, `Project`, `Rtf`, `Text`, `Markdown`, `Writing`, `Dialects`, `Storage`, `Exchange`, `Synchronization`, `Updates`, ...).
 - Test classes in different folders may share a name (`ForProjectFromScrivener`); the namespace keeps them apart.
 - A base class shared by scenarios sits in the concern folder (`Writing/ProjectWriterTestBase.cs`) and holds what they set up, never tests.
 - A fake, a builder or a helper used by more than one test class goes to `Scrivener.Tests.Common`, once.
@@ -161,7 +162,7 @@ Every `.cs` file goes through `dotnet format`, and CI rejects any file that woul
 
 All code follows SOLID. Any exception needs the author's approval before the code is written.
 
-- **S — single responsibility:** one reason to change per class. MCP tool classes hold no logic beyond describing the tool, calling a service and shaping the result. Services do one job (`ProjectAccess`, `WritePolicy`, `ProjectWriter`, `WikiSync`, `GitHubReleases`, ...).
+- **S — single responsibility:** one reason to change per class. MCP tool classes hold no logic beyond describing the tool, calling a service and shaping the result. Services do one job (`ProjectAccess`, `ProjectState`, `WritePolicy`, `ProjectWriter`, `WikiLinks`, `WikiSync`, `GitHubReleases`, ...).
 - **O — open/closed:** a new wiki dialect is added by implementing `IWikiDialect` and registering it in the container, and a new store by implementing `IWikiStore` and `IWikiStoreFactory`, without editing their callers. Windows-only behaviour is added through an interface and its implementation.
 - **L — Liskov substitution:** every implementation honours its interface contract. No `NotSupportedException` in a subtype where callers expect behaviour.
 - **I — interface segregation:** small interfaces (`IFileWriter`, `IScrivenerProcessDetector`, `IUpdateStatus`), not one big platform interface.
@@ -172,12 +173,12 @@ All code follows SOLID. Any exception needs the author's approval before the cod
 - the entry point (`Program`) and the composition root, which create the container;
 - constants and `static readonly` values with no behaviour (for example `BinderItemTypes`);
 - extension methods that only adapt syntax and hold no logic worth replacing;
-- parsing factories on a value object (`ReleaseVersion.TryParse`), like the framework's own `int.TryParse`;
+- parsing factories on a value object (`ReleaseVersion.TryParse`, `UpdateChannel.Parse`), like the framework's own `int.TryParse`;
 - statics a framework requires.
 
 Where code runs before the container exists (the `update` command), use an instance of the implementation directly rather than a static helper. Any other static class is a SOLID exception and needs the author's approval. No static class with behaviour is left in the code, so a new one is always a new exception.
 
-**Service lifetimes.** The server is one process that serves one client, so services are singletons, and they keep no state of one request. The state that outlives a request has one home each (`ProjectSession` for the open project, `UpdateMonitor` for the last update check). The MCP SDK creates the tool classes itself. Objects created outside the container are registered as instances. Scoped isn't used.
+**Service lifetimes.** The server is one process that serves one client, so services are singletons, and they keep no state of one request. The state that outlives a request has one home each (`ProjectSession` for the open project, `UpdateMonitor` for the last update check). The MCP SDK creates the tool classes itself. Objects created outside the container are registered as instances: the ones the terminal commands need before the container exists are made once, in `StartupServices`. Scoped isn't used.
 
 **Windows-only code** goes behind an interface; the implementation has `[SupportedOSPlatform("windows")]`. The platform analyzer (CA1416) is on.
 
@@ -192,7 +193,7 @@ Where code runs before the container exists (the `update` command), use an insta
 Four machine checks hold the architecture rules (ADR 0014). They are tripwires: a new allow-list entry, a higher ceiling, a new `#pragma warning disable RS0030` or a removed ban needs the author's approval, like any SOLID exception.
 
 - **Banned APIs** (`src/BannedSymbols.txt`, `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every project under `src`): `File`, `Directory`, `FileInfo`, `DirectoryInfo`, `DateTime.Now/UtcNow/Today`, `DateTimeOffset.Now/UtcNow`, `Process.Start`, `new HttpClient`, `Environment.GetEnvironmentVariable(s)`, `Thread.Sleep`, and every `Console.Write(Line)`, `Console.OpenStandardOutput` and `Console.SetOut`. `Console.Out` stays allowed, because the terminal commands print through it (inviolable rule 4). Each message names what to use instead. RS0030 is suppressed only in the class that is the abstraction: `SystemEnvironment`, `ThreadPause`, `ExeRunner`, and `UpdaterFactory` for the updater's one `HttpClient`.
-- **Dependency direction** (`tests/Scrivener.Tests.Unit/Architecture`): `Scrivener.Core` references no MCP, hosting, `Scrivener.Wiki` or `Scrivener.Mcp`; `Scrivener.Wiki` references no MCP, hosting or `Scrivener.Mcp`; types in a `Models` namespace name no `Services` types.
+- **Dependency direction** (`tests/Scrivener.Tests.Unit/Architecture`): `Scrivener.Core` references no MCP, hosting, `Scrivener.Wiki` or `Scrivener.Mcp`; `Scrivener.Wiki` references no MCP, hosting or `Scrivener.Mcp`; types in a `Models` namespace name no `Services` types; inside `Scrivener.Core`, `Text` names nothing of `Rtf` or `Markdown`, and `Rtf` nothing of `Markdown`.
 - **Constructor size:** at most 10 parameters. A class above the limit keeps its count as a ceiling that may only come down.
 - **Equality contract:** a non-record type that writes its own `Equals(object)` needs a sample pair of equal instances in the test.
 

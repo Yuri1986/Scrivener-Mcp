@@ -23,9 +23,27 @@ New for the author: `open_project` warns while a write that was cut short is not
 
 ## 2. Structure, no behaviour change
 
-F-05 to F-08, F-10 to F-12, F-15, F-17 to F-23 and F-25: logic out of tool classes, tool names out of Core and Wiki, services out of
-`Models`, abstractions that name only abstractions, explicit "no change" and result types, one home per fact, static methods moved to
-their owners, the composition root in one place, the cycles between `Rtf` and `Text`.
+F-05 to F-08, F-10 to F-12, F-15, F-17 to F-23 and F-25: logic out of tool classes, one home for the tool names, services out of
+`Models`, explicit "no change" and result types, one home per fact, static methods moved to their owners, the composition root in one
+place, the cycles between `Rtf` and `Text`.
+
+Done differently from the review's proposal, and open for the author:
+
+- F-06: the tool names have one home, `ToolNames` in `Scrivener.Core`, and the tools take their names from it. They did not leave Core,
+  because the change journal stores the name of the tool and the refusals name the tool to use; moving them out means a change of the
+  journal's content and a type for every refusal that gives a hint.
+- F-08: the update factories return interfaces. The other interfaces that name service classes wait for F-09, which decides whether
+  those interfaces stay at all.
+- F-19: `CheckForUpdates` is still read from the configuration in `Program.cs`, because the list of tools is fixed before the container
+  and its options exist.
+
+Corner cases that now follow the one rule of their fact (no other behaviour changes):
+
+- Names of labels, statuses, keywords and binder items are compared the same way everywhere: trimmed, in one Unicode form, ignoring case.
+- A list number is one to nine digits everywhere.
+- An edit of the manuscript drops control characters other than a tab, as writing a page always did.
+- A message about an update names the channel by its name (`stable`, `rc`, `dev`), not by the text in the settings.
+- A swap of the exe that fails and cannot put the files back reports both errors; before, the second replaced the first.
 
 ## 3. Layers and interfaces
 

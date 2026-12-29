@@ -137,11 +137,8 @@ public sealed class ScrivenerProject
         _files.Read(Path.Combine(DirectoryPath, "Files", "styles.xml"), b => StyleSheet.Parse(_xml.Load(b)), "styles.xml") ?? StyleSheet.Empty;
 
     public RtfDocument ReadContent(BinderItem item) => Cached(item, "content.rtf", b =>
-    {
         // Style numbers in the content only make sense together with content.styles, which Scrivener saves along with it.
-        var ids = Cached(item, "content.styles", StyleSheet.ParseIds) ?? [];
-        return _rtf.Read(b, Styles.Resolver(ids));
-    }) ?? RtfDocument.Empty;
+        _rtf.Read(b, Styles.Resolver(Cached(item, "content.styles", styles => styles)))) ?? RtfDocument.Empty;
 
     public RtfDocument ReadNotes(BinderItem item) => Cached(item, "notes.rtf", b => _rtf.Read(b)) ?? RtfDocument.Empty;
 

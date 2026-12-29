@@ -196,8 +196,7 @@ public sealed partial class MarkdownMerge : IMarkdownMerge
     public RtfDocument Render(string markdown, StyleSheet styles)
     {
         var written = _writer.FromMarkdown(markdown, null, styles, _ => RtfImage.Placeholder);
-        var ids = written.Styles is null ? [] : StyleSheet.ParseIds(written.Styles);
-        return _rtf.Read(written.Rtf, styles.Resolver(ids));
+        return _rtf.Read(written.Rtf, styles.Resolver(written.Styles));
     }
 
     /// <summary>Non-empty source paragraphs. What lies between them (empty lines, a lone <c>&gt;</c>) is spacing.</summary>

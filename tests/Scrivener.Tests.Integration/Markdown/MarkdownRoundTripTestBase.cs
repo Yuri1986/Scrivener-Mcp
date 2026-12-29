@@ -20,7 +20,6 @@ public abstract class MarkdownRoundTripTestBase : IDisposable
     protected string RoundTrip(string markdown, StyleSheet? sheet = null)
     {
         var (rtf, used) = TestParts.Writer.FromMarkdown(markdown, null, sheet ?? Styles);
-        var ids = used is null ? [] : StyleSheet.ParseIds(used);
-        return TestParts.Rtf.Read(rtf, Styles.Resolver(ids)).ToMarkdown();
+        return TestParts.Rtf.Read(rtf, Styles.Resolver(used)).ToMarkdown();
     }
 }

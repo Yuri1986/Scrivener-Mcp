@@ -27,15 +27,21 @@ public sealed partial class StyleSheet
 
     public TextStyle? Heading(int level) => _styles.Values.FirstOrDefault(s => s.HeadingLevel == level);
 
-    /// <summary>Meaning of the document's styles by their numbers in <c>content.styles</c>.</summary>
-    public Func<int, StyleRole> Resolver(IReadOnlyList<string> ids) => n =>
-        n >= ids.Count ? StyleRole.Other : _styles.GetValueOrDefault(ids[n])?.Name switch
+    /// <summary>Meaning of the document's styles by their numbers in its <c>content.styles</c> file.</summary>
+    /// <param name="documentStyles">The bytes of <c>content.styles</c>, a list of style UUIDs; <c>null</c> when the document has none.</param>
+    public Func<int, StyleRole> Resolver(byte[]? documentStyles)
+    {
+        var ids = documentStyles is null
+            ? []
+            : Encoding.UTF8.GetString(documentStyles).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return n => n >= ids.Length ? StyleRole.Other : _styles.GetValueOrDefault(ids[n])?.Name switch
         {
             BlockQuoteName => StyleRole.Quote,
             CodeBlockName => StyleRole.Code,
             CodeSpanName => StyleRole.CodeSpan,
             _ => StyleRole.Other,
         };
+    }
 
     /// <summary>Styles written in a way the server does not understand are skipped.</summary>
     public static StyleSheet Parse(XDocument xml)
@@ -64,10 +70,6 @@ public sealed partial class StyleSheet
 
         return new StyleSheet(result);
     }
-
-    /// <summary>List of the document's style UUIDs from <c>content.styles</c>.</summary>
-    internal static string[] ParseIds(byte[] content) =>
-        Encoding.UTF8.GetString(content).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
     [GeneratedRegex(@"\\pard\\plain (?<paragraph>(?:\\[a-z]+-?\d*)*?)\\ltrch\\loch \{\\f\d+\\fs(?<size>\d+)\\b(?<bold>[01])\\i(?<italic>[01]) (?:<\$Scr_H::(?<level>[1-6])>)?")]
     private static partial Regex Format();
