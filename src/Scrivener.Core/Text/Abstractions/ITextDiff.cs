@@ -12,4 +12,7 @@ public interface ITextDiff
     string Render(string before, string after);
 
     List<DiffPiece> Compare(string[] before, string[] after);
+
+    /// <summary>Compares word by word. Punctuation marks, spaces and line feeds are pieces of their own.</summary>
+    List<DiffPiece> CompareWords(string before, string after);
 }

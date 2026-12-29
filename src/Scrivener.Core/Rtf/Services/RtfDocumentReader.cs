@@ -101,7 +101,6 @@ public sealed partial class RtfDocumentReader : IRtfDocumentReader
         return result;
     }
 
-    // Scr_H is the heading level and Scr_Ps the style number from content.styles (docs/FORMAT.md, 3.2). Other styles are skipped.
-    [GeneratedRegex(@"(?<start>\{\\Scrv_annot(?:\s*\\color=\{[^}]*\})?\s*\\text=)|(?<end>\s?\\end_Scrv_annot\})|<!?\$Scr_(?<style>\w+)::(?<number>\d{1,9})>")]
+    [GeneratedRegex(RtfVocabulary.MarkerPattern)]
     private static partial Regex Markers();
 }

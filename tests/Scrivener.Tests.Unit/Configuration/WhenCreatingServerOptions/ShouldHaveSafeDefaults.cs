@@ -10,6 +10,7 @@ public sealed class ShouldHaveSafeDefaults
         var options = new ServerOptions();
 
         await Assert.That(options.AllowWrites).IsFalse();
+        await Assert.That(options.AllowManuscriptEdits).IsFalse();
         await Assert.That(options.CheckForUpdates).IsFalse();
         await Assert.That(options.UpdateChannel).IsEqualTo("stable");
         await Assert.That(options.InboxFolderTitle).IsEqualTo("Claude Folder");

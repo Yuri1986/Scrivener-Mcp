@@ -16,7 +16,7 @@ public abstract class ServerTestBase : IAsyncDisposable
 {
     protected static readonly string[] WritingTools =
     [
-        "add_keywords", "append_note", "create_page", "export_to_wiki", "import_from_wiki", "pull_from_wiki", "push_to_wiki", "remove_keywords", "resolve_differences", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
+        "add_keywords", "append_note", "create_page", "edit_manuscript", "export_to_wiki", "import_from_wiki", "pull_from_wiki", "push_to_wiki", "remove_keywords", "resolve_differences", "set_custom_metadata", "set_label", "set_status", "set_synopsis",
         "undo_last_change", "unlink", "update_page",
     ];
 
@@ -40,7 +40,7 @@ public abstract class ServerTestBase : IAsyncDisposable
     [Before(Test)]
     public async Task StartServer() => Client = await Connect(checkForUpdates: false, PublishedExe);
 
-    protected Task<McpClient> Connect(bool checkForUpdates, string? exe) => McpClient.CreateAsync(
+    protected Task<McpClient> Connect(bool checkForUpdates, string? exe, bool allowManuscriptEdits = false) => McpClient.CreateAsync(
         new StdioClientTransport(new StdioClientTransportOptions
         {
             Name = "scrivener",
@@ -50,6 +50,8 @@ public abstract class ServerTestBase : IAsyncDisposable
             {
                 ["SCRIVENERMCP_ProjectRoots__0"] = Fixture.Root,
                 ["SCRIVENERMCP_AllowWrites"] = "true",
+                // Without permission the variable is absent, as in the settings of someone who has never heard of it.
+                ["SCRIVENERMCP_AllowManuscriptEdits"] = allowManuscriptEdits ? "true" : null,
                 ["SCRIVENERMCP_BackupDirectory"] = Path.Combine(Fixture.Root, "backups"),
                 ["SCRIVENERMCP_WikiRoot"] = Path.Combine(TestProject.FixturesDirectory, "wiki", "wikilinks"),
                 ["SCRIVENERMCP_WikiDialect"] = "wikilinks",

@@ -13,7 +13,7 @@ Use the test project copied from `tests/fixtures/Przykład Testowy.scriv` to `C:
 1. Download the newest release (`ScrivenerMcp-<version>-win-x64.zip`) or the `ScrivenerMcp-win-x64` artifact of the last CI run on `main` and extract it to `C:\Tools\ScrivenerMcp\`.
 2. Copy `appsettings.example.json` as `appsettings.json` and set `"ProjectRoots": [ "C:\\Writing\\Test" ]`.
 3. Add the server to the Claude Desktop configuration (see README) and restart Claude Desktop.
-   Expected: the `scrivener` server has 37 tools, 15 of which write.
+   Expected: the `scrivener` server has 39 tools, 17 of which write.
 4. Scrivener closed. Ask: "What is the status of the Scrivener server and which projects do you see?".
    Expected: one project, status "closed", no warnings.
 5. "Show the project overview and the word count of the draft". Expected: 119 words in total, 107 without Scena 3a.
@@ -137,6 +137,22 @@ On the same copy of the project and the wiki, with Scrivener closed for every wr
    the notation `![[portrait.jpg]]` unchanged.
 4. Open "Ala" once more. Expected: after Scrivener has saved it, both images are still visible.
 5. Insert an image of your own in another paragraph and close the project. "Pull Ala from the wiki with force". Expected: a refusal because of the inserted image.
+
+## Stage 8: editing the manuscript
+
+Only on a copy of the test project, with `"AllowWrites": true` and Scrivener closed for every write.
+
+1. Without `AllowManuscriptEdits` in `appsettings.json` ask: "In Scena 1 change 'łodzią' to 'tratwą'". Expected: a refusal that names the setting.
+2. Set `"AllowManuscriptEdits": true`, restart Claude Desktop and repeat. Open the project. Expected: no messages, "tratwą" in bold like the word before it,
+   and the italics, the underlined word, the link "Gród" and the footnote as they were.
+3. Close Scrivener. "In Scena 3 add a paragraph 'Nowy akapit.' before 'Akapit z wcięciem'". Open the project.
+   Expected: a separate paragraph with the same font and first line indent. Click at its end and press Enter: the next paragraph looks the same.
+4. Add a word to that paragraph in Scrivener, close and open the project. Expected: everything is still there. Search the project for "akapit": the scene is found.
+5. In Scrivener put a comment on one word, an image and a list into Scena 2, and close the project. Ask to change one word next to the comment, one in the list and one
+   in the paragraph with the image. Expected: the comment, the image and the list are unchanged.
+6. Ask to delete the commented word. Expected: a refusal.
+7. Close Scrivener, ask to change a sentence and then to undo the last change. Expected: the previous sentence.
+8. Ask to change a word in "Miejsce: Gród Żmijowy" (Research). Expected: a refusal.
 
 ## Updating the server
 

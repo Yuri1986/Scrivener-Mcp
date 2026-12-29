@@ -151,6 +151,8 @@ Przykład Testowy.scriv/
 - **[V]** Scrivener often adds a separate group with a space `{ }` at the end of a paragraph. Trim trailing spaces of paragraphs when reading.
 - **[V]** The output is not byte-stable: adding a paragraph to the notes (step 07) also changed the codes in an unchanged paragraph.
   Compare content, not bytes.
+- **[?]** The server's edits of the manuscript put a new paragraph into the group of the text next to it, as `\par ` without `\plain` or `\pard`. That is valid RTF,
+  but it is not known yet whether Scrivener shows and saves it as an ordinary paragraph (`docs/MANUAL-TEST.md`, stage 8).
 - **[V] Styles** (`tests/fixtures/style/`): markers in the text. `<$Scr_Ps::0>…<!$Scr_Ps::0>` is a paragraph style, and the number is an index
   into the file `content.styles`: UUIDs of the styles from `Files/styles.xml` separated by commas. A heading also has `<$Scr_H::1>` with the level.
   A block quote is an ordinary paragraph with the style "Block Quote". The style names in `styles.xml` are English even with a Polish interface.

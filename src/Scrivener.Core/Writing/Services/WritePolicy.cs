@@ -25,20 +25,23 @@ public sealed partial class WritePolicy
     private readonly IRtfDocumentReader _rtf;
     private readonly IFrontMatter _frontMatter;
     private readonly IWikiPaths _wikiPaths;
+    private readonly IRtfStructure _structure;
 
-    public WritePolicy(ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths)
+    public WritePolicy(ServerOptions options, ProjectAccess access, IRtfDocumentReader rtf, IFrontMatter frontMatter, IWikiPaths wikiPaths, IRtfStructure structure)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(rtf);
         ArgumentNullException.ThrowIfNull(frontMatter);
         ArgumentNullException.ThrowIfNull(wikiPaths);
+        ArgumentNullException.ThrowIfNull(structure);
 
         _options = options;
         _access = access;
         _rtf = rtf;
         _frontMatter = frontMatter;
         _wikiPaths = wikiPaths;
+        _structure = structure;
     }
 
     /// <summary>Preconditions of every write: writes enabled, a known format, a closed project in an allowed directory.</summary>
@@ -62,6 +65,22 @@ public sealed partial class WritePolicy
         if (!_access.HasKnownFormat(projectDirectory))
         {
             throw Denied("unknown version of the project format (Files/version.txt)");
+        }
+    }
+
+    /// <summary>Whether the text of this document may be edited: a document of the manuscript, with the setting that allows it.</summary>
+    public void DemandManuscriptEdits(BinderItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        if (!item.IsInDraft)
+        {
+            throw Denied($"“{item.Title}” is not in the manuscript. The server does not edit the text of the author's other documents");
+        }
+
+        if (!_options.AllowManuscriptEdits)
+        {
+            throw Denied($"“{item.Title}” is in the manuscript, and editing its text is disabled (AllowManuscriptEdits=false in the server configuration)");
         }
     }
 
@@ -145,9 +164,21 @@ public sealed partial class WritePolicy
         var item = items[^1];
         switch (match.Groups["file"].Value)
         {
-            // This rule comes first and does not depend on the operation or the settings.
+            // These rules come first: the manuscript has one operation and one setting of its own, and even they reach only the text.
+            case "content.rtf" or "content.styles" when items.Exists(i => i.IsInDraft) && operation != WriteOperation.EditManuscript:
+                throw Denied($"“{item.Title}” is in the manuscript, whose content this operation never changes");
+
+            case "content.rtf" when operation == WriteOperation.EditManuscript && !isNew:
+                items.ForEach(DemandManuscriptEdits);
+                if (change.Before is null || change.After is null || !_structure.IsSame(change.Before, change.After))
+                {
+                    throw Denied($"“{item.Title}” is in the manuscript, and this change would reach beyond its text: formatting, links, comments, footnotes or images");
+                }
+
+                return;
+
             case "content.rtf" or "content.styles" when items.Exists(i => i.IsInDraft):
-                throw Denied($"“{item.Title}” is in the manuscript, whose content the server never changes");
+                throw Denied($"“{item.Title}” is in the manuscript, where only the text of existing documents may change");
 
             // A document may stop using styles, but the server never deletes content.
             case "content.rtf" or "content.styles" when (change.After is not null || match.Groups["file"].Value == "content.styles")

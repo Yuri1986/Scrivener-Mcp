@@ -21,4 +21,7 @@ public enum WriteOperation
     /// <summary>Writes one common version to both sides, from the author's choice for each difference.</summary>
     ResolveDifferences,
     UnlinkFromWiki,
+
+    /// <summary>The only operation that may change the text of the manuscript, and only with a setting of its own.</summary>
+    EditManuscript,
 }

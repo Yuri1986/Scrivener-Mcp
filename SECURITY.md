@@ -16,5 +16,5 @@ A fix ships as a new release as soon as possible. The server updates itself only
 ## What the server can touch
 
 The server runs locally, opens no network connection by default, and writes only to the Scrivener project it was
-pointed at (never to the manuscript), to the wiki folder and to its own backup and log folders. A way around any of
+pointed at (to the text of the manuscript only with `AllowManuscriptEdits=true`), to the wiki folder and to its own backup and log folders. A way around any of
 these limits is a vulnerability.
