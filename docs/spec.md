@@ -21,6 +21,7 @@ about the story world with the wiki.
 1. **The manuscript is changed only when the author allows it.** Without `AllowManuscriptEdits=true` no tool changes the
    content of a document in the Draft folder, which is recognised by the type of the binder item, not by its title. With
    it, only `edit_manuscript` does, and only the text. `WritePolicy` refuses everything else, whatever the tool.
+   A Draft folder protects what is in it also when a damaged binder has it below the top level.
 2. **The wiki is the source of truth** for articles. Pulling from it is routine; pushing to an existing article needs
    `confirm=true` after a preview. A conflict overwrites nothing.
 3. **No network and no API keys**, except the update from this repository's Releases, which is off by default.
@@ -70,7 +71,8 @@ Every write is one transaction: the change is prepared in memory, the files to b
 atomically and validated, and an entry goes to the change journal. If any step fails, the files are restored from the
 backup, and the server checks that every file has its earlier content before it gives the backup up. When the restore
 fails too, the backup stays and the message gives its path. The search index (`Files\search.indexes`) is updated with
-the change. A store never writes over a file it could not read. Every write, rollback and recovery is logged with the
+the change, and `Files\Data\docs.checksum` gets the checksums of the files the change writes and nothing else. A store
+never writes over a file it could not read. Every write, rollback and recovery is logged with the
 change, the operation and the document's identifier, never with text.
 
 - A backup file, the mark of a change in progress and a journal entry are each written whole or not at all, so a full

@@ -19,6 +19,26 @@ public sealed class ForDraftContent : ProjectWriterTestBase
     public async Task Deletion_IsRefusedForEveryOperation(WriteOperation operation) => await AssertDenied(
         WithoutSetting(operation), () => Writer().Apply(Fixture.Open(), Request(operation), p => p.Write(Data(TestProject.Scene1, "content.rtf"), null)));
 
+    /// <summary>
+    /// A damaged binder, in which the Draft folder lies inside an ordinary folder. Scrivener writes no such binder,
+    /// but what is in a Draft folder is the manuscript wherever that folder is.
+    /// </summary>
+    [Test]
+    [MethodDataSource(typeof(ProjectWriterTestBase), nameof(AllOperations))]
+    public async Task InDraftFolderBelowTopLevel_IsRefusedForEveryOperation(WriteOperation operation)
+    {
+        const string root = "UUID=\"3E8A7EDB-9087-406C-AF92-7E30463D81F8\" Type=\"";
+        const string chapter = "UUID=\"529583E5-D252-47DD-BAA3-0725B4426C7E\" Type=\"";
+        var binder = File.ReadAllText(Fixture.ScrivxPath);
+        await Assert.That(binder).Contains(root + "DraftFolder\"");
+        await Assert.That(binder).Contains(chapter + "Folder\"");
+        File.WriteAllText(Fixture.ScrivxPath, binder.Replace(root + "DraftFolder\"", root + "Folder\"", StringComparison.Ordinal)
+            .Replace(chapter + "Folder\"", chapter + "DraftFolder\"", StringComparison.Ordinal));
+
+        await AssertDenied(
+            WithoutSetting(operation), () => Writer().Apply(Fixture.Open(), Request(operation), p => p.Write(Data(TestProject.Scene1, "content.rtf"), Rtf)));
+    }
+
     /// <summary>With the setting on, every operation but one is still refused, and that one may not replace the file.</summary>
     [Test]
     [MethodDataSource(typeof(ProjectWriterTestBase), nameof(AllOperations))]

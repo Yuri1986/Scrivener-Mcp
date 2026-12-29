@@ -16,13 +16,14 @@ The findings go in three pull requests, one at a time, so that a change of behav
 | F-16 | `Files/version.txt` is read through `ISharedFileReader`. |
 | F-26 | A date in a custom field takes its time zone from the injected clock. |
 | F-27 | The refusal of `edit_manuscript` quotes the replaced words with their spaces. |
+| F-28 | Hardening: a Draft folder below the top level protects its content too; `docs.checksum` may only get the checksums of the files a change writes; every overload of `Console.Write(Line)`, `OpenStandardOutput` and `SetOut` is banned; ADR 0016 says what the policy's own check does not cover. |
 | F-29 | Writes, rollbacks, recoveries and what they could not clean up are logged, without text. |
 
 New for the author: `open_project` warns while a write that was cut short is not yet settled.
 
 ## 2. Structure, no behaviour change
 
-F-05 to F-08, F-10 to F-12, F-15, F-17 to F-23, F-25 and F-28: logic out of tool classes, tool names out of Core and Wiki, services out of
+F-05 to F-08, F-10 to F-12, F-15, F-17 to F-23 and F-25: logic out of tool classes, tool names out of Core and Wiki, services out of
 `Models`, abstractions that name only abstractions, explicit "no change" and result types, one home per fact, static methods moved to
 their owners, the composition root in one place, the cycles between `Rtf` and `Text`.
 

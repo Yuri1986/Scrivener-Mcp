@@ -28,4 +28,32 @@ public sealed class ForOtherProjectFiles : ProjectWriterTestBase
 
         await Assert.That(File.Exists(Path.Combine(Fixture.Root, "beside.txt"))).IsFalse();
     }
+
+    /// <summary>The checksum file follows from the other files of a change. No operation gives it content of its own.</summary>
+    [Test]
+    [Arguments("an entry of its own")]
+    [Arguments("an entry of its own next to a real change")]
+    [Arguments("deleted")]
+    public async Task ChecksumsOfOtherContent_AreRefused(string change)
+    {
+        const string checksums = "Files/Data/docs.checksum";
+
+        await AssertDenied("may only get the checksums of the files this change writes", () => Writer().Apply(Fixture.Open(), Request(WriteOperation.SetSynopsis), plan =>
+        {
+            byte[] added = [.. plan.Read(checksums)!, .. "FFFFFFFF-0000-0000-0000-000000000000/content.rtf=00\n"u8];
+            switch (change)
+            {
+                case "an entry of its own":
+                    plan.Write(checksums, added);
+                    break;
+                case "an entry of its own next to a real change":
+                    plan.Write(Data(TestProject.Scene1, "synopsis.txt"), Rtf);
+                    plan.Write(checksums, added);
+                    break;
+                case "deleted":
+                    plan.Write(checksums, null);
+                    break;
+            }
+        }));
+    }
 }
