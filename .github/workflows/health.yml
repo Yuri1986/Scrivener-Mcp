@@ -7,15 +7,16 @@ name: Health
 # - CodeQL (C# and workflows), only when the repo is public: GitHub does not offer it for private personal repos.
 # Each scheduled check has its own issue, which closes itself once the check passes again.
 # A PR that changes the packages or this workflow runs it right away, without issues.
-run-name: ${{ (github.event_name == 'schedule' || inputs.scheduled) && 'Health (scheduled)' || 'Health' }}
+#
+# The author's dispatcher starts it every day through workflow_dispatch with scheduled=true (ADR 0020). There is no
+# schedule trigger here on purpose: with one, it would run twice a day.
+run-name: ${{ inputs.scheduled && 'Health (scheduled)' || 'Health' }}
 
 on:
-  schedule:
-    - cron: "30 5 * * *"
   workflow_dispatch:
     inputs:
       scheduled:
-        description: Run from an external scheduler (maintains the failure issues).
+        description: Set by the dispatcher that starts the daily run (maintains the failure issues).
         type: boolean
         default: false
   pull_request:
@@ -129,7 +130,7 @@ jobs:
   report:
     name: Failure issues
     needs: [packages, licenses, links, codeql]
-    if: always() && (github.event_name == 'schedule' || inputs.scheduled)
+    if: always() && inputs.scheduled
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

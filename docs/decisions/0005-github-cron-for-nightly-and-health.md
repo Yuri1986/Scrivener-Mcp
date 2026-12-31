@@ -1,7 +1,7 @@
 # 0005 — GitHub's cron starts Nightly and Health
 
 - Date: 2026-12-24
-- Status: decided by the author (2026-12-24)
+- Status: decided by the author (2026-12-24), superseded by [ADR 0020](0020-dispatcher-for-nightly-and-health.md) (2026-12-31)
 
 ## Context
 
