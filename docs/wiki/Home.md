@@ -37,6 +37,6 @@ If something doesn't work, see [Troubleshooting](https://github.com/Yuri1986/scr
 
 ## About this wiki
 
-The pages are kept in the repository, in [docs/wiki](https://github.com/Yuri1986/scrivener-mcp/tree/main/docs/wiki), and published from there. To suggest a correction, open an [issue](https://github.com/Yuri1986/scrivener-mcp/issues).
+The pages are kept in the [repository](https://github.com/Yuri1986/scrivener-mcp), in the folder `docs/wiki`, and published from there. To suggest a correction, open an [issue](https://github.com/Yuri1986/scrivener-mcp/issues).
 
 This project is not affiliated with or endorsed by Literature & Latte Ltd. Scrivener is a registered trademark of Literature & Latte Ltd.
