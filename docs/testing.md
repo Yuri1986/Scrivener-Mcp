@@ -54,3 +54,27 @@ folder first. Nothing from a real writing project ever goes there.
 
 Logic of the workflows lives in `scripts/ci/`, with tests in `scripts/tests/` that run against a fake `gh`. CI runs
 every `*.test.sh` there; the moderation rules are tested with `node --test`.
+
+## Development in the cloud
+
+`scripts/cloud-setup.sh` installs the .NET 10 SDK if it is missing and runs `dotnet restore`.
+It first tries the official `dotnet-install.sh` (channel 10.0) and, when that domain is unavailable,
+the `dotnet-sdk-10.0` package from the Ubuntu archive (apt).
+
+Required network access (established when the script was first run, 2026-12-21):
+
+| Domain | Purpose | Notes |
+| --- | --- | --- |
+| `api.nuget.org` | `dotnet restore` | always required |
+| `builds.dotnet.microsoft.com` | `dotnet-install.sh` and the SDK download | **not** covered by the default access level |
+| `archive.ubuntu.com`, `security.ubuntu.com` (`*.ubuntu.com`) | apt: `dotnet-sdk-10.0` (fallback) | covered by the default access level |
+
+With the default access level the script installs the SDK from apt; this is enough for building and testing.
+To use the official installer (the newest SDK release), add `builds.dotnet.microsoft.com`
+to the environment's own list of domains.
+.NET telemetry is off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`).
+
+The container **cannot** verify: Scrivener's behaviour, the format of a project created on Windows,
+file locks and atomic writes on NTFS, detection of the `Scrivener.exe` process, long Win32 paths,
+the MSIX path of Claude Desktop, or whether the exe works. A change in these areas is not verified
+until it passes CI on Windows and, where applicable, the author's manual test.

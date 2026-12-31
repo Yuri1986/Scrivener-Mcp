@@ -39,11 +39,11 @@ Settings come from `appsettings.json` beside the exe, and each can be overridden
 | `ProjectRoots` | folders in which projects may be opened; nothing outside them is read | none |
 | `AllowWrites` | whether any writing tool may write | `false` |
 | `AllowManuscriptEdits` | whether `edit_manuscript` may change the text of the manuscript; needs `AllowWrites` too | `false` |
-| `InboxFolderTitle` | the binder folder for pages the server creates | `Claude Folder` |
+| `InboxFolderTitle` | the binder folder for pages the server creates; versions up to 1.0.0-rc.1 used "Od Claude" by default | `Claude Folder` |
 | `BackupDirectory` | backups and the change journal, per project; a full path outside the project and the wiki | under `%LOCALAPPDATA%\ScrivenerMcp\backups` |
 | `MaxResultChars` | the size of one page of a long result | `40000` |
 | `WikiRoot`, `WikiDialect`, `WikiFolderTitle` | the wiki folder, its link syntax, and the binder folder for imported articles | none, `markdown`, `Wiki` |
-| `CheckForUpdates`, `UpdateChannel`, `GitHubToken` | the opt-in update check, the kinds of version it offers, and a token while the repository is private | `false`, `stable`, none |
+| `CheckForUpdates`, `UpdateChannel`, `GitHubToken` | the opt-in update check, the kinds of version it offers, and a token, needed only for a private repository | `false`, `stable`, none |
 
 ## Reading
 
