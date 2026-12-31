@@ -23,7 +23,7 @@ These six rules come before every other rule in this document.
 
 1. **The Draft/Manuscript is untouchable unless the author opens it.** Without `AllowManuscriptEdits=true` the server never changes the content of documents in the Draft folder (recognised by the type of the binder item, not by its title), also with `AllowWrites=true`. With both settings on, only `edit_manuscript` may change it, and only the text: formatting, links, comments, footnotes and images stay byte for byte, or the edit is refused (ADR 0016). `WritePolicy` enforces this in code; every write operation goes through `WritePolicy`. Tests cover every refusal path.
 2. **The wiki is the source of truth** for articles about the story world. `pull_from_wiki` is routine; `push_to_wiki` to an existing article requires `confirm=true` and shows a diff first. A conflict overwrites nothing.
-3. **Only synthetic content in the repository.** Never add files from the author's real project, wiki, backups, logs, change journal or state files, not even "temporarily" for debugging. The repo must be ready to be made public without a review of its history (see "Machine-agnostic code").
+3. **Only synthetic content in the repository.** Never add files from the author's real project, wiki, backups, logs, change journal or state files, not even "temporarily" for debugging. The repository is public, so it also holds no personal data of the author and no link to a Claude session (see "Personal data and session links" and "Machine-agnostic code").
 4. **stdout belongs to the MCP protocol.** Logs go only to stderr and to a file (`%LOCALAPPDATA%\ScrivenerMcp\logs`). No `Console.WriteLine` in server code. Exception: `UpdateCommand`, that is the terminal commands, which finish before MCP starts.
 5. **Write only when the project is closed and `AllowWrites=true`**, with a backup before the change, validation after it, a journal entry and automatic restore when validation fails.
 6. **No network and no API keys.** Claude analyses text on the client side. The only exception is updating from this repository's Releases (`src/Scrivener.Mcp/Updates`): off by default in the server (`CheckForUpdates`), always available as `ScrivenerMcp.exe update`. The repository address is a constant in the code, and `GitHubToken` never appears in logs, messages or tool results.
@@ -125,6 +125,16 @@ Do not assume the format from memory or from the code of other servers (zaphodsd
 
 - The only source is `docs/FORMAT.md`, based on a test project created in Scrivener for Windows (`tests/fixtures/`).
 - Mark a finding that is not confirmed on a test file as unverified.
+
+## Personal data and session links
+
+Nothing in this repository or on GitHub contains the author's personal data. The rule holds from the first commit of a branch, because history, forks and old revisions keep what a later fix removes. The GitHub login is the only allowed identifier.
+
+- **No description of any kind links to a Claude session or project.** This covers commit messages (including the `Claude-Session` trailer), pull requests, issues, comments, release notes, documents, plans and reports. It holds even when a tool or a session's default instructions add the link.
+- **Personal data** is the author's real name, e-mail address, computer and OS user names, and local paths that contain them. No "Requested by" line with a name. In documents write "the author".
+- **Commit metadata:** author, committer and `Co-authored-by` lines use the GitHub login with its `noreply` address, or a tool's own `noreply` address.
+- Test fixtures, archives, screenshots, logs and release assets are covered too, including what is inside them.
+- After opening a pull request, read its description back and remove a link that a tool added. The edit history still shows the first revision, so tell the author, who can delete it in the browser.
 
 ## Machine-agnostic code
 
@@ -292,4 +302,5 @@ scripts/cleanup.sh              # dotnet format on the whole solution, then the 
 - [ ] No unapproved SOLID exception, and no new guardrail allow-list entry or RS0030 suppression without approval.
 - [ ] One type per file, no primary constructors, `ConfigureAwait(false)` on every `await` under `src`.
 - [ ] `README.md`, `docs/spec.md` and the other docs are updated if behaviour changed.
+- [ ] No personal data and no Claude session or project link in files, commits or the pull request.
 - [ ] What needs the author's local check is said plainly.
