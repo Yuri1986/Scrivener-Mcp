@@ -157,7 +157,7 @@ Only on a copy of the test project, with `"AllowWrites": true` and Scrivener clo
 ## Updating the server
 
 You need two releases that have the `update` command; below, `A` is the older and `B` the newer one. Use a separate folder, e.g. `C:\Tools\ScrivenerMcpTest`,
-with its own `appsettings.json`. With a private repository set `GitHubToken` (README). For `dev` versions set `"UpdateChannel": "dev"`.
+with its own `appsettings.json`. For `dev` versions set `"UpdateChannel": "dev"`.
 
 1. Extract `A` and run `.\ScrivenerMcp.exe update --check` in a terminal. Expected: the number of `B`, nothing changes.
 2. Point the Claude Desktop configuration at this exe, set `"CheckForUpdates": true` and restart Claude Desktop.

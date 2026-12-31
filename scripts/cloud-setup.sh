@@ -5,7 +5,7 @@
 # SDK sources, in order:
 #   1. the official dotnet-install.sh (channel 10.0) from builds.dotnet.microsoft.com,
 #   2. the dotnet-sdk-10.0 package from the Ubuntu archive (apt), when (1) is unavailable.
-# Required network access: see README, section "Development in the cloud".
+# Required network access: see docs/testing.md, section "Development in the cloud".
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -47,7 +47,7 @@ else
   fi
 
   if ! has_sdk10; then
-    echo "[cloud-setup] ERROR: could not install .NET SDK 10. Check the list of allowed domains (README)." >&2
+    echo "[cloud-setup] ERROR: could not install .NET SDK 10. Check the list of allowed domains (docs/testing.md)." >&2
     exit 1
   fi
   echo "[cloud-setup] Installed .NET SDK $(dotnet --version)"
