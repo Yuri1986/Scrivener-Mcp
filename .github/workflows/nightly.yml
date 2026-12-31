@@ -5,13 +5,11 @@ name: Nightly
 # come first, so a red night publishes nothing and the next one tries again. Without changes it ends after one short job.
 # Version: docs/RELEASING.md. A failed scheduled run opens the issue "Nightly is failing".
 #
-# It is started by GitHub's cron, which can be hours late. An external scheduler can use workflow_dispatch
-# with scheduled=true; in that case remove the schedule block.
-run-name: ${{ (github.event_name == 'schedule' || inputs.scheduled) && 'Nightly (scheduled)' || 'Nightly' }}
+# The author's dispatcher starts it every day through workflow_dispatch with scheduled=true (ADR 0020). There is no
+# schedule trigger here on purpose: with one, it would run twice a day.
+run-name: ${{ inputs.scheduled && 'Nightly (scheduled)' || 'Nightly' }}
 
 on:
-  schedule:
-    - cron: "20 2 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -23,7 +21,7 @@ on:
         type: string
         default: ""
       scheduled:
-        description: Run from an external scheduler (maintains the failure issue).
+        description: Set by the dispatcher that starts the daily run (maintains the failure issue).
         type: boolean
         default: false
 
@@ -108,7 +106,7 @@ jobs:
   report:
     name: Failure issue
     needs: [changes, package, release]
-    if: always() && (github.event_name == 'schedule' || inputs.scheduled)
+    if: always() && inputs.scheduled
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

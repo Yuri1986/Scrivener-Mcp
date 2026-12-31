@@ -3,9 +3,9 @@ name: Watchdog
 # Notices when the daily runs stop starting (ADR 0010). A run that never starts can't open its own "failed" issue,
 # so this checks from outside: when Nightly or Health has had no scheduled run ("<Name> (scheduled)") for 48 hours,
 # it opens one issue per workflow, and closes it once a scheduled run starts again (scripts/ci/scheduled-watchdog.sh).
-# The daily runs are started by GitHub's cron (ADR 0005), which can be hours late or dropped, and which GitHub turns
-# off in a repository without activity. This check runs on that cron too, and also after every push to main, so a
-# push still notices a schedule that has stopped.
+# The daily runs are started by the author's dispatcher (ADR 0020), which stops when its machine is down or its token
+# expires. This check runs on GitHub's cron instead, so it doesn't stop together with the dispatcher. GitHub can drop
+# that cron or turn it off in a repository without activity, so the check also runs after every push to main.
 on:
   schedule:
     - cron: "41 */6 * * *"
