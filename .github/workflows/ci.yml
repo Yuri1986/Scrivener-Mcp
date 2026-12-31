@@ -30,6 +30,11 @@ jobs:
         shell: bash
         run: for test in scripts/tests/*.test.sh; do echo "== $test"; "$test"; done
 
+      # The Wiki workflow publishes docs/wiki/ after the merge (ADR 0019), so dead links must be found here.
+      - name: Check wiki links
+        shell: bash
+        run: scripts/ci/check-wiki-links.sh
+
       - name: Restore
         run: dotnet restore ScrivenerMcp.slnx
 

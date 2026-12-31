@@ -13,9 +13,12 @@ it and restores the packages.
 dotnet build ScrivenerMcp.slnx
 dotnet test --solution ScrivenerMcp.slnx
 dotnet test --project tests/Scrivener.Tests.Integration --treenode-filter "/*/*/ForDraftContent/*"   # one test class
+GITHUB_REPOSITORY=Yuri1986/scrivener-mcp scripts/ci/check-wiki-links.sh                               # links of docs/wiki/ and README.md
 for t in scripts/tests/*.test.sh; do "$t"; done                                                       # CI scripts
 scripts/cleanup.sh                                                                                    # format, then the check CI runs
 ```
+
+On Windows `./publish.ps1` builds the single-file exe and prints a ready snippet for `claude_desktop_config.json`.
 
 The tests use TUnit on Microsoft.Testing.Platform (ADR 0002).
 

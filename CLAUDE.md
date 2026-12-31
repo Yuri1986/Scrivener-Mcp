@@ -1,12 +1,13 @@
 # Scrivener MCP — Engineering rules (CLAUDE.md)
 
-This document is the binding set of engineering rules for Claude Code in this repository. What the server does is in `docs/spec.md` (the contract) and `README.md` (the user guide). Each notable decision has a short record in `docs/decisions/`, cited here as "ADR NNNN".
+This document is the binding set of engineering rules for Claude Code in this repository. What the server does is in `docs/spec.md` (the contract) and `docs/wiki/` (the user guide, published as the GitHub wiki). Each notable decision has a short record in `docs/decisions/`, cited here as "ADR NNNN".
 
 ## About the server
 
 Scrivener MCP is an MCP server (stdio, .NET 10) for Scrivener 3 projects on Windows. It reads a project, writes outside the manuscript, edits the text of the manuscript only when a separate setting allows it, and exchanges articles with a wiki kept as Markdown files.
 
-- **Behaviour:** `docs/spec.md`, and for the user `README.md`. Update both in the same change when behaviour changes.
+- **Behaviour:** `docs/spec.md`, and for the user `docs/wiki/`. Update both in the same change when behaviour changes.
+- **User guide:** `docs/wiki/` is the only source of the GitHub wiki (ADR 0019). `wiki.yml` publishes it from `main` and overwrites edits made in the wiki itself. Links between pages are full wiki URLs, and `scripts/ci/check-wiki-links.sh` checks them in CI. `README.md` only says what the server can do and what it needs, and links to the wiki: no instructions there.
 - **Building and testing:** `docs/testing.md`.
 - **Scrivener's file format:** `docs/FORMAT.md` (see "Scrivener format" below). The wiki's format: `docs/WIKI-FORMAT.md`.
 - **Manual test on the author's computer:** `docs/MANUAL-TEST.md`. Releases and workflows: `docs/RELEASING.md`.
@@ -73,13 +74,14 @@ The code is one `ScrivenerMcp.slnx` solution (the XML solution format, and the .
 │  ├─ testing.md                    building, the test layers, where a change is verified
 │  ├─ decisions/                    numbered decision records (ADRs)
 │  ├─ FORMAT.md                     Scrivener's file format, as verified on the test project
-│  ├─ WIKI-FORMAT.md                the wiki's format and dialects
+│  ├─ WIKI-FORMAT.md                the story wiki's format and dialects
+│  ├─ wiki/                         the user guide: source of the GitHub wiki, one file per page, _Sidebar.md is the menu
 │  ├─ MANUAL-TEST.md                the author's manual test, by stage
 │  ├─ RELEASING.md                  versions, releases and workflows
 │  └─ solid-exceptions.md           approved SOLID exceptions, and what the review left alone on purpose
 ├─ scripts/                         cloud-setup.sh, cleanup.ps1/.sh, ci/ (workflow logic), tests/ (its tests)
 ├─ .github/                         workflows/, ISSUE_TEMPLATE/, CODEOWNERS, pull_request_template.md, dependabot.yml, license-allowlist.json
-│  └─ workflows/                    ci.yml (PR, push to main), nightly.yml, health.yml, release.yml, watchdog.yml, moderation.yml; reusable: package.yml
+│  └─ workflows/                    ci.yml (PR, push to main), nightly.yml, health.yml, release.yml, watchdog.yml, moderation.yml, wiki.yml (publishes docs/wiki); reusable: package.yml
 ├─ CLAUDE.md  .mcp.json             this file; the CodeGraph MCP server for Claude sessions
 ├─ ScrivenerMcp.slnx
 ├─ Directory.Build.props  Directory.Packages.props  global.json
@@ -216,7 +218,7 @@ These have no automatic check, so reviews look for them.
 - **"No change" is explicit.** Return a value that says so (`null`, an enum, a result record). Never infer it from reference identity or by comparing texts.
 - **Cancellation.** Clean-up sits in one `finally` and runs on every exit path. `OperationCanceledException` is never swallowed or turned into another error. An exception that wraps another keeps it as the inner exception.
 - **One home per fact.** A file-name rule, a path grammar, a default name or a comparison rule lives in one place and is asked there.
-- **Refactoring commits change no behaviour.** Log entries, tool descriptions, the order of operations and the moment a value is read count as behaviour. A behaviour change is a separate change with its test and README update.
+- **Refactoring commits change no behaviour.** Log entries, tool descriptions, the order of operations and the moment a value is read count as behaviour. A behaviour change is a separate change with its test and user guide update.
 
 ## Async: ConfigureAwait(false)
 
@@ -241,7 +243,7 @@ The MCP tools are the server's public interface.
 
 - Every MCP tool has correct annotations `ReadOnly` / `Destructive` / `Idempotent` / `OpenWorld=false` (`install_update`: `OpenWorld=true`).
 - Tool results are serialized without escaping non-ASCII characters.
-- A tool's name, parameters and description change only as a deliberate behaviour change, with the README updated.
+- A tool's name, parameters and description change only as a deliberate behaviour change, with the user guide updated (`docs/wiki/Tool-reference.md`).
 
 ## Files and encodings
 
@@ -301,6 +303,6 @@ scripts/cleanup.sh              # dotnet format on the whole solution, then the 
 - [ ] None of the inviolable rules is weakened, and every write still goes through `WritePolicy`.
 - [ ] No unapproved SOLID exception, and no new guardrail allow-list entry or RS0030 suppression without approval.
 - [ ] One type per file, no primary constructors, `ConfigureAwait(false)` on every `await` under `src`.
-- [ ] `README.md`, `docs/spec.md` and the other docs are updated if behaviour changed.
+- [ ] `docs/spec.md`, `docs/wiki/` and the other docs are updated if behaviour changed.
 - [ ] No personal data and no Claude session or project link in files, commits or the pull request.
 - [ ] What needs the author's local check is said plainly.

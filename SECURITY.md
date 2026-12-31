@@ -11,7 +11,7 @@ Report a vulnerability privately through the repository's **Security** tab, "Rep
 public issue for it, and don't attach files from a real writing project: describe the steps on a made-up project.
 
 A fix ships as a new release as soon as possible. The server updates itself only from this repository's Releases
-(README, "Updating").
+(wiki, [Updating](https://github.com/Yuri1986/scrivener-mcp/wiki/Updating#what-is-checked)).
 
 ## What the server can touch
 
