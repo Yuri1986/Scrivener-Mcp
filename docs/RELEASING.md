@@ -7,6 +7,7 @@
 | Health | daily at 05:30 UTC, manually, a PR that changes packages | package vulnerabilities and licenses, links, CodeQL |
 | Release | manually | a candidate (rc) or a stable version |
 | Watchdog | every 6 hours, push to `main` | opens an issue when Nightly or Health has had no scheduled run for 48 hours |
+| Wiki | push to `main` that changes `docs/wiki/`, manually | publishes the user guide to the GitHub wiki ([ADR 0019](decisions/0019-user-guide-in-the-wiki.md)) |
 | Moderation | issues and comments by people outside the project | hides download-and-run lures as spam and alerts the owner |
 | Package | from Nightly and Release, a PR that changes how the package is built | tests, publishing the exe, end-to-end tests on that exe, zip |
 
@@ -36,7 +37,7 @@ A stable release deletes the `rc` and `dev` releases and tags it supersedes.
 
 ## Updating on the user's side
 
-`ScrivenerMcp.exe update` and `install_update` (README, "Updating") rely on the tag `v<version>`, the prerelease flag, the names
+`ScrivenerMcp.exe update` and `install_update` (wiki, [Updating](https://github.com/Yuri1986/scrivener-mcp/wiki/Updating)) rely on the tag `v<version>`, the prerelease flag, the names
 `ScrivenerMcp-<version>-win-x64.zip` and `SHA256SUMS.txt`, the file `ScrivenerMcp.exe` in the root of the zip, and the `--version` argument.
 Changing any of these cuts already installed versions off from updates. A release without all its files is skipped.
 The server shows the release notes up to the `## Installation` heading.

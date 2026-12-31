@@ -18,5 +18,5 @@
 - [ ] None of the inviolable rules is weakened, and every write still goes through `WritePolicy`.
 - [ ] No unapproved SOLID exception, and no new guardrail allow-list entry or RS0030 suppression without approval.
 - [ ] One type per file, no primary constructors, `ConfigureAwait(false)` on every `await` under `src`.
-- [ ] `README.md`, `docs/spec.md` and the other docs are updated if behaviour changed.
+- [ ] `docs/spec.md`, `docs/wiki/` and the other docs are updated if behaviour changed.
 - [ ] What needs the author's local check is said plainly.

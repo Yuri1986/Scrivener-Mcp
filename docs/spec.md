@@ -1,8 +1,9 @@
 # Scrivener MCP — Product spec
 
-What the server does, as a contract that the tests cover. How to install and use it is in [README.md](../README.md);
+What the server does, as a contract that the tests cover. How to install and use it is in the [wiki](https://github.com/Yuri1986/scrivener-mcp/wiki),
+whose source is [wiki/](wiki/);
 the engineering rules are in [CLAUDE.md](../CLAUDE.md), the decisions behind them in [decisions/](decisions/).
-When behaviour changes, this file and the README change in the same pull request.
+When behaviour changes, this file and the wiki pages in `docs/wiki/` change in the same pull request.
 
 ## Stack
 
@@ -32,7 +33,7 @@ about the story world with the wiki.
 ## Settings
 
 Settings come from `appsettings.json` beside the exe, and each can be overridden by an environment variable with the
-`SCRIVENERMCP_` prefix. The README shows an example file.
+`SCRIVENERMCP_` prefix. The wiki shows an [example file](https://github.com/Yuri1986/scrivener-mcp/wiki/Settings#example).
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
@@ -124,7 +125,7 @@ change, the operation and the document's identifier, never with text.
 
 ## Tool contracts
 
-- The tools and what each does are listed in the README, "Tools". A tool's name, parameters and description change
+- The tools and what each does are listed in the wiki, [Tool reference](https://github.com/Yuri1986/scrivener-mcp/wiki/Tool-reference). A tool's name, parameters and description change
   only as a deliberate behaviour change.
 - Every tool carries the annotations `ReadOnly`, `Destructive`, `Idempotent` and `OpenWorld=false`
   (`install_update`: `OpenWorld=true`).

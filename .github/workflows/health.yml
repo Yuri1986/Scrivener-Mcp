@@ -156,5 +156,5 @@ jobs:
             "A package used by main or by the newest release has a known vulnerability (listed in the log). Raise its version in Directory.Packages.props and, if a release is affected, publish a new one."
           report "$LICENSES" "Health: package license not allowed" \
             "A package that ends up in the exe has a license outside .github/license-allowlist.json."
-          report "$LINKS" "Health: dead links in the documentation" "README or docs contain links that do not work."
+          report "$LINKS" "Health: dead links in the documentation" "README, docs or docs/wiki contain links that do not work."
           report "$CODEQL" "Health: CodeQL does not run" "The analysis did not run. The findings themselves are in the Security tab."

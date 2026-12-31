@@ -12,7 +12,7 @@ Use the test project copied from `tests/fixtures/Przykład Testowy.scriv` to `C:
 
 1. Download the newest release (`ScrivenerMcp-<version>-win-x64.zip`) or the `ScrivenerMcp-win-x64` artifact of the last CI run on `main` and extract it to `C:\Tools\ScrivenerMcp\`.
 2. Copy `appsettings.example.json` as `appsettings.json` and set `"ProjectRoots": [ "C:\\Writing\\Test" ]`.
-3. Add the server to the Claude Desktop configuration (see README) and restart Claude Desktop.
+3. Add the server to the Claude Desktop configuration (wiki, [Installation](https://github.com/Yuri1986/scrivener-mcp/wiki/Installation#step-3-connect-it-to-claude-desktop)) and restart Claude Desktop.
    Expected: the `scrivener` server has 39 tools, 17 of which write.
 4. Scrivener closed. Ask: "What is the status of the Scrivener server and which projects do you see?".
    Expected: one project, status "closed", no warnings.

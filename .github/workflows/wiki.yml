@@ -1,0 +1,40 @@
+name: Wiki
+
+# Publishes the user guide: docs/wiki/ replaces the content of the GitHub wiki whenever it changes on main (ADR 0019),
+# so the guide goes through pull requests like code. An edit made in the wiki itself is overwritten by the next run.
+# The same link check runs in the CI workflow for every pull request.
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/wiki/**
+      - scripts/ci/publish-wiki.sh
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, and never cancelled half-way.
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish docs/wiki
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the links
+        run: scripts/ci/check-wiki-links.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          scripts/ci/publish-wiki.sh docs/wiki "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.wiki.git"
