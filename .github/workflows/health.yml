@@ -3,8 +3,8 @@ name: Health
 # Daily check of things that break without any change in the repository:
 # - vulnerabilities in NuGet packages, on main and in the newest stable or rc (the one users run);
 # - licenses of the packages that end up in the exe (.github/license-allowlist.json);
-# - dead links in the documentation;
-# - CodeQL (C# and workflows), only when the repo is public: GitHub does not offer it for private personal repos.
+# - dead links in the documentation.
+# CodeQL is not here: GitHub's default setup runs it, from the repository settings (ADR 0021).
 # Each scheduled check has its own issue, which closes itself once the check passes again.
 # A PR that changes the packages or this workflow runs it right away, without issues.
 #
@@ -92,44 +92,9 @@ jobs:
           args: --no-progress --max-retries 3 --retry-wait-time 10 --accept 200,206,429 README.md CLAUDE.md "docs/**/*.md"
           fail: true
 
-  visibility:
-    name: Is the repo public
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      public: ${{ steps.check.outputs.public }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"public=\(.private | not)"' | tee -a "$GITHUB_OUTPUT"
-
-  codeql:
-    name: CodeQL (${{ matrix.language }})
-    needs: visibility
-    if: needs.visibility.outputs.public == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [csharp, actions]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: github/codeql-action/init@v4
-        with:
-          languages: ${{ matrix.language }}
-          build-mode: none
-      - uses: github/codeql-action/analyze@v4
-        with:
-          category: /language:${{ matrix.language }}
-
   report:
     name: Failure issues
-    needs: [packages, licenses, links, codeql]
+    needs: [packages, licenses, links]
     if: always() && inputs.scheduled
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -142,7 +107,6 @@ jobs:
       PACKAGES: ${{ needs.packages.result }}
       LICENSES: ${{ needs.licenses.result }}
       LINKS: ${{ needs.links.result }}
-      CODEQL: ${{ needs.codeql.result }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -158,4 +122,3 @@ jobs:
           report "$LICENSES" "Health: package license not allowed" \
             "A package that ends up in the exe has a license outside .github/license-allowlist.json."
           report "$LINKS" "Health: dead links in the documentation" "README, docs or docs/wiki contain links that do not work."
-          report "$CODEQL" "Health: CodeQL does not run" "The analysis did not run. The findings themselves are in the Security tab."
