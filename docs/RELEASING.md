@@ -5,6 +5,7 @@
 | CI | PR and push to `main` | the full tests on Windows |
 | Nightly | daily at 02:35 UTC (dispatcher), manually | a developer build if the server has changed |
 | Health | daily at 05:45 UTC (dispatcher), manually, a PR that changes packages | package vulnerabilities and licenses, links, CodeQL |
+| Health, CodeQL only | a PR that changes code or workflows, push to `main` | CodeQL ([ADR 0022](decisions/0022-codeql-in-health.md)) |
 | Release | manually | a candidate (rc) or a stable version |
 | Watchdog | every 6 hours, push to `main` | opens an issue when Nightly or Health has had no scheduled run for 48 hours |
 | Wiki | push to `main` that changes `docs/wiki/`, manually | publishes the user guide to the GitHub wiki ([ADR 0019](decisions/0019-user-guide-in-the-wiki.md)) |

@@ -7,7 +7,8 @@ name: Health
 # - CodeQL (C# and workflows), only when the repo is public: GitHub does not offer it for private personal repos.
 #   GitHub's default setup for CodeQL must stay off: it rejects these results and disables this file (ADR 0022).
 # Each scheduled check has its own issue, which closes itself once the check passes again.
-# A PR that changes the packages or this workflow runs it right away, without issues.
+# A PR that changes the packages or this workflow runs it right away, without issues. A PR that changes only code or
+# other workflows runs CodeQL alone, and so does a push to main: GitHub compares a PR with the results of main.
 #
 # The author's dispatcher starts it every day through workflow_dispatch with scheduled=true (ADR 0020). There is no
 # schedule trigger here on purpose: with one, it would run twice a day.
@@ -20,16 +21,22 @@ on:
         description: Set by the dispatcher that starts the daily run (maintains the failure issues).
         type: boolean
         default: false
+  push:
+    branches: [main]
+  # What decides which checks run: scripts/ci/health-changed.sh.
   pull_request:
     paths:
-      - .github/workflows/health.yml
+      - "**/*.cs"
+      - .github/workflows/**
       - .github/license-allowlist.json
       - scripts/ci/check-vulnerable-packages.sh
+      - scripts/ci/health-changed.sh
       - Directory.Packages.props
       - "**/*.csproj"
 
 concurrency:
-  group: health-${{ github.ref }}
+  # By event, so that a push to main can't replace a waiting scheduled run.
+  group: health-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -40,8 +47,39 @@ env:
   DOTNET_NOLOGO: "1"
 
 jobs:
+  scope:
+    name: What to check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      public: ${{ steps.visibility.outputs.public }}
+      packages: ${{ steps.changes.outputs.packages }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+      - name: Is the repo public
+        id: visibility
+        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"public=\(.private | not)"' | tee -a "$GITHUB_OUTPUT"
+      - name: Does the PR change the packages
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' |
+            scripts/ci/health-changed.sh | tee -a "$GITHUB_OUTPUT"
+
   packages:
     name: Package vulnerabilities
+    needs: scope
+    # !cancelled(): a daily run does these checks also when the scope job fails.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.scope.outputs.packages == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -68,6 +106,9 @@ jobs:
 
   licenses:
     name: Package licenses
+    needs: scope
+    # !cancelled(): a daily run does these checks also when the scope job fails.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.scope.outputs.packages == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -84,6 +125,9 @@ jobs:
 
   links:
     name: Documentation links
+    needs: scope
+    # !cancelled(): a daily run does these checks also when the scope job fails.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.scope.outputs.packages == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -93,22 +137,11 @@ jobs:
           args: --no-progress --max-retries 3 --retry-wait-time 10 --accept 200,206,429 README.md CLAUDE.md "docs/**/*.md"
           fail: true
 
-  visibility:
-    name: Is the repo public
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      public: ${{ steps.check.outputs.public }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY" --jq '"public=\(.private | not)"' | tee -a "$GITHUB_OUTPUT"
-
   codeql:
     name: CodeQL (${{ matrix.language }})
-    needs: visibility
-    if: needs.visibility.outputs.public == 'true'
+    needs: scope
+    # Not known (the scope job failed): try, so that the daily run reports it.
+    if: ${{ !cancelled() && needs.scope.outputs.public != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
