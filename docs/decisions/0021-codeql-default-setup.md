@@ -1,7 +1,7 @@
 # 0021 — CodeQL runs from GitHub's default setup
 
 - Date: 2027-01-02
-- Status: decided by the author (2027-01-02)
+- Status: decided by the author (2027-01-02), superseded by [ADR 0022](0022-codeql-in-health.md) (2027-01-02)
 
 ## Context
 
